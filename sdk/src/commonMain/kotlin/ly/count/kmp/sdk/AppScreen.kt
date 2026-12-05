@@ -1,5 +1,12 @@
 // A screen of the app as the SDK's lifecycle hooks see it: on Android an Activity, by its class name.
 package ly.count.kmp.sdk
 
-/** A screen of the app: [name] is its full name, such as an Activity's class name, and [shortName] its short one. */
-internal class AppScreen(val name: String, val shortName: String)
+/**
+ * A screen of the app: [name] is its full name, such as an Activity's class name, and [shortName] its short one.
+ * [orientation] is the orientation the screen is shown in, [ModuleViews.ORIENTATION_PORTRAIT] or
+ * [ModuleViews.ORIENTATION_LANDSCAPE], or null when it is not known.
+ */
+internal open class AppScreen(val name: String, val shortName: String, open val orientation: Int? = null) {
+    /** Whether [other] stands for the same screen of the app as this one. */
+    open fun sameScreenAs(other: AppScreen): Boolean = this === other
+}

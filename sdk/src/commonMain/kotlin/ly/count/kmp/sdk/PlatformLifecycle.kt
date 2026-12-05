@@ -1,5 +1,6 @@
 // What init asks of the platform's lifecycle: to start reporting it to the lifecycle dispatcher, whether the app is
-// in the foreground when the dispatcher can not tell, and which screen the modules start from.
+// in the foreground when the dispatcher can not tell, and which screen the modules start from; and what the views
+// ask of it: whether it names the app's screens, and the orientation the app is shown in.
 package ly.count.kmp.sdk
 
 /**
@@ -23,3 +24,12 @@ internal expect class InitialScreen
  * starts from it.
  */
 internal expect fun takeInitialScreen(config: CountlyConfig): AppScreen?
+
+/** Whether the platform's lifecycle names the app's screens, as Android's activities; automatic view tracking needs it. */
+internal expect val platformNamesScreens: Boolean
+
+/**
+ * The orientation the app is shown in now through [context], [ModuleViews.ORIENTATION_PORTRAIT] or
+ * [ModuleViews.ORIENTATION_LANDSCAPE]; null when the platform reports none.
+ */
+internal expect fun currentOrientation(context: PlatformContext): Int?

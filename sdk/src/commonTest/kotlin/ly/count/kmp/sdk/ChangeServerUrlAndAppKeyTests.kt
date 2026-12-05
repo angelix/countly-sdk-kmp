@@ -1,7 +1,9 @@
 // Tests for changing the server URL and the app key while the SDK runs: where queued, running and retried
 // requests go, which values are refused, the catch up a change starts, the queue helpers for requests of
 // another app key, and stale handles. Ported from the Countly Android SDK's ChangeServerUrlAndAppKeyTests,
-// with direct requests standing in for the requests of modules that come later.
+// with direct requests standing in for the requests of modules that come later. The case of automatic views needs the
+// activities' names, which only Android reports, so it is AutomaticViewTrackingTest's; the companion's checks of the
+// queued requests are shared with it.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -28,20 +30,6 @@ class ChangeServerUrlAndAppKeyTests {
 
     /** The behavior settings requests this server received. */
     private fun TestServer.settingsRequests(): List<ReceivedRequest> = received.filter { it.params["method"] == "sc" }
-
-    /** Checks that [request] carries [appKey], the device ID of the base config, and the parameter [param]. */
-    private fun assertRequest(request: Map<String, String>, appKey: String, param: String) {
-        assertEquals(appKey, request["app_key"])
-        assertEquals(TestUtils.commonDeviceId, request["device_id"])
-        assertTrue(request.containsKey(param), "missing $param in $request")
-    }
-
-    /** Checks an events request as [assertRequest] does, and the keys of its events in the order they were recorded. */
-    private fun assertEvents(request: Map<String, String>, appKey: String, vararg eventKeys: String) {
-        assertRequest(request, appKey, "events")
-        val events = JSONArray(request.getValue("events"))
-        assertEquals(eventKeys.toList(), (0 until events.length()).map { events.getJSONObject(it).getString("key") })
-    }
 
     /** True when this request carries [marker]. */
     private fun ReceivedRequest.isMarker(marker: String): Boolean = params["marker"] == marker
@@ -162,15 +150,16 @@ class ChangeServerUrlAndAppKeyTests {
     }
 
     /**
-     * The events recorded before the change, and the end of the session, go with the old key; the new session and the
-     * events recorded after it go with the new key. The device ID stays. The view and user profile steps of the change
-     * come with those modules.
+     * The view and the events recorded before the change, and the end of the session, go with the old key; the new
+     * session, the restarted view and the events recorded after it go with the new key. The device ID stays. The user
+     * profile step of the change comes with the user profile module.
      */
     @Test
     fun changeAppKey_closesTheOldAppAndBeginsTheNewOne() = runCountlyTest {
         val server = server()
         val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl())
         countly.sessions().beginSession()
+        countly.views().startView("view_a")
         countly.events().recordEvent("before_change")
 
         countly.requestQueue().changeAppKey(newAppKey)
@@ -182,13 +171,64 @@ class ChangeServerUrlAndAppKeyTests {
         val rq = TestUtils.getCurrentRQ(countly)
         assertEquals(5, rq.size, rq.toString())
         assertRequest(rq[0], TestUtils.commonAppKey, "begin_session")
-        assertEvents(rq[1], TestUtils.commonAppKey, "before_change")
+        assertEvents(rq[1], TestUtils.commonAppKey, "+view_a start", "before_change", "-view_a")
         assertRequest(rq[2], TestUtils.commonAppKey, "end_session")
         assertRequest(rq[3], newAppKey, "begin_session")
-        assertEvents(rq[4], newAppKey, "after_change")
+        assertEvents(rq[4], newAppKey, "+view_a start", "after_change")
         assertTrue(countly.moduleSessions!!.sessionIsRunning())
         runCurrent()
         assertEquals(1, server.settingsRequests().count { it.params["app_key"] == newAppKey })
+        countly.halt()
+    }
+
+    /**
+     * When the views the app starts are not started again after the background, a change of the app key ends them
+     * under the old key and does not start them under the new one.
+     */
+    @Test
+    fun changeAppKey_withoutTheRestartOfManualViews_theViewsEndForGood() = runCountlyTest {
+        val config = TestUtils.createBaseConfig(testScheduler, server()).enableManualSessionControl().disableViewRestartForManualRecording()
+        val countly = Countly().init(config)
+        countly.sessions().beginSession()
+        countly.views().startView("view_a")
+
+        countly.requestQueue().changeAppKey(newAppKey)
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(true)
+
+        val rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(4, rq.size, rq.toString())
+        assertRequest(rq[0], TestUtils.commonAppKey, "begin_session")
+        assertEvents(rq[1], TestUtils.commonAppKey, "+view_a start", "-view_a")
+        assertRequest(rq[2], TestUtils.commonAppKey, "end_session")
+        assertRequest(rq[3], newAppKey, "begin_session")
+        assertTrue(countly.moduleViews!!.viewDataMap.isEmpty())
+        countly.halt()
+    }
+
+    /**
+     * In the background, a view stopped for the background is not ended a second time: its end goes with the old key,
+     * and it starts again under the new key when the app comes back, together with the new session.
+     */
+    @Test
+    fun changeAppKey_inTheBackgroundViewsStartAgainWithTheForeground() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server()))
+        val screen = AppScreen("ly.count.kmp.sdk.Activity2", "Activity2")
+        countly.dispatchScreenStarted(screen)
+        countly.views().startView("manual_view")
+        countly.dispatchScreenStopped(screen)
+
+        countly.requestQueue().changeAppKey(newAppKey)
+        countly.dispatchScreenStarted(screen)
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(true)
+
+        val rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(6, rq.size, rq.toString())
+        assertRequest(rq[0], TestUtils.commonAppKey, "begin_session")
+        assertEvents(rq[1], TestUtils.commonAppKey, "+manual_view start")
+        assertRequest(rq[2], TestUtils.commonAppKey, "end_session")
+        assertEvents(rq[3], TestUtils.commonAppKey, "-manual_view")
+        assertRequest(rq[4], newAppKey, "begin_session")
+        assertEvents(rq[5], newAppKey, "+manual_view start")
         countly.halt()
     }
 
@@ -336,5 +376,45 @@ class ChangeServerUrlAndAppKeyTests {
         assertFalse(markers.contains("flushed"))
         assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
         countly.halt()
+    }
+
+    internal companion object {
+        /** Checks that [request] carries [appKey], the device ID of the base config, and the parameter [param]. */
+        fun assertRequest(request: Map<String, String>, appKey: String, param: String) {
+            assertEquals(appKey, request["app_key"])
+            assertEquals(TestUtils.commonDeviceId, request["device_id"])
+            assertTrue(request.containsKey(param), "missing $param in $request")
+        }
+
+        /**
+         * Checks an events request as [assertRequest] does, and its [events] as [eventSummary] gives them, in any
+         * order: a request lists its events by timestamp, and more than ten timestamps taken within one millisecond
+         * can give a later event an earlier timestamp.
+         */
+        fun assertEvents(request: Map<String, String>, appKey: String, vararg events: String) {
+            assertRequest(request, appKey, "events")
+            assertEquals(events.sorted(), eventSummary(request).sorted())
+        }
+
+        /**
+         * The events of a request: "+name" for a view start, with " start" for the first view of a session, "-name"
+         * for a view end and the key for any other event.
+         */
+        fun eventSummary(request: Map<String, String>): List<String> {
+            val events = JSONArray(request.getValue("events"))
+            return (0 until events.length()).map { events.getJSONObject(it) }.map { event ->
+                val key = event.getString(Event.KEY_KEY)
+                if (key != InternalEvents.viewEventKey) {
+                    key
+                } else {
+                    val segmentation = event.getJSONObject(Event.SEGMENTATION_KEY)
+                    if (segmentation.has("visit")) {
+                        "+" + segmentation.getString("name") + if (segmentation.has("start")) " start" else ""
+                    } else {
+                        "-" + segmentation.getString("name")
+                    }
+                }
+            }
+        }
     }
 }

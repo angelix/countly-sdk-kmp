@@ -107,7 +107,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
 
         currentVBackoffMechanism = config.backOffMechanismEnabled
         currentVAutomaticSessionTracking = !config.manualSessionControlEnabled
-        currentVAutomaticViewTracking = DEVELOPER_AUTOMATIC_VIEW_TRACKING
+        currentVAutomaticViewTracking = config.enableAutomaticViewTracking
         currentVAutomaticCrashReporting = DEVELOPER_AUTOMATIC_CRASH_REPORTING
 
         //load the previously saved configuration
@@ -259,7 +259,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         currentVSessionTracking = extractBoolean(keyRSessionTracking, sb, currentVSessionTracking, true)
         currentVCrashReporting = extractBoolean(keyRCrashReporting, sb, currentVCrashReporting, true)
         currentVAutomaticSessionTracking = extractBoolean(keyRAutomaticSessionTracking, sb, currentVAutomaticSessionTracking, !clyConfig.manualSessionControlEnabled)
-        currentVAutomaticViewTracking = extractBoolean(keyRAutomaticViewTracking, sb, currentVAutomaticViewTracking, DEVELOPER_AUTOMATIC_VIEW_TRACKING)
+        currentVAutomaticViewTracking = extractBoolean(keyRAutomaticViewTracking, sb, currentVAutomaticViewTracking, clyConfig.enableAutomaticViewTracking)
         currentVAutomaticCrashReporting = extractBoolean(keyRAutomaticCrashReporting, sb, currentVAutomaticCrashReporting, DEVELOPER_AUTOMATIC_CRASH_REPORTING)
         currentVViewTracking = extractBoolean(keyRViewTracking, sb, currentVViewTracking, true)
         currentVCustomEventTracking = extractBoolean(keyRCustomEventTracking, sb, currentVCustomEventTracking, true)
@@ -951,9 +951,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         const val userPropertyCacheLimitDefault = 100
         const val serverConfigUpdateIntervalDefault = 4 // in hours
 
-        //no CountlyConfig option turns automatic view tracking or automatic crash reporting on, so the developer's
-        //value for both is off
-        private const val DEVELOPER_AUTOMATIC_VIEW_TRACKING = false
+        //no CountlyConfig option turns automatic crash reporting on, so the developer's value for it is off
         private const val DEVELOPER_AUTOMATIC_CRASH_REPORTING = false
 
         /**

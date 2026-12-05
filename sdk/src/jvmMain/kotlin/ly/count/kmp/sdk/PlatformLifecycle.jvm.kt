@@ -1,5 +1,6 @@
 // The JVM has no app lifecycle of its own: the app reports coming to and leaving the foreground with onStart and
-// onStop, and a shutdown hook writes the SDK's state to its files when the JVM exits.
+// onStop, and a shutdown hook writes the SDK's state to its files when the JVM exits. A JVM app has neither screens
+// the SDK can name nor an orientation.
 package ly.count.kmp.sdk
 
 internal actual fun startPlatformLifecycle(context: PlatformContext, L: ModuleLog): Boolean {
@@ -13,3 +14,8 @@ internal actual fun appAtLeastStarted(): Boolean = false
 internal actual class InitialScreen
 
 internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? = null
+
+internal actual val platformNamesScreens: Boolean = false
+
+/** A JVM app has no orientation. */
+internal actual fun currentOrientation(context: PlatformContext): Int? = null

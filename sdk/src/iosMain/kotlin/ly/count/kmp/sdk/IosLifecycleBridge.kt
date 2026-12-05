@@ -1,6 +1,8 @@
 // Feeds the lifecycle dispatcher from iOS: the system's notifications that the app became active, entered the
-// background or will terminate, and that the device's orientation changed. The SDK can name no screens on iOS, so the
-// app in the foreground is one started screen and the app in the background none.
+// background or will terminate, and that the device turned. The SDK can name no screens on iOS, so the app in the
+// foreground is one started screen and the app in the background none. The app's orientation is the interface
+// orientation of its window scene, read as the app becomes active and half a second after the device turns, as the
+// Countly iOS SDK reads it.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -11,17 +13,38 @@ import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillTerminateNotification
-import platform.UIKit.UIDevice
-import platform.UIKit.UIDeviceOrientation
 import platform.UIKit.UIDeviceOrientationDidChangeNotification
+import platform.UIKit.UIInterfaceOrientation
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import platform.UIKit.UIInterfaceOrientationUnknown
+import platform.UIKit.UISceneActivationStateForegroundActive
+import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowScene
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
+import kotlin.concurrent.Volatile
 
 internal object IosLifecycleBridge {
     private val installed = atomic(false)
 
     /** Whether the bridge reported the app in the foreground. */
     private val inForeground = atomic(false)
+
+    /** The interface orientation last read, as Android names it; null before a read, or when none could be read. */
+    @Volatile
+    internal var interfaceOrientation: Int? = null
+
+    /** Reads the interface orientation on the main thread; a test reads its own. */
+    internal var interfaceOrientationReader: () -> Int? = ::readInterfaceOrientation
+
+    /** Counts the turns of the device, so that only the read after the last turn reports an orientation. */
+    private val turns = atomic(0)
 
     /**
      * Starts observing the notifications, once per process, and reports the app in the foreground when it is active
@@ -39,9 +62,7 @@ internal object IosLifecycleBridge {
         center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, null) { _ -> appBecameActive() }
         center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, null) { _ -> appEnteredBackground() }
         center.addObserverForName(UIApplicationWillTerminateNotification, null, null) { _ -> Countly.saveAllForExit() }
-        center.addObserverForName(UIDeviceOrientationDidChangeNotification, null, null) { _ ->
-            orientationOf(UIDevice.currentDevice.orientation)?.let { CountlyLifecycleDispatcher.orientationChanged(it) }
-        }
+        center.addObserverForName(UIDeviceOrientationDidChangeNotification, null, null) { _ -> deviceTurned() }
 
         //an app that initialises the SDK late is active already, and posts no notification for it
         if (NSThread.isMainThread) {
@@ -51,11 +72,38 @@ internal object IosLifecycleBridge {
         }
     }
 
-    /** An app becomes active again without entering the background in between when an alert is dismissed. */
+    /**
+     * An app becomes active again without entering the background in between when an alert is dismissed. The
+     * orientation is read before the screen starts, so that the session that begins with it has the orientation.
+     */
     private fun appBecameActive() {
         if (inForeground.compareAndSet(expect = false, update = true)) {
+            interfaceOrientation = interfaceOrientationReader()
             CountlyLifecycleDispatcher.screenStarted(null)
         }
+    }
+
+    /**
+     * The interface turns with the device after an animation, and read before it ends, its orientation is the one it
+     * turns from. The orientation is read half a second later, and a later turn replaces a read still pending.
+     */
+    private fun deviceTurned() {
+        val turn = turns.incrementAndGet()
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ORIENTATION_READ_DELAY_NS), dispatch_get_main_queue()) {
+            if (turn == turns.value) {
+                reportTurnedOrientation()
+            }
+        }
+    }
+
+    /** Reports the orientation the interface turned to; a turn in the background is not the app's. */
+    private fun reportTurnedOrientation() {
+        if (!inForeground.value) {
+            return
+        }
+        val orientation = interfaceOrientationReader() ?: return
+        interfaceOrientation = orientation
+        CountlyLifecycleDispatcher.orientationChanged(orientation)
     }
 
     private fun appEnteredBackground() {
@@ -72,10 +120,46 @@ internal object IosLifecycleBridge {
         }
     }
 
-    /** [orientation] as Android names it: 1 for portrait, 2 for landscape; null when the device lies flat or is unknown. */
-    fun orientationOf(orientation: UIDeviceOrientation): Int? = when (orientation) {
-        UIDeviceOrientation.UIDeviceOrientationPortrait, UIDeviceOrientation.UIDeviceOrientationPortraitUpsideDown -> 1
-        UIDeviceOrientation.UIDeviceOrientationLandscapeLeft, UIDeviceOrientation.UIDeviceOrientationLandscapeRight -> 2
+    /** The app's interface orientation as Android names it; null when it can not be read, as without an application. */
+    fun readInterfaceOrientation(): Int? {
+        //a process that UIKit did not start as an app, such as a test, has no application
+        val application: UIApplication? = UIApplication.sharedApplication
+        return application?.let { orientationOf(interfaceOrientationOf(it)) }
+    }
+
+    /**
+     * The interface orientation of the app's window scene: the scene of its key window, else the first scene that
+     * knows its orientation, as early in launch no window is key yet. An app that uses the scene lifecycle reports no
+     * orientation through the status bar, so the status bar is only asked when no window scene knows one.
+     */
+    private fun interfaceOrientationOf(application: UIApplication): UIInterfaceOrientation {
+        val windowScenes = application.connectedScenes.filterIsInstance<UIWindowScene>()
+        val activeScenes = windowScenes.filter { it.activationState == UISceneActivationStateForegroundActive }
+        val keyWindowScene = activeScenes.firstOrNull { it.hasKeyWindow() }
+            ?: windowScenes.firstOrNull { it.hasKeyWindow() }
+            ?: activeScenes.firstOrNull { it.windows.isNotEmpty() }
+        val keyWindowOrientation = keyWindowScene?.interfaceOrientation
+        if (keyWindowOrientation != null && keyWindowOrientation != UIInterfaceOrientationUnknown) {
+            return keyWindowOrientation
+        }
+
+        windowScenes.firstOrNull { it.interfaceOrientation != UIInterfaceOrientationUnknown }?.let {
+            return it.interfaceOrientation
+        }
+
+        @Suppress("DEPRECATION")
+        return application.statusBarOrientation
+    }
+
+    private fun UIWindowScene.hasKeyWindow(): Boolean = windows.any { (it as UIWindow).keyWindow }
+
+    /** [orientation] as Android names it: portrait or landscape; null when it is unknown. */
+    fun orientationOf(orientation: UIInterfaceOrientation): Int? = when (orientation) {
+        UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown -> ModuleViews.ORIENTATION_PORTRAIT
+        UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight -> ModuleViews.ORIENTATION_LANDSCAPE
         else -> null
     }
+
+    /** How long after the device turns its interface orientation is read: the time the turn's animation takes. */
+    private const val ORIENTATION_READ_DELAY_NS = 500_000_000L
 }

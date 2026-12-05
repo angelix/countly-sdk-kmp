@@ -1,13 +1,14 @@
 // Tests for the health check an instance sends once per init: when it is sent and when not, what it carries, how its
 // answer changes the counters, and that the counters are stored when the app stops. Ported from the module cases of
-// the Countly Android SDK's ModuleHealthCheckTests; its counter cases are HealthCheckCounterTests', and the cases that
-// count the calls of the view and crash features come with those modules.
+// the Countly Android SDK's ModuleHealthCheckTests; its counter cases are HealthCheckCounterTests', and the case that
+// counts the calls of the crash feature comes with the crash module.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,6 +18,12 @@ import kotlin.test.assertTrue
 
 class ModuleHealthCheckTests {
     private var testServer: TestServer? = null
+
+    /** A test that installs a test clock does not leave it to the tests after it. */
+    @AfterTest
+    fun tearDown() {
+        restoreSystemTime()
+    }
 
     /** The server of this test. It answers the settings requests with empty settings, so they record nothing. */
     private fun TestScope.server(): TestServer = testServer ?: TestServer(StandardTestDispatcher(testScheduler)).also {
@@ -310,6 +317,73 @@ class ModuleHealthCheckTests {
 
         assertEquals(2, healthCode(countly, "w740"))
         assertEquals(1, TestUtils.usage(countly, "sessions", "begin"))
+        countly.halt()
+    }
+
+    /**
+     * While consent is required, a call of a feature without consent is not counted, and neither is
+     * a log code the call records. Once the consent is given, calls of that feature are counted.
+     */
+    @Test
+    fun methodUsage_followsTheConsentOfEachFeature() = runCountlyTest {
+        val countly = Countly().init(config().setRequiresConsent(true))
+        val counter = countly.moduleHealthCheck!!.hCounter!!
+        counter.clearValues()
+
+        countly.events().recordEvent("blocked")
+        countly.events().recordEvent("")
+        countly.views().startView("blocked")
+        assertEquals(0, TestUtils.usage(countly, "events", "record"))
+        assertEquals(0, TestUtils.usage(countly, "views", "start"))
+        assertEquals(0, healthCode(countly, "w701"))
+
+        countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.events))
+        countly.events().recordEvent("allowed")
+        countly.views().startView("still_blocked")
+        assertEquals(1, TestUtils.usage(countly, "events", "record"))
+        assertEquals(0, TestUtils.usage(countly, "views", "start"))
+        countly.halt()
+    }
+
+    /**
+     * Invalid or out of order calls of the session, event and view features record their log codes,
+     * as warnings.
+     */
+    @Test
+    fun logCodes_invalidCallsRecordTheirCodes() = runCountlyTest {
+        //a view starts at a time on the monotonic clock, and Android's stubbed one reads 0, the start of a paused view
+        TestClock(1_700_000_000_000L).install()
+        val countly = Countly().init(config())
+        val counter = countly.moduleHealthCheck!!.hCounter!!
+        counter.clearValues()
+
+        countly.events().recordEvent("")
+        countly.events().recordPastEvent("no_timestamp", null, 0)
+        countly.events().startEvent("timed")
+        countly.events().startEvent("timed")
+        countly.events().endEvent("not_running")
+        countly.events().cancelEvent("not_running")
+
+        countly.views().startView("")
+        countly.views().stopViewWithID("missing_view_id")
+        val viewId = countly.views().startView("screen")
+        countly.views().pauseViewWithID(viewId)
+        countly.views().pauseViewWithID(viewId)
+
+        countly.sessions().updateSession()
+        countly.sessions().beginSession()
+        countly.sessions().beginSession()
+
+        assertEquals(1, healthCode(countly, "w701"))
+        assertEquals(1, healthCode(countly, "w750"))
+        assertEquals(1, healthCode(countly, "w722"))
+        assertEquals(1, healthCode(countly, "w720"))
+        assertEquals(1, healthCode(countly, "w721"))
+        assertEquals(1, healthCode(countly, "w710"))
+        assertEquals(1, healthCode(countly, "w730"))
+        assertEquals(1, healthCode(countly, "w731"))
+        assertEquals(2, healthCode(countly, "w760"))
+        assertEquals(0L, counter.countLogError, "these are warnings, not errors")
         countly.halt()
     }
 

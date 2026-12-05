@@ -101,5 +101,21 @@ internal object AndroidLifecycleBridge : Application.ActivityLifecycleCallbacks,
     override fun onLowMemory() = Unit
 }
 
-/** The screen [activity] is to the SDK: its class name, and its simple name as the short name. */
-internal fun appScreenOf(activity: Activity): AppScreen = AppScreen(activity.javaClass.name, activity.javaClass.simpleName)
+/**
+ * The screen [activity] is to the SDK: its class name, and its simple name as the short name. It is shown in the
+ * orientation of the activity's configuration, and stands for the same screen as another screen of the same activity.
+ */
+internal fun appScreenOf(activity: Activity): AppScreen = ActivityScreen(activity)
+
+/** An activity as a screen; it holds the activity weakly, so that a screen the SDK keeps lets a closed activity go. */
+private class ActivityScreen(activity: Activity) : AppScreen(activity.javaClass.name, activity.javaClass.simpleName) {
+    private val activity = WeakReference(activity)
+
+    override val orientation: Int?
+        get() = activity.get()?.resources?.configuration?.orientation
+
+    override fun sameScreenAs(other: AppScreen): Boolean {
+        val shown = activity.get()
+        return shown != null && other is ActivityScreen && other.activity.get() === shown
+    }
+}

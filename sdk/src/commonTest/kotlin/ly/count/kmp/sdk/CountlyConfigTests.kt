@@ -34,6 +34,7 @@ class CountlyConfigTests {
         val userProperties = mapOf<String, Any?>("ss" to "fdf", "s22s" to 2323, "s44s" to 33_434.33, "dds44s" to true)
         val metricProvider = TestMetricProvider()
         val logCallback = ModuleLog.LogCallback { _, _ -> }
+        val vs = mapOf<String, Any?>("ss" to "fdf", "s22s" to 2323)
 
         assertDefaultValues(config, includeConstructorValues = true)
 
@@ -77,6 +78,11 @@ class CountlyConfigTests {
             .setDisableLocation()
             .setLocation("CC", "city", "loc", "ip")
             .setUserProperties(userProperties)
+            .enableAutomaticViewTracking()
+            .enableAutomaticViewShortNames()
+            .setGlobalViewSegmentation(vs)
+            .setTrackOrientationChanges(false)
+            .disableViewRestartForManualRecording()
 
         assertSame(config, returned)
         assertEquals(s[0], config.serverURL)
@@ -121,6 +127,11 @@ class CountlyConfigTests {
         assertEquals("loc", config.locationLocation)
         assertEquals("ip", config.locationIpAddress)
         assertEquals(userProperties, config.providedUserProperties)
+        assertTrue(config.enableAutomaticViewTracking)
+        assertTrue(config.autoTrackingUseShortName)
+        assertEquals(vs, config.globalViewSegmentation)
+        assertFalse(config.trackOrientationChange)
+        assertTrue(config.disableViewRestartForManualRecording)
     }
 
     @Test
@@ -275,6 +286,14 @@ class CountlyConfigTests {
         assertNull(config.locationLocation)
         assertNull(config.locationIpAddress)
         assertNull(config.providedUserProperties)
+        assertFalse(config.enableAutomaticViewTracking)
+        assertFalse(config.autoTrackingUseShortName)
+        assertNull(config.globalViewSegmentation)
+        assertNull(config.automaticViewTrackingExceptions)
+        assertTrue(config.trackOrientationChange)
+        assertFalse(config.disableViewRestartForManualRecording)
+        assertNull(config.safeViewIDGenerator)
+        assertNull(config.orientationOverride)
         assertNull(config.storageProvider)
         assertNull(config.eventQueueProvider)
         assertNull(config.safeEventIDGenerator)

@@ -1,5 +1,5 @@
 // The settings a Countly instance is initialised with: the server and app key, device ID, logging,
-// sessions, consent, networking, storage, metrics, location and user properties, set through
+// sessions, views, consent, networking, storage, metrics, location and user properties, set through
 // chained setters. Platform-specific settings are extensions in the platform source sets.
 package ly.count.kmp.sdk
 
@@ -45,6 +45,12 @@ public open class CountlyConfig() {
 
     /** Generates the ID of each recorded event; [Utils.safeRandomVal] unless a test gives its own. */
     internal var safeEventIDGenerator: SafeIDGenerator? = null
+
+    /** Generates the ID of each started view; [Utils.safeRandomVal] unless a test gives its own. */
+    internal var safeViewIDGenerator: SafeIDGenerator? = null
+
+    /** The app's orientation in place of the one the platform reports, for tests. */
+    internal var orientationOverride: Int? = null
 
     internal var eventProvider: EventProvider? = null
     internal var deviceIdProvider: DeviceIdProvider? = null
@@ -160,6 +166,17 @@ public open class CountlyConfig() {
     // If set to true, the SDK will not store the default push consent state on initialization for not requiring consent
     internal var disableStoringDefaultPushConsent: Boolean = false
 
+    internal var enableAutomaticViewTracking: Boolean = false
+    internal var autoTrackingUseShortName: Boolean = false
+
+    /** The class names of the screens excluded from automatic view tracking. */
+    internal var automaticViewTrackingExceptions: Array<String>? = null
+    internal var globalViewSegmentation: Map<String, Any?>? = null
+    internal var trackOrientationChange: Boolean = true
+
+    // If set to true, the views the app started do not start again when the app comes back from the background
+    internal var disableViewRestartForManualRecording: Boolean = false
+
     /**
      * URL of the Countly server to submit data to.
      * Mandatory field.
@@ -229,6 +246,37 @@ public open class CountlyConfig() {
      */
     public fun setMetricProvider(metricProvider: MetricProvider?): CountlyConfig {
         this.metricProviderOverride = metricProvider
+        return this
+    }
+
+    /**
+     * Enable automatic view tracking. The SDK records a view for each screen of the app that comes into view, which
+     * needs the platform to name its screens: on Android each Activity is a view. On iOS and the JVM the SDK logs a
+     * warning at init and records only the views the app starts.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableAutomaticViewTracking(): CountlyConfig {
+        this.enableAutomaticViewTracking = true
+        return this
+    }
+
+    /**
+     * Enable short names for automatic view tracking
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableAutomaticViewShortNames(): CountlyConfig {
+        this.autoTrackingUseShortName = true
+        return this
+    }
+
+    /**
+     * @param segmentation segmentation values that will be added for all recorded views (manual and automatic)
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setGlobalViewSegmentation(segmentation: Map<String, Any?>?): CountlyConfig {
+        globalViewSegmentation = segmentation
         return this
     }
 
@@ -340,6 +388,18 @@ public open class CountlyConfig() {
      */
     public fun setParameterTamperingProtectionSalt(salt: String?): CountlyConfig {
         tamperingProtectionSalt = salt
+        return this
+    }
+
+    /**
+     * Whether the SDK records the app's orientation, portrait or landscape, when a session begins and when it
+     * changes. On by default. The JVM reports no orientation.
+     *
+     * @param shouldTrackOrientation false to record no orientation
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setTrackOrientationChanges(shouldTrackOrientation: Boolean): CountlyConfig {
+        trackOrientationChange = shouldTrackOrientation
         return this
     }
 
@@ -637,6 +697,19 @@ public open class CountlyConfig() {
      */
     public fun disableStoringDefaultPushConsent(): CountlyConfig {
         this.disableStoringDefaultPushConsent = true
+        return this
+    }
+
+    /**
+     * Disable view restart when manual view recording is done.
+     * By default, when automatic view tracking is not enabled, the views the app records end as the app goes to the
+     * background and start again as it comes back, so that their durations count the time in the foreground. With
+     * this option the views the app records keep running through the background and are not restarted.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableViewRestartForManualRecording(): CountlyConfig {
+        this.disableViewRestartForManualRecording = true
         return this
     }
 

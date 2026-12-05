@@ -2,9 +2,8 @@
 // internal events send the event queue at once, the internal limits and the supported segmentation values, visibility
 // tracking, the view IDs events carry and the previous event's name. Ported from the Countly Android SDK's
 // ModuleEventsTests: where upstream verified calls on a mocked event provider or event queue, these read the events the
-// store holds and the requests it queues. Upstream's two scenarios of view and event names start views and come with
-// the views module. The companion's checks of a recorded event are shared with the tests of the modules that record
-// events of their own.
+// store holds and the requests it queues. The companion's checks of a recorded event are shared with the tests of the
+// modules that record events of their own.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -478,14 +477,15 @@ class ModuleEventsTests {
         assertEquals(segm1, segm3)
         val stored = countly.countlyStore!!.getEventList()
         assertEquals(2, stored.size)
-        val (first, second) = stored
         for (event in stored) {
             assertEvent(event, eventKey, segm2, 123, 321.22, 342.32)
             assertNull(event.pvid)
             assertEquals("", event.cvid)
         }
-        assertEquals("", first.peid)
-        assertEquals(first.id, second.peid)
+        //the store lists events by timestamp, and more than ten timestamps within a millisecond can give a later event
+        //an earlier one: the first event is the one with no custom event before it
+        val first = stored.single { it.peid == "" }
+        assertEquals(first.id, stored.single { it !== first }.peid)
         countly.halt()
     }
 
@@ -1074,6 +1074,78 @@ class ModuleEventsTests {
         countly.halt()
     }
 
+    /**
+     * Checks the custom event [eventName] in request [idx] of the [rqCount] requests [countly] queued, with the name of
+     * the event before it, [previousEventName], and of the current view, [currentViewName], when they are recorded.
+     */
+    private fun validateNamedEventInRQ(countly: Countly, eventName: String, idx: Int, rqCount: Int, previousEventName: String?, currentViewName: String?) {
+        val segmentation = LinkedHashMap<String, Any?>()
+        if (previousEventName != null) {
+            segmentation["cly_pen"] = previousEventName
+        }
+        if (currentViewName != null) {
+            segmentation["cly_cvn"] = currentViewName
+        }
+        validateEventInRQ(countly, eventName, segmentation, idx = idx, rqCount = rqCount)
+    }
+
+    /**
+     * "recordEvent" scenario with previous and current view name tracking disabled
+     * Validate that the events are recorded without view names
+     * EQ size is 1 to trigger request generation
+     */
+    @Test
+    fun recordEventScenario_previous_current_ViewName_disabled() = runCountlyTest {
+        val countly = initCountly { setEventQueueSizeToSend(1) }
+
+        countly.events().recordEvent("TEST")
+        validateNamedEventInRQ(countly, "TEST", 0, 1, null, null)
+
+        countly.views().startView("View1")
+        countly.events().recordEvent("TEST1")
+
+        // start false because session did not start
+        ModuleViewsTests.validateView(countly, "View1", 0.0, 1, 3, false, true, TestUtils.map(), anyGeneratedId, anyGeneratedId)
+        validateNamedEventInRQ(countly, "TEST1", 2, 3, null, null)
+
+        countly.views().startView("View2")
+        countly.events().recordEvent("TEST2")
+
+        ModuleViewsTests.validateView(countly, "View2", 0.0, 3, 5, false, true, TestUtils.map(), anyGeneratedId, anyGeneratedId)
+        validateNamedEventInRQ(countly, "TEST2", 4, 5, null, null)
+        countly.halt()
+    }
+
+    /**
+     * "recordEvent" scenario with previous and current view name tracking is enabled
+     * Validate that the event is recorded with view names
+     * EQ size is 1 to trigger request generation
+     */
+    @Test
+    fun recordEventScenario_previous_current_ViewName() = runCountlyTest {
+        val countly = initCountly {
+            experimental.enablePreviousNameRecording()
+            setEventQueueSizeToSend(1)
+        }
+
+        countly.events().recordEvent("TEST")
+        validateNamedEventInRQ(countly, "TEST", 0, 1, "", "")
+
+        countly.views().startView("View1")
+        countly.events().recordEvent("TEST1")
+
+        // start false because session did not start
+        ModuleViewsTests.validateView(countly, "View1", 0.0, 1, 3, false, true, TestUtils.map(), anyGeneratedId, anyGeneratedId, "")
+        validateNamedEventInRQ(countly, "TEST1", 2, 3, "TEST", "View1")
+
+        countly.views().startView("View2")
+        countly.events().recordEvent("TEST2")
+
+        ModuleViewsTests.validateView(countly, "View2", 0.0, 3, 5, false, true, TestUtils.map(), anyGeneratedId, anyGeneratedId, "View1")
+        validateNamedEventInRQ(countly, "TEST2", 4, 5, "TEST1", "View2")
+        countly.halt()
+    }
+
     private fun TestScope.flow_internalEvents(countly: Countly) {
         val threeSegmentation = TestUtils.map("a", 1, "b", 2, "c", 3)
         val twoLastValues = TestUtils.map("b", 2, "c", 3)
@@ -1192,25 +1264,23 @@ class ModuleEventsTests {
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleEvents] sendEventsIfNeededWhenPossible, the request queue module is gone, leaving the events queued"))
     }
 
-    /** Events carry the IDs the view ID provider gives: the current view's on events, the previous view's on views. */
+    /** Events carry the IDs of the views: the current view's on events, the previous view's on views. */
     @Test
-    fun recordEvent_carriesTheProvidedViewIds() = runCountlyTest {
-        val countly = initCountly {
-            viewIdProvider = object : ViewIdProvider {
-                override fun getCurrentViewId(): String = "current_view"
+    fun recordEvent_carriesTheViewIds() = runCountlyTest {
+        val viewIDs = ArrayDeque(listOf("previous_view", "current_view"))
+        val countly = initCountly { safeViewIDGenerator = SafeIDGenerator { viewIDs.removeFirst() } }
 
-                override fun getPreviousViewId(): String = "previous_view"
-            }
-        }
-
+        countly.views().startView("a")
+        countly.views().startView("b")
         countly.events().recordEvent(eventKey)
-        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "a", "visit", 1))
 
-        val events = countly.countlyStore!!.getEventList().associateBy { it.key }
-        assertEquals("current_view", events.getValue(eventKey).cvid)
-        assertNull(events.getValue(eventKey).pvid)
-        assertEquals("previous_view", events.getValue(InternalEvents.viewEventKey).pvid)
-        assertNull(events.getValue(InternalEvents.viewEventKey).cvid)
+        val events = countly.countlyStore!!.getEventList()
+        val event = events.single { it.key == eventKey }
+        assertEquals("current_view", event.cvid)
+        assertNull(event.pvid)
+        val view = events.single { it.key == InternalEvents.viewEventKey && it.id == "current_view" }
+        assertEquals("previous_view", view.pvid)
+        assertNull(view.cvid)
         countly.halt()
     }
 

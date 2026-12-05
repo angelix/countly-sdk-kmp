@@ -70,6 +70,9 @@ public class Countly internal constructor() {
     internal var moduleEvents: ModuleEvents? = null
 
     @Volatile
+    internal var moduleViews: ModuleViews? = null
+
+    @Volatile
     internal var moduleSessions: ModuleSessions? = null
 
     @Volatile
@@ -335,6 +338,11 @@ public class Countly internal constructor() {
             config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
         }
 
+        if (config.safeViewIDGenerator == null) {
+            //if we didn't override this for a test
+            config.safeViewIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
+        }
+
         if (config.immediateRequestGenerator == null) {
             config.immediateRequestGenerator = immediateRequestGenerator(config.useSerialExecutor)
         }
@@ -373,6 +381,7 @@ public class Countly internal constructor() {
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
         val eventsModule = ModuleEvents(this, config)
+        val viewsModule = ModuleViews(this, config)
         val sessionsModule = ModuleSessions(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
@@ -380,6 +389,7 @@ public class Countly internal constructor() {
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
         moduleEvents = eventsModule
+        moduleViews = viewsModule
         moduleSessions = sessionsModule
         moduleConnectionTest = connectionTestModule
 
@@ -390,6 +400,7 @@ public class Countly internal constructor() {
             consentModule,
             deviceIdModule,
             eventsModule,
+            viewsModule,
             sessionsModule,
             connectionTestModule,
             healthCheckModule,
@@ -410,12 +421,8 @@ public class Countly internal constructor() {
         //field is still unset; fill it in here
         configurationModule.baseInfoProvider = config.baseInfoProvider!!
         consentModule.deviceIdProvider = deviceIdProvider
-        //no views module gives the view IDs, so events carry those of no view: empty, as before the first view starts
-        eventsModule.viewIdProvider = config.viewIdProvider ?: object : ViewIdProvider {
-            override fun getCurrentViewId(): String = ""
-
-            override fun getPreviousViewId(): String = ""
-        }
+        //the views module is built after the events module, and gives the view IDs events carry
+        eventsModule.viewIdProvider = config.viewIdProvider!!
 
         L.setHealthChecker(healthTracker)
         //the logger has been capturing the SDK's own log lines since the first one, hand it what it needs to act on
@@ -908,10 +915,24 @@ public class Countly internal constructor() {
     }
 
     /**
-     * Ends the running session, then writes the explicit storage mode caches, before a teardown that keeps the stored
-     * data.
+     * Stops the open views, ends the running session, then writes the explicit storage mode caches, before a teardown
+     * that keeps the stored data.
      */
     private fun flushInFlightStateBeforeTeardown() {
+        //Views FIRST. Stopping a view records its duration into the EVENT queue, and ending the session is
+        //what drains that queue into the request queue (ModuleSessions.endSessionInternal calls
+        //sendEventsIfNeeded). Ending the session first would leave every view-end event stranded in the event
+        //queue with nothing left to flush it.
+        try {
+            val viewsModule = moduleViews
+            if (viewsModule != null) {
+                L.d("[Countly] tearDown, stopping open views so their durations are recorded")
+                viewsModule.stopAllViewsInternal(null)
+            }
+        } catch (t: Throwable) {
+            L.w("[Countly] tearDown, failed to stop the open views, [$t]")
+        }
+
         try {
             val sessionsModule = moduleSessions
             if (sessionsModule != null && sessionsModule.sessionIsRunning()) {
@@ -992,6 +1013,7 @@ public class Countly internal constructor() {
         moduleConsent = null
         moduleDeviceId = null
         moduleEvents = null
+        moduleViews = null
         moduleSessions = null
         moduleRequestQueue = null
         moduleConfiguration = null
@@ -1169,6 +1191,21 @@ public class Countly internal constructor() {
         }
 
         return moduleEvents!!.eventsInterface
+    }
+
+    /**
+     * The views: views started and stopped by name or ID, paused and resumed, and their segmentation.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun views(): ModuleViews.Views {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing views")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing views")
+        }
+
+        return moduleViews!!.viewsInterface
     }
 
     /**

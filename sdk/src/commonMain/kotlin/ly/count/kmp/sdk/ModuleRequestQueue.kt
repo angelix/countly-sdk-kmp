@@ -335,8 +335,21 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         }
 
         //read once into a local: a teardown on another thread nulls the module fields
+        val viewsModule = _cly.moduleViews
         val sessionsModule = _cly.moduleSessions
+
+        //views stopped for the background were ended already, they start again under the new key with the foreground
+        val stopViews = viewsModule != null && !viewsModule.hasViewsWaitingToStartAgain()
+        //the condition the views module restarts views with when the app comes back to the foreground
+        val restartViews = stopViews && viewsModule.restartsViewsInTheForeground()
         val sessionWasRunning = sessionsModule != null && sessionsModule.sessionIsRunning()
+
+        //views first: their end events go to the event queue, which is packed next
+        if (restartViews) {
+            viewsModule.stopRunningViewsAndSend()
+        } else if (stopViews) {
+            viewsModule.stopAllViewsInternal(null)
+        }
 
         //the events recorded so far belong to the app of the current key
         sendEventsIfNeeded(true)
@@ -351,6 +364,10 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
 
         if (sessionWasRunning) {
             sessionsModule.beginSessionInternal()
+        }
+
+        if (restartViews) {
+            viewsModule.startStoppedViews()
         }
 
         catchUpAfterChange()

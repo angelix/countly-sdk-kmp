@@ -1,9 +1,9 @@
 // Scenario tests for sessions: a fixed flow of manual session calls, or of foreground and background changes with
 // device ID changes in between, run under each combination of manual or automatic sessions and required or given
 // consent, and the requests each leaves in the queue. Ported from the Countly Android SDK's scSE_SessionsTests with a
-// test clock in place of sleeps. Without the views module no orientation event goes out with a session, and without
-// the location module no location request follows the consent request at init, so the request indexes are
-// upstream's less those requests.
+// test clock in place of sleeps. The platform the tests run on reports no orientation, so no orientation event goes
+// out with a session, and without the location module no location request follows the consent request at init, so
+// the request indexes are upstream's less those requests.
 //
 // Init options:
 // M:Manual Sessions enabled

@@ -1,8 +1,9 @@
 // Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
 // the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
 // the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
-// ModuleConfigurationTests; the cases that need the views, crashes, user profile or location modules come with those
-// modules, and the content cases with content.
+// ModuleConfigurationTests; the cases that need the crashes, user profile or location modules come with those modules,
+// and the content cases with content. The automatic view tracking cases need the activities' names, which only Android
+// reports, so they are AutomaticViewTrackingTest's.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -773,15 +774,17 @@ class ModuleConfigurationTests {
 
     /**
      * Settings a CountlyConfig option sets go back to that option, not to the SDK default, once the server stops
-     * sending them: the backoff mechanism, the session update interval and the request age limit.
+     * sending them: automatic view tracking, the backoff mechanism, the session update interval and the request age
+     * limit.
      */
     @Test
     fun removedSettings_goBackToTheDeveloperChoices() = runCountlyTest {
-        val config = config().disableBackoffMechanism().setUpdateSessionTimerDelay(30).setRequestDropAgeHours(5)
-        answerSettings(ServerConfigBuilder().backoffMechanism(true).sessionUpdateInterval(90).dropOldRequestTime(10).build())
+        val config = config().enableAutomaticViewTracking().disableBackoffMechanism().setUpdateSessionTimerDelay(30).setRequestDropAgeHours(5)
+        answerSettings(ServerConfigBuilder().automaticViewTracking(false).backoffMechanism(true).sessionUpdateInterval(90).dropOldRequestTime(10).build())
         val countly = Countly().init(config)
         runCurrent()
         val configuration = countly.moduleConfiguration!!
+        assertFalse(configuration.getAutomaticViewTrackingEnabled())
         assertTrue(configuration.getBOMEnabled())
         assertEquals(90, configuration.currentVSessionUpdateTimerDelay)
         assertEquals(10, configuration.currentVDropAgeHours)
@@ -789,6 +792,7 @@ class ModuleConfigurationTests {
         answerSettings(ServerConfigBuilder().build())
         fetchSettings(countly, config)
 
+        assertTrue(configuration.getAutomaticViewTrackingEnabled())
         assertFalse(configuration.getBOMEnabled())
         assertEquals(30, configuration.currentVSessionUpdateTimerDelay)
         assertEquals(5, configuration.currentVDropAgeHours)
@@ -1228,7 +1232,7 @@ class ModuleConfigurationTests {
         val initialQueueSize = store.getEventQueueSize()
 
         // View events should still be recorded (internal events bypass filters)
-        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view", "visit", 1))
+        countly.views().startView("test_view")
         assertEquals(initialQueueSize + 1, store.getEventQueueSize())
 
         // Custom blocked event should be blocked
@@ -1451,8 +1455,8 @@ class ModuleConfigurationTests {
     }
 
     /**
-     * Test a complete scenario where custom events are enabled first but disabled later. Internal events, a view
-     * event here, are not custom events and are recorded either way.
+     * Test a complete scenario where custom events are enabled first but disabled later. Views are not custom events
+     * and are recorded either way.
      */
     @Test
     fun scenario_customEventTrackingDisabled() = runCountlyTest {
@@ -1466,12 +1470,14 @@ class ModuleConfigurationTests {
         countly.events().recordEvent("test_event")
         assertEquals(1, store.getEventQueueSize())
 
-        // A view event is not blocked by custom event tracking
-        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view", "visit", 1))
-        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 view
+        // Record some views to verify view tracking is not blocked by custom event tracking
+        countly.views().startAutoStoppedView("test_view")
+        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 auto stopped view start
 
-        // Update configuration to disable custom event tracking; stopping keeps the stored events for the next init
+        // Update configuration to disable custom event tracking; stopping ends the open view and keeps the stored
+        // events for the next init
         countly.stop()
+        assertEquals(3, store.getEventQueueSize()) // 1 event + the auto stopped view's start and end
         countly = initWithSettings(settings.customEventTracking(false))
 
         // Verify custom event tracking is disabled
@@ -1479,10 +1485,50 @@ class ModuleConfigurationTests {
 
         // Try to record events - should be blocked
         countly.events().recordEvent("blocked_event")
-        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 view, no new events
+        assertEquals(3, store.getEventQueueSize()) // no new events
 
-        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view_1", "visit", 1))
-        assertEquals(3, store.getEventQueueSize())
+        countly.views().startAutoStoppedView("test_view_1")
+        assertEquals(4, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /**
+     * Test that view tracking is properly disabled when configured
+     * View tracking is independent of custom event tracking
+     */
+    @Test
+    fun scenario_viewTrackingDisabled() = runCountlyTest {
+        // Initial setup with all features enabled
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithSettings(settings)
+
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getCustomEventTrackingEnabled())
+
+        // Record some events to verify tracking
+        countly.events().recordEvent("test_event")
+        assertEquals(1, store.getEventQueueSize())
+
+        // Record some views to verify view tracking is not blocked by custom event tracking
+        countly.views().startAutoStoppedView("test_view")
+        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 auto stopped view start
+
+        // Update configuration to disable view tracking; stopping ends the open view and keeps the stored events for
+        // the next init
+        countly.stop()
+        assertEquals(3, store.getEventQueueSize()) // 1 event + the auto stopped view's start and end
+        countly = initWithSettings(settings.viewTracking(false))
+
+        // Verify view tracking is disabled
+        assertFalse(countly.moduleConfiguration!!.getViewTrackingEnabled())
+
+        // Try to record views - should be blocked
+        countly.views().startAutoStoppedView("test_view_1")
+        assertEquals(3, store.getEventQueueSize()) // no new views
+
+        // Custom events are still recorded
+        countly.events().recordEvent("test_event_1")
+        assertEquals(4, store.getEventQueueSize())
         countly.halt()
     }
 

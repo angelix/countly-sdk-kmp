@@ -1,6 +1,7 @@
 // On Android the Application reports the activities' lifecycle. The SDK registers with it once per process: from the
 // init provider before the app's first activity, or else at the first init given the Application. When the count of
-// started activities is not exact, the process's lifecycle tells whether the app is in the foreground.
+// started activities is not exact, the process's lifecycle tells whether the app is in the foreground. The activities
+// name the app's screens, and the app's Configuration tells its orientation.
 package ly.count.kmp.sdk
 
 import android.app.Activity
@@ -40,3 +41,8 @@ internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? {
         ?: AndroidLifecycleBridge.currentActivity()?.takeUnless { it.isFinishing }
     return activity?.let { appScreenOf(it) }
 }
+
+internal actual val platformNamesScreens: Boolean = true
+
+//the Configuration's orientation: an app's resources are null only where Android's classes are stubs, as in a test
+internal actual fun currentOrientation(context: PlatformContext): Int? = context.context.resources?.configuration?.orientation

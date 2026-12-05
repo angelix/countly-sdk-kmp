@@ -116,6 +116,11 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
             else -> eventIdOverride // if eventIdOverride is provided use it the event ID
         }
 
+        //Sibling modules are reached through _cly and teardown nulls those fields. Read once into a local -
+        //reading the field twice could return null after the check - and skip only the step that needs the
+        //missing module: the event itself is still recorded to the event queue.
+        val viewsModule = _cly.moduleViews
+
         //a view event carries the previous view's ID, any other event the current view's
         val isViewEvent = key == InternalEvents.viewEventKey
         val pvid = if (isViewEvent) viewIdProvider.getPreviousViewId() else null // Previous View ID
@@ -161,8 +166,7 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
             InternalEvents.viewEventKey -> if (internalEventConsentGiven(key)) {
                 val viewSegmentation = eventSegmentation ?: LinkedHashMap()
                 if (viewNameRecordingEnabled) {
-                    //no views module names a view, so the previous view has no name
-                    viewSegmentation[PREVIOUS_VIEW_NAME_KEY] = ""
+                    viewSegmentation[PREVIOUS_VIEW_NAME_KEY] = viewsModule?.previousViewName ?: ""
                 }
                 recordToEventQueue(key, viewSegmentation, null)
                 sendEventsIfNeededWhenPossible(false)
@@ -196,8 +200,7 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
                     UtilsInternalLimits.applySdkInternalLimitsToSegmentation(customSegmentation, _cly.sdkInternalLimits, L, "[ModuleEvents] recordEventInternal")
 
                     if (viewNameRecordingEnabled) {
-                        //no views module names a view, so the current view has no name
-                        customSegmentation[CURRENT_VIEW_NAME_KEY] = ""
+                        customSegmentation[CURRENT_VIEW_NAME_KEY] = viewsModule?.currentViewName ?: ""
                         customSegmentation[PREVIOUS_EVENT_NAME_KEY] = previousEventName
                     }
 

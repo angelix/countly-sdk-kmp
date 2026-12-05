@@ -37,6 +37,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun setCOUNTLY_SDK_VERSION_STRING (Ljava/lang/String;)V
 	public final fun setLoggingEnabled (Z)V
 	public final fun stop ()V
+	public final fun views ()Lly/count/kmp/sdk/ModuleViews$Views;
 }
 
 public final class ly/count/kmp/sdk/Countly$Companion {
@@ -78,6 +79,9 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun disableSDKBehaviorSettingsUpdates ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun disableSDKLoggingInProduction ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun disableStoringDefaultPushConsent ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableViewRestartForManualRecording ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableAutomaticViewShortNames ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableAutomaticViewTracking ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableClearStoredDeviceId ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableExplicitStorageMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
@@ -94,6 +98,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setDeviceId (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setDisableLocation ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setEventQueueSizeToSend (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setGlobalViewSegmentation (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setHttpPostForced (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setLocation (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setLogListener (Lly/count/kmp/sdk/ModuleLog$LogCallback;)Lly/count/kmp/sdk/CountlyConfig;
@@ -108,6 +113,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setSDKBehaviorSettings (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setServerURL (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setShouldIgnoreAppCrawlers (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setTrackOrientationChanges (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUpdateSessionTimerDelay (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUseSerialExecutor (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUserProperties (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
@@ -117,6 +123,7 @@ public final class ly/count/kmp/sdk/CountlyConfig_androidKt {
 	public static final fun CountlyConfig (Landroid/app/Application;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun CountlyConfig (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun setApplication (Lly/count/kmp/sdk/CountlyConfig;Landroid/app/Application;)Lly/count/kmp/sdk/CountlyConfig;
+	public static final fun setAutomaticViewTrackingExclusions (Lly/count/kmp/sdk/CountlyConfig;[Ljava/lang/Class;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun setContext (Lly/count/kmp/sdk/CountlyConfig;Landroid/content/Context;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun setInitialActivity (Lly/count/kmp/sdk/CountlyConfig;Landroid/app/Activity;)Lly/count/kmp/sdk/CountlyConfig;
 }
@@ -315,6 +322,27 @@ public final class ly/count/kmp/sdk/ModuleSessions$Sessions {
 	public final fun endSession ()V
 	public final fun isRunning ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun updateSession ()V
+}
+
+public final class ly/count/kmp/sdk/ModuleViews : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleViews$Views {
+	public final fun addSegmentationToViewWithID (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun addSegmentationToViewWithName (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun pauseViewWithID (Ljava/lang/String;)V
+	public final fun resumeViewWithID (Ljava/lang/String;)V
+	public final fun setGlobalViewSegmentation (Ljava/util/Map;)V
+	public final fun startAutoStoppedView (Ljava/lang/String;)Ljava/lang/String;
+	public final fun startAutoStoppedView (Ljava/lang/String;Ljava/util/Map;)Ljava/lang/String;
+	public final fun startView (Ljava/lang/String;)Ljava/lang/String;
+	public final fun startView (Ljava/lang/String;Ljava/util/Map;)Ljava/lang/String;
+	public final fun stopAllViews (Ljava/util/Map;)V
+	public final fun stopViewWithID (Ljava/lang/String;)V
+	public final fun stopViewWithID (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun stopViewWithName (Ljava/lang/String;)V
+	public final fun stopViewWithName (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun updateGlobalViewSegmentation (Ljava/util/Map;)V
 }
 
 public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {

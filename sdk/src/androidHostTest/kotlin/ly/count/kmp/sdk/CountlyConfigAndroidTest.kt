@@ -1,5 +1,6 @@
 // Tests for the Android parts of CountlyConfig: the constructors and setters that give the SDK the
-// app's Context or its Application, and which of the two the SDK reaches the app through.
+// app's Context or its Application, and which of the two the SDK reaches the app through, and the activities
+// excluded from automatic view tracking.
 package ly.count.kmp.sdk
 
 import android.app.Application
@@ -10,7 +11,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -91,5 +94,25 @@ class CountlyConfigAndroidTest {
 
         assertSame(later, config.platformContext!!.context)
         assertSame(application, config.platformContext!!.application)
+    }
+
+    /** The activities excluded from automatic view tracking are kept by their class names. */
+    @Test
+    fun automaticViewTrackingExclusions_areKeptByName() {
+        val config = CountlyConfig()
+
+        assertSame(config, config.setAutomaticViewTrackingExclusions(arrayOf(Activity2::class.java, Activity3::class.java)))
+
+        assertContentEquals(arrayOf(Activity2::class.java.name, Activity3::class.java.name), config.automaticViewTrackingExceptions)
+        config.setAutomaticViewTrackingExclusions(null)
+        assertNull(config.automaticViewTrackingExceptions)
+    }
+
+    @Test
+    fun autoTrackingExceptionNull() {
+        val config = CountlyConfig()
+
+        val error = assertFailsWith<IllegalArgumentException> { config.setAutomaticViewTrackingExclusions(arrayOf<Class<*>?>(null)) }
+        assertEquals("setAutomaticViewTrackingExclusions(...) does not accept 'null' activities", error.message)
     }
 }

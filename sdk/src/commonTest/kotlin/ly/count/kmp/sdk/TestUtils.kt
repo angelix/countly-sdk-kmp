@@ -1,5 +1,5 @@
-// Values and helpers shared by many tests: event keys and event IDs, request strings, requests too old to send, the
-// decoding of a request's parameters, the config tests initialise the SDK with, and checks of the
+// Values and helpers shared by many tests: event keys and event and view IDs, request strings, requests too old to
+// send, the decoding of a request's parameters, the configs tests initialise the SDK with, and checks of the
 // queued requests.
 package ly.count.kmp.sdk
 
@@ -18,6 +18,7 @@ internal object TestUtils {
 
     val eKeys = arrayOf("eventKey1", "eventKey2", "eventKey3", "eventKey4", "eventKey5", "eventKey6", "eventKey7")
     val eventIDVals = arrayOf("ide1", "ide2", "ide3", "ide4", "ide5", "ide6", "ide7", "ide8", "ide9", "ide10")
+    val viewIDVals = arrayOf("idv1", "idv2", "idv3", "idv4", "idv5", "idv6", "idv7", "idv8", "idv9", "idv10")
     val requestEntries = arrayOf("blah", "blah1", "blah2", "123", "456", "678", "890")
 
     /** Requests whose timestamps lie in September 2022. */
@@ -56,6 +57,46 @@ internal object TestUtils {
         config.backgroundDispatcher = StandardTestDispatcher(scheduler)
         config.backgroundParentJob = backgroundJobs.getOrPut(scheduler) { Job() }
         return config
+    }
+
+    /**
+     * A config from [createBaseConfig] that tracks orientation changes when [orientationTracking], names automatic views
+     * by their screens' short names when [useShortNames], tracks views automatically when [automaticViewTracking], takes
+     * the view IDs from [safeViewIDGenerator] when given, and adds [globalViewSegms] to every view.
+     */
+    fun createViewCountlyConfig(
+        scheduler: TestCoroutineScheduler,
+        orientationTracking: Boolean,
+        useShortNames: Boolean,
+        automaticViewTracking: Boolean,
+        safeViewIDGenerator: SafeIDGenerator?,
+        globalViewSegms: Map<String, Any?>?,
+    ): CountlyConfig {
+        val config = createBaseConfig(scheduler)
+        config.setTrackOrientationChanges(orientationTracking)
+
+        if (useShortNames) {
+            config.enableAutomaticViewShortNames()
+        }
+
+        config.safeViewIDGenerator = safeViewIDGenerator
+        config.setGlobalViewSegmentation(globalViewSegms)
+        if (automaticViewTracking) {
+            config.enableAutomaticViewTracking()
+        }
+        return config
+    }
+
+    /** View IDs counting up from "idv1". */
+    fun incrementalViewIdGenerator(): SafeIDGenerator {
+        var counter = 0
+        return SafeIDGenerator { "idv${++counter}" }
+    }
+
+    /** Event IDs counting up from "ide1". */
+    fun incrementalEventIdGenerator(): SafeIDGenerator {
+        var counter = 0
+        return SafeIDGenerator { "ide${++counter}" }
     }
 
     /** The parameters of each request queued in [countly]'s store, only those containing [filter] when it is given. */

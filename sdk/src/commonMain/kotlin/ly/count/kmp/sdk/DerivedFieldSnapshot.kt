@@ -22,6 +22,7 @@ internal class DerivedFieldSnapshot(config: CountlyConfig) {
     private val deviceInfo = config.deviceInfo
     private val immediateRequestGenerator = config.immediateRequestGenerator
     private val safeEventIDGenerator = config.safeEventIDGenerator
+    private val safeViewIDGenerator = config.safeViewIDGenerator
 
     /** The device ID the developer set; the developer's later change between inits becomes the new one. */
     private var originalDeviceId: String? = config.deviceID
@@ -61,5 +62,6 @@ internal class DerivedFieldSnapshot(config: CountlyConfig) {
         config.deviceInfo = deviceInfo
         config.immediateRequestGenerator = immediateRequestGenerator
         config.safeEventIDGenerator = safeEventIDGenerator
+        config.safeViewIDGenerator = safeViewIDGenerator
     }
 }

@@ -67,6 +67,10 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             healthTracker.recordUsage("sessions", "begin:a")
         }
 
+        //The views module is reached through _cly and teardown nulls that field, so it is read once into a local.
+        //When it is gone only the orientation is not recorded: the session itself still begins.
+        val viewsModule = _cly.moduleViews
+
         //prepare metrics
         val preparedMetrics = deviceInfo.getMetrics(metricOverride, L)
         runningState.value = true
@@ -74,6 +78,11 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
 
         //these location values are "no location information": the begin request carries no location for them
         requestQueueProvider.beginSession(false, null, null, null, null, preparedMetrics)
+
+        //each session records the orientation the app is shown in
+        if (viewsModule != null && viewsModule.trackOrientationChanges) {
+            viewsModule.appOrientation()?.let { viewsModule.updateOrientation(it, forceSend = true) }
+        }
     }
 
     /**
@@ -133,10 +142,11 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             healthTracker.recordUsage("sessions", "end:a")
         }
 
-        //The request queue module is reached through _cly and teardown nulls that field, so it is read once into a
-        //local. When it is gone only the flush of the events is skipped: a session left open forever is worse than
-        //one that ends without its trailing bookkeeping.
+        //The request queue and views modules are reached through _cly and teardown nulls those fields, so each is
+        //read once into a local. When one is gone only its step is skipped: a session left open forever is worse
+        //than one that ends without its trailing bookkeeping.
         val requestQueueModule = _cly.moduleRequestQueue
+        val viewsModule = _cly.moduleViews
         if (requestQueueModule != null) {
             requestQueueModule.sendEventsIfNeeded(true)
         } else {
@@ -146,6 +156,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         requestQueueProvider.endSession(roundedSecondsSinceLastSessionDurationUpdate())
         runningState.value = false
         healthTracker.saveState()
+
+        //the next session's first view is its first one again
+        if (viewsModule != null) {
+            viewsModule.resetFirstView()
+        } else {
+            L.w("[ModuleSessions] endSessionInternal, the views module is gone, not resetting the first view flag")
+        }
     }
 
     /**
@@ -194,6 +211,8 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
                 L.d("[ModuleSessions] Ending session due to consent change")
                 if (sessionIsRunning()) {
                     endSessionInternal(checkConsent = false)
+                } else {
+                    _cly.moduleViews?.resetFirstView()
                 }
             }
         }

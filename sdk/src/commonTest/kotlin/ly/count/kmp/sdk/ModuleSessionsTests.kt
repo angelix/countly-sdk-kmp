@@ -1,10 +1,10 @@
 // Tests for sessions: beginning, updating and ending them by hand with manual session control or with the app's
 // foreground with automatic session tracking, the consent they need, the session timer and hybrid mode, the calls that
 // are ignored and the codes and usage they count, and what stop and halt do to a running session. Ported from the
-// Countly Android SDK's ModuleSessionsTests with a test clock in place of sleeps. Without the views module no
-// orientation event goes out with a session, and without the location module no location request follows the consent
-// request at init, so the request indexes are upstream's less those requests. The companion's checks of session
-// requests are shared with the other tests of sessions.
+// Countly Android SDK's ModuleSessionsTests with a test clock in place of sleeps. The platform the tests run on reports
+// no orientation, so no orientation event goes out with a session, and without the location module no location request
+// follows the consent request at init, so the request indexes are upstream's less those requests. The companion's
+// checks of session requests are shared with the other tests of sessions.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.TestScope
@@ -627,6 +627,33 @@ class ModuleSessionsTests {
         validateSessionEndRequest(countly, 1, null)
         assertEquals(1, countly.countlyStore!!.getEventQueueSize())
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleSessions] endSessionInternal, the request queue module is gone, not flushing events"))
+        countly.halt()
+    }
+
+    /**
+     * With the views module nulled by a teardown on another thread, a stop still ends the session: only the reset of
+     * the first view flag, which needs the views module, is lost. The event path reads the views module for the view
+     * names, so it records events without it. Ported from the Countly Android SDK's ModuleLifecycleDispatchTests.
+     */
+    @Test
+    fun aLifecycleStopWithTheViewsModuleNulledStillEndsTheSession() = runCountlyTest {
+        val countly = initCountly { experimental.enablePreviousNameRecording() }
+        countly.dispatchScreenStarted(screen)
+        assertTrue(countly.moduleSessions!!.sessionIsRunning(), "a session must be running for this to exercise endSessionInternal")
+        val log = LogRecorder()
+        countly.L.SetListener(log)
+
+        // the interleaving: teardown has nulled the module field while this dispatch is in flight
+        countly.moduleViews = null
+        countly.dispatchScreenStopped(screen)
+
+        validateSessionEndRequest(countly, 1, null)
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleSessions] endSessionInternal, the views module is gone, not resetting the first view flag"))
+
+        // the event path reads _cly.moduleViews for the view names, so it needs the same treatment
+        countly.moduleEvents!!.recordEventInternal("someKey", null, 1, 0.0, 0.0, null, null)
+        val event = countly.countlyStore!!.getEventList().single()
+        assertEquals<Map<String, Any>?>(mapOf("cly_cvn" to "", "cly_pen" to ""), event.segmentation)
         countly.halt()
     }
 
