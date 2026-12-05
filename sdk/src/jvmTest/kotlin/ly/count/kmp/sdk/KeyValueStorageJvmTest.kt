@@ -1,6 +1,6 @@
 // Runs the key-value storage contract against the JVM storage, a properties file per SDK instance in
 // the storage directory, and checks that the file survives a reopen and recovers from damaged,
-// leftover and unwritable files.
+// leftover and unwritable files, and that the SDK opens one storage per file.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -16,7 +16,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
@@ -42,8 +44,9 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
 
     private fun errorLines(): List<String> = lines().filter { it.first == ModuleLog.LogLevel.Error }.map { it.second }
 
+    /** A storage read from its file on each call, so a second call sees what the first one wrote to disk. */
     private fun open(storageDirectory: File, namespace: String = "ns"): KeyValueStorage =
-        createKeyValueStorage(PlatformContext(storageDirectory.path), namespace, log).also { opened += it }
+        openPropertiesStorage(storageFile(PlatformContext(storageDirectory.path), namespace), log).also { opened += it }
 
     private fun open(namespace: String = "ns"): KeyValueStorage = open(directory, namespace)
 
@@ -58,6 +61,23 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
         assertTrue(File(directory, "default.properties").readText().contains("default value"))
         assertTrue(File(directory, "second.properties").readText().contains("named value"))
         assertEquals("default value", open("").getString("k"))
+    }
+
+    /**
+     * The SDK opens one storage per file in a process, as Android keeps one SharedPreferences per name: two storages
+     * over one file would each write back their own state over the other's.
+     */
+    @Test
+    fun createKeyValueStorage_givesOneStoragePerFile() {
+        val context = PlatformContext(directory.path)
+        val first = createKeyValueStorage(context, "shared", log).also { opened += it }
+        val second = createKeyValueStorage(PlatformContext(File(directory, ".").path), "shared", log).also { opened += it }
+        val other = createKeyValueStorage(context, "other", log).also { opened += it }
+
+        assertSame(first, second)
+        assertNotSame(first, other)
+        first.putString("k", "v")
+        assertEquals("v", second.getString("k"))
     }
 
     @Test

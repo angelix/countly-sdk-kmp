@@ -18,14 +18,17 @@ internal const val DATA_SCHEMA_VERSIONS = 4
 /**
  * Keeps the SDK's queues and stored values in [storage]. Writes reach storage in the background,
  * except a request added with writeInSync and the explicit storage cache, which are flushed at once.
+ *
+ * [lock] guards the queues and the explicit storage cache. Reentrant: the locked methods call each other. Stores over
+ * the same storage share one lock, so a stopped instance's queue that is still sending and the next instance over
+ * the same storage do not overwrite each other's queue changes.
  */
 internal class CountlyStore(
     private val storage: KeyValueStorage,
     private val L: ModuleLog,
     private val explicitStorageModeEnabled: Boolean = false,
+    private val lock: SynchronizedObject = SynchronizedObject(),
 ) : StorageProvider, EventQueueProvider {
-    /** Guards the queues and the explicit storage cache. Reentrant: the locked methods call each other. */
-    private val lock = SynchronizedObject()
 
     @Volatile
     override var maxRequestQueueSize: Int = 1000
@@ -509,5 +512,35 @@ internal class CountlyStore(
 
         /** The most requests a full queue drops per added request while the gradual cleaner is on. */
         private const val REQUEST_REMOVAL_LOOP_LIMIT = 100
+
+        /**
+         * The longest readable part of a storage namespace. The namespace becomes part of a file name, and file
+         * names are capped at 255 bytes; the hash suffix keeps cut names apart.
+         */
+        private const val MAX_NAMESPACE_PREFIX_LENGTH = 100
+
+        /**
+         * Turns an instance name into a file-name-safe storage namespace: characters other than ASCII letters and
+         * digits become '_', the readable part is cut at [MAX_NAMESPACE_PREFIX_LENGTH] characters, and the FNV-1a
+         * hash of the whole name is appended in hex, so names that read the same after this ("a.b", "a-b") still
+         * get their own storage. Null or empty gives the default instance's namespace, "".
+         */
+        fun sanitizeNamespace(name: String?): String {
+            if (name.isNullOrEmpty()) {
+                return ""
+            }
+            val sb = StringBuilder()
+            for (c in name.take(MAX_NAMESPACE_PREFIX_LENGTH)) {
+                sb.append(if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9') c else '_')
+            }
+            var hash = FNV_OFFSET_BASIS
+            for (c in name) {
+                hash = (hash xor c.code) * FNV_PRIME
+            }
+            return sb.append('_').append(hash.toUInt().toString(16)).toString()
+        }
+
+        private const val FNV_OFFSET_BASIS = 0x811C9DC5.toInt()
+        private const val FNV_PRIME = 0x01000193
     }
 }

@@ -1,0 +1,936 @@
+// The SDK instance the app works with: the registry of named instances, init with its validation and the wiring
+// of the store, the request queue and the modules, the global timer, halt and stop, and the accessors through
+// which the app reaches each feature. Init state and log lines are also offered as flows.
+package ly.count.kmp.sdk
+
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlin.concurrent.Volatile
+import kotlin.math.max
+
+/**
+ * An instance of the Countly SDK. Get the shared instance with [sharedInstance], or a named one with [instance],
+ * initialise it with [init], and reach each feature through its accessor, such as [consent] or [deviceId].
+ */
+public class Countly internal constructor() {
+    /** The instance's logger. */
+    public val L: ModuleLog = ModuleLog()
+
+    /** Guards the instance's state: init, teardown and every call the app makes through a feature's accessor. */
+    internal val lock = SynchronizedObject()
+
+    /** The name of the SDK sent with every request. */
+    public var COUNTLY_SDK_NAME: String = SDK_NAME
+
+    /** The version of the SDK sent with every request. */
+    public var COUNTLY_SDK_VERSION_STRING: String = SDK_VERSION
+
+    internal var config: CountlyConfig? = null
+    internal var connectionQueue: ConnectionQueue? = null
+    internal var countlyStore: CountlyStore? = null
+
+    /** Releases what the request queue sends through, once its processor has ended. */
+    private var connectionQueueRelease: (() -> Unit)? = null
+
+    /** The modules in the order they hear the SDK's hooks; replaced as a whole, never changed in place. */
+    @Volatile
+    internal var modules: List<ModuleBase> = emptyList()
+
+    @Volatile
+    internal var moduleConfiguration: ModuleConfiguration? = null
+
+    @Volatile
+    internal var moduleRequestQueue: ModuleRequestQueue? = null
+
+    @Volatile
+    internal var moduleConsent: ModuleConsent? = null
+
+    @Volatile
+    internal var moduleDeviceId: ModuleDeviceId? = null
+
+    /** The global timer: it sends the queued events and requests every [timerPeriodMs]. */
+    internal var timerJob: Job? = null
+    internal var timerPeriodMs: Long = 0
+
+    /** This instance's internal limits, resolved from the developer's config and the behavior settings. */
+    internal val sdkInternalLimits: ConfigSdkInternalLimits = ConfigSdkInternalLimits()
+
+    /** The suffix of this instance's storage; empty for the shared instance. */
+    internal var storageNamespace: String = ""
+
+    internal var requestHeaderCustomValues: MutableMap<String, String>? = null
+
+    @Volatile
+    internal var EVENT_QUEUE_SIZE_THRESHOLD: Int = EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT
+
+    @Volatile
+    internal var isHttpPostForced: Boolean = false
+
+    @Volatile
+    internal var isBeginSessionSent: Boolean = false
+
+    /** The context the instance was initialised with. */
+    internal var context: PlatformContext? = null
+
+    /** The name this instance is registered under; decides its storage namespace. */
+    internal var instanceName: String = DEFAULT_NAME
+
+    /** Set once the registry handed this object out under [instanceName]. */
+    private var wasRegistered = false
+
+    @Volatile
+    private var sdkIsInitialised = false
+
+    private var enableLogging = false
+    private var loggingForcedOffForProduction = false
+    private var calledAtLeastOnceOnStart = false
+
+    /** The dispatcher the instance's background work runs on, unless the config sets one. */
+    private val ownBackgroundDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    /** The dispatcher the instance's background work runs on. */
+    internal var backgroundDispatcher: CoroutineDispatcher = ownBackgroundDispatcher
+
+    /** The scope of the instance's background work; cancelled at teardown and created again by init. */
+    internal var scope: CoroutineScope = CoroutineScope(SupervisorJob() + backgroundDispatcher)
+
+    private val initializedState = MutableStateFlow(false)
+
+    /** Whether the instance is initialised: true from the end of [init] until [halt] or [stop]. */
+    public val initialized: StateFlow<Boolean> = initializedState.asStateFlow()
+
+    /** Every line the instance logs, while it is collected; nothing is replayed to a late collector. */
+    public val logMessages: SharedFlow<LogMessage> = L.messages
+
+    /** The names of the features consent is given to. */
+    public object CountlyFeatureNames {
+        public const val sessions: String = "sessions"
+        public const val events: String = "events"
+        public const val views: String = "views"
+        public const val scrolls: String = "scrolls"
+        public const val clicks: String = "clicks"
+        public const val location: String = "location"
+        public const val crashes: String = "crashes"
+        public const val attribution: String = "attribution"
+        public const val users: String = "users"
+        public const val push: String = "push"
+        public const val starRating: String = "star-rating"
+        public const val apm: String = "apm"
+        public const val feedback: String = "feedback"
+        public const val remoteConfig: String = "remote-config"
+        public const val content: String = "content"
+        public const val metrics: String = "metrics"
+    }
+
+    /**
+     * Initialises the instance with [config]; must be called before the instance is used. A second call while the
+     * instance runs changes nothing.
+     *
+     * @throws IllegalArgumentException when the config has no context, no valid server URL or no app key
+     */
+    public fun init(config: CountlyConfig): Countly = synchronized(lock) { initInternal(config) }
+
+    private fun initInternal(config: CountlyConfig): Countly {
+        //determine whether console logging must stay off for production builds before any logging call
+        loggingForcedOffForProduction = shouldForceLoggingOffForProduction(config)
+
+        //enable logging
+        if (config.loggingEnabled) {
+            //enable logging before any potential logging calls
+            setLoggingEnabled(true)
+        }
+
+        L.SetListener(config.providedLogCallback)
+
+        if (COUNTLY_SDK_NAME == SDK_NAME && COUNTLY_SDK_VERSION_STRING == SDK_VERSION) {
+            L.d("[Init] Initializing Countly [$COUNTLY_SDK_NAME] SDK version [$COUNTLY_SDK_VERSION_STRING]")
+        } else {
+            L.d("[Init] Initializing Countly [$COUNTLY_SDK_NAME] SDK version [$COUNTLY_SDK_VERSION_STRING] default name[$SDK_NAME] default version[$SDK_VERSION]")
+        }
+
+        val providedContext = config.platformContext
+            ?: throw IllegalArgumentException("valid context is required in Countly init, but was provided 'null'")
+        logProvidedContext(providedContext, L)
+
+        val serverURL = config.serverURL
+        if (serverURL == null || !UtilsNetworking.isValidURL(serverURL)) {
+            throw IllegalArgumentException("valid serverURL is required")
+        }
+
+        if (serverURL.endsWith('/')) {
+            L.v("[Init] Removing trailing '/' from provided server url")
+            config.serverURL = serverURL.dropLast(1) //removing trailing '/' from server url
+        }
+
+        if (config.appKey.isNullOrEmpty()) {
+            throw IllegalArgumentException("valid appKey is required, but was provided either 'null' or empty String")
+        }
+
+        //the name this instance is registered under decides its storage namespace; the shared instance keeps the
+        //files without a suffix
+        storageNamespace = if (instanceName == DEFAULT_NAME) "" else CountlyStore.sanitizeNamespace(instanceName)
+
+        if (config.initialisedForNamespace != null && storageNamespace != config.initialisedForNamespace) {
+            L.w("[Init] This CountlyConfig was already used to initialise another instance. Each instance keeps its own storage, device id and internal limits, but the values you set on this object apply to every instance built from it. Prefer a fresh CountlyConfig per instance.")
+        }
+
+        //A handle whose name removeInstance deregistered would build a second store and queue over the namespace
+        //the instance registered under that name now uses, so it is refused: the caller takes a fresh handle
+        if (wasRegistered && registeredInstance(instanceName) !== this) {
+            L.e("[Init] This handle for instance [$instanceName] was removed from the registry and can not be initialised again; another object is registered under that name. Obtain a fresh handle with Countly.instance(name).")
+            return this
+        }
+
+        if (config.deviceID == "") {
+            //device ID is provided but it's a empty string
+            L.w("[Countly] init, Provided device ID is an empty string. It will be ignored. And a new one will be generated by the SDK.")
+            L.trackLogCode("w601")
+            // setting device id as null to trigger SDK device id generation
+            config.setDeviceId(null)
+        }
+
+        L.d("[Init] SDK initialised with the URL:[${config.serverURL}] and the appKey:[${config.appKey}]")
+
+        //set internal context, it's allowed to be changed on the second init call
+        context = instanceContext(providedContext, L)
+
+        if (sdkIsInitialised) {
+            //if this is not the first time we are calling init
+            L.w("[Init] init was called again after the SDK was started, only the application context is updated")
+            L.trackLogCode("w110")
+            return this
+        }
+
+        L.d("[Init] About to init internal systems")
+
+        this.config = config
+
+        resolveInternalLimits(config.sdkInternalLimits)
+
+        //Take this instance's own copy of the resolved limits. From here on the SDK reads and writes
+        //sdkInternalLimits, never config.sdkInternalLimits, so a second instance built from the same config gets
+        //its own limits. ModuleConfiguration layers the behavior settings on top of this copy.
+        sdkInternalLimits.copyFrom(config.sdkInternalLimits)
+
+        backgroundDispatcher = config.backgroundDispatcher ?: ownBackgroundDispatcher
+        scope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
+
+        var timerDelay = TIMER_DELAY_IN_SECONDS
+        config.sessionUpdateTimerDelay?.let {
+            //if we need to change the timer delay, do that first
+            L.d("[Init] Setting custom session update timer delay, [$it]")
+            timerDelay = it.toLong()
+        }
+        startTimer(timerDelay)
+
+        if (config.explicitStorageModeEnabled) {
+            L.i("[Init] Explicit storage mode is being enabled")
+        }
+
+        //Init writes the store, the queue and the providers onto the config. A later init must start from what the
+        //developer configured, not from what this one wrote, so the snapshot taken at the first init resets them.
+        synchronized(config.derivedFieldsLock) {
+            initWithDerivedFields(config)
+        }
+
+        return this
+    }
+
+    /** The part of init that writes derived fields onto [config], under its lock. */
+    private fun initWithDerivedFields(config: CountlyConfig) {
+        val snapshot = config.derivedFieldSnapshot
+        if (snapshot == null) {
+            config.derivedFieldSnapshot = DerivedFieldSnapshot(config)
+        } else {
+            snapshot.restoreOnto(config)
+        }
+        config.initialisedForNamespace = storageNamespace
+
+        //set or create the CountlyStore
+        val store = config.countlyStore ?: CountlyStore(
+            config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, L),
+            L,
+            config.explicitStorageModeEnabled,
+            storeLock(storageNamespace),
+        ).also { config.countlyStore = it }
+        countlyStore = store
+
+        if (config.pcc != null) {
+            L.i("[Init] Attaching a performance counter collector")
+            store.pcc = config.pcc
+        }
+
+        if (config.maxRequestQueueSize < 1) {
+            L.w("[Init] provided request queue size is less than 1. Replacing it with 1.")
+            L.trackLogCode("w121")
+            config.maxRequestQueueSize = 1
+        }
+        L.d("[Init] request queue size set to [${config.maxRequestQueueSize}]")
+        store.setLimits(config.maxRequestQueueSize)
+
+        if (config.disableGradualRequestCleaner) {
+            L.d("[Init] Disabling gradual request queue cleaning. Overflow will be removed in one pass.")
+            store.setDisableGradualRequestCleaner(true)
+        }
+
+        if (config.storageProvider == null) {
+            // outside of tests this should be null
+            config.storageProvider = store
+        } else {
+            L.d("[Init] Custom event storage provider was provided")
+        }
+
+        val queue = createConnectionQueue(config)
+        if (config.requestQueueProvider == null) {
+            config.requestQueueProvider = queue
+        } else {
+            L.d("[Init] Custom request queue provider was provided")
+        }
+
+        if (config.immediateRequestGenerator == null) {
+            config.immediateRequestGenerator = immediateRequestGenerator(config.useSerialExecutor)
+        }
+
+        if (config.metricProviderOverride != null) {
+            L.d("[Init] Custom metric provider was provided")
+        }
+        val deviceInfo = DeviceInfo(config.metricProviderOverride, createPlatformMetricProvider(context!!, L))
+        config.deviceInfo = deviceInfo
+
+        if (config.tamperingProtectionSalt != null) {
+            L.d("[Init] Parameter tampering protection salt set")
+        }
+
+        if (config.dropAgeHours < 0) {
+            config.dropAgeHours = 0
+            L.d("[Init] Drop older requests threshold can not be negative. No threshold will be set.")
+        }
+
+        if (config.dropAgeHours > 0) {
+            L.d("[Init] Drop older requests threshold set to:[${config.dropAgeHours}] hours")
+        }
+
+        //no data means a new install, which starts at the latest data schema version
+        val storageProvider = config.storageProvider!!
+        if (storageProvider.getDataSchemaVersion() < 0 && !storageProvider.anythingSetInStorage()) {
+            storageProvider.setDataSchemaVersion(DATA_SCHEMA_VERSIONS)
+        }
+
+        //initialise modules
+        val healthTracker = HealthCheckCounter(storageProvider, L)
+        config.healthTracker = healthTracker
+        val configurationModule = ModuleConfiguration(this, config)
+        val requestQueueModule = ModuleRequestQueue(this, config)
+        val consentModule = ModuleConsent(this, config)
+        val deviceIdModule = ModuleDeviceId(this, config)
+        moduleRequestQueue = requestQueueModule
+        moduleConsent = consentModule
+        moduleDeviceId = deviceIdModule
+
+        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, config.testModuleListener)
+
+        //add missing providers
+        val consentProvider = config.consentProvider!!
+        val deviceIdProvider = config.deviceIdProvider!!
+        configurationModule.consentProvider = consentProvider
+        requestQueueModule.consentProvider = consentProvider
+        healthTracker.consentProvider = consentProvider
+        requestQueueModule.deviceIdProvider = deviceIdProvider
+        configurationModule.deviceIdProvider = deviceIdProvider
+        consentModule.deviceIdProvider = deviceIdProvider
+
+        L.setHealthChecker(healthTracker)
+
+        L.i("[Init] Finished initialising modules")
+
+        config.customNetworkRequestHeaders?.let {
+            L.i("[Countly] Calling addCustomNetworkRequestHeaders")
+            //a copy, so that two instances configured from one map do not share the headers one of them adds
+            requestHeaderCustomValues = HashMap(it)
+            L.i("[Countly] init, custom network request headers are copied at init: later changes to the map you passed to CountlyConfig will NOT be picked up. Use Countly.requestQueue().addCustomNetworkRequestHeaders(...) to change them while the SDK is running")
+        }
+
+        if (config.httpPostForced) {
+            L.d("[Init] Setting HTTP POST to be forced")
+            isHttpPostForced = config.httpPostForced
+        }
+
+        if (config.tamperingProtectionSalt != null) {
+            L.d("[Init] Enabling tamper protection")
+        }
+
+        //resolved value, not the config's: ModuleConfiguration has layered the stored behavior settings on top of
+        //what the developer configured
+        if (configurationModule.currentVDropAgeHours > 0) {
+            L.d("[Init] Enabling drop older request threshold")
+            store.setRequestAgeLimit(configurationModule.currentVDropAgeHours)
+        }
+
+        configurationModule.currentVEventQueueSizeThreshold?.let { threshold ->
+            L.d("[Init] Setting event queue size: [$threshold]")
+            if (threshold < 1) {
+                L.d("[Init] queue size can't be less than zero")
+                configurationModule.currentVEventQueueSizeThreshold = 1
+            }
+            EVENT_QUEUE_SIZE_THRESHOLD = configurationModule.currentVEventQueueSizeThreshold!!
+        }
+
+        //initialize networking queues
+        queue.L = L
+        queue.healthTracker = healthTracker
+        queue.configProvider = config.configProvider!!
+        queue.consentProvider = consentProvider
+        queue.deviceInfo = deviceInfo
+        queue.pcc = config.pcc
+        queue.storageProvider = storageProvider
+        queue.baseInfoProvider = config.baseInfoProvider!!
+        queue.setDeviceId(deviceIdProvider)
+        queue.setRequestHeaderCustomValues(requestHeaderCustomValues)
+        queue.setMetricOverride(config.metricOverride)
+        queue.claimStorage(storageNamespace)
+        queue.requestInfoProvider = requestInfoProvider(config.tamperingProtectionSalt)
+        queue.instanceStateProvider = instanceStateProvider
+
+        sdkIsInitialised = true
+        //AFTER THIS POINT THE SDK IS COUNTED AS INITIALISED
+        initializedState.value = true
+
+        L.i("[Init] About to call module 'initFinished'")
+
+        for (module in modules) {
+            module.initFinished(config)
+        }
+
+        //Record what the SDK ended up writing onto the config: a later init resets a value only if it still holds
+        //this, so the SDK's own write-backs are undone while anything the developer changed in between is honoured
+        config.derivedFieldSnapshot!!.captureApplied(config)
+
+        L.i("[Init] Finished initialising SDK")
+    }
+
+    /** Raises each limit below 1 to 1 with a w121, and fills each unset limit with the SDK default. */
+    private fun resolveInternalLimits(limits: ConfigSdkInternalLimits) {
+        limits.maxKeyLength = resolveLimit("maxKeyLength", limits.maxKeyLength, maxKeyLengthDefault)
+        limits.maxValueSize = resolveLimit("maxValueSize", limits.maxValueSize, maxValueSizeDefault)
+
+        if (limits.maxValueSizePicture < 1) {
+            limits.maxValueSizePicture = 1
+            L.w("[Init] provided 'maxValueSizePicture' is less than '1'. Setting it to '1'.")
+            L.trackLogCode("w121")
+        }
+
+        limits.maxSegmentationValues = resolveLimit("maxSegmentationValues", limits.maxSegmentationValues, maxSegmentationValuesDefault)
+        limits.maxBreadcrumbCount = resolveLimit("maxBreadcrumbCount", limits.maxBreadcrumbCount, maxBreadcrumbCountDefault)
+        limits.maxStackTraceLinesPerThread = resolveLimit("maxStackTraceLinesPerThread", limits.maxStackTraceLinesPerThread, maxStackTraceLinesPerThreadDefault)
+        limits.maxStackTraceLineLength = resolveLimit("maxStackTraceLineLength", limits.maxStackTraceLineLength, maxStackTraceLineLengthDefault)
+    }
+
+    /** The limit named [name]: [provided] raised to 1 with a w121 when it is below, or [defaultValue] when unset. */
+    private fun resolveLimit(name: String, provided: Int?, defaultValue: Int): Int {
+        if (provided == null) {
+            return defaultValue
+        }
+
+        var resolved = provided
+        if (resolved < 1) {
+            resolved = 1
+            L.w("[Init] provided '$name' is less than '1'. Setting it to '1'.")
+            L.trackLogCode("w121")
+        }
+        L.i("[Init] provided '$name' override:[$resolved]")
+        return resolved
+    }
+
+    /**
+     * The request queue of this init, sending through its own HTTP client on its own scope. Both outlive the
+     * instance's teardown until the queue's running processor ends, so that it can send what the teardown queued.
+     */
+    private fun createConnectionQueue(config: CountlyConfig): ConnectionQueue {
+        val queueScope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
+        val settings = HttpClientSettings(config.requestTimeoutDuration * 1000)
+        val engineOverride = config.httpEngineOverride
+        val engine = engineOverride ?: createPlatformHttpEngine(settings)
+        val httpClient = createHttpClient(engine, settings)
+
+        val queue = ConnectionQueue(queueScope, httpClient)
+        connectionQueue = queue
+        connectionQueueRelease = {
+            httpClient.close()
+            //an engine the config gave belongs to the config
+            if (engineOverride == null) {
+                engine.close()
+            }
+            queueScope.cancel()
+        }
+        return queue
+    }
+
+    /** Creates the makers of the requests sent outside the queue; with [serial], they send one at a time. */
+    private fun immediateRequestGenerator(serial: Boolean): ImmediateRequestGenerator {
+        val serialRequests = if (serial) Mutex() else null
+        return object : ImmediateRequestGenerator {
+            override fun CreateImmediateRequestMaker(): ImmediateRequestI = ImmediateRequestMaker(scope, serialRequests)
+
+            override fun CreatePreflightRequestMaker(): ImmediateRequestI = PreflightRequestMaker(scope, serialRequests)
+        }
+    }
+
+    /**
+     * What the request queue reads of this instance for each request. The processor can still be sending after a
+     * teardown cleared the modules, so each read falls back to the configured value.
+     */
+    private fun requestInfoProvider(requestSalt: String?): RequestInfoProvider {
+        val configuredDropAgeHours = config!!.dropAgeHours
+        return object : RequestInfoProvider {
+            override fun isHttpPostForced(): Boolean = moduleRequestQueue?.isHttpPostForcedInternal() ?: isHttpPostForced
+
+            //false when the module is gone: never drop a queued request on the way out
+            override fun isDeviceAppCrawler(): Boolean = moduleRequestQueue?.isDeviceAppCrawlerInternal() ?: false
+
+            override fun ifShouldIgnoreCrawlers(): Boolean = moduleRequestQueue?.ifShouldIgnoreCrawlersInternal() ?: true
+
+            override fun getRequestDropAgeHours(): Int = moduleConfiguration?.currentVDropAgeHours ?: configuredDropAgeHours
+
+            //frozen at init: only the developer sets the salt, and the config may be shared with another instance
+            override fun getRequestSalt(): String? = requestSalt
+        }
+    }
+
+    /** What the request queue reads of this instance's state. */
+    private val instanceStateProvider = object : InstanceStateProvider {
+        override fun getSdkName(): String = COUNTLY_SDK_NAME
+
+        override fun getSdkVersion(): String = COUNTLY_SDK_VERSION_STRING
+
+        override fun isInitialized(): Boolean = this@Countly.isInitialized()
+
+        override fun setBeginSessionSent() {
+            isBeginSessionSent = true
+        }
+    }
+
+    /** Whether [init] has been called and the instance was not halted or stopped since. */
+    public fun isInitialized(): Boolean = sdkIsInitialised
+
+    /** Whether the app's first activity start reached the instance. */
+    public fun hasBeenCalledOnStart(): Boolean = calledAtLeastOnceOnStart
+
+    /** Applies settings that changed in the behavior settings to the instance and tells every module. */
+    internal fun onSdkConfigurationChanged(config: CountlyConfig) = synchronized(lock) {
+        L.i("[Countly] onSdkConfigurationChanged")
+
+        if (this.config == null) {
+            L.e("[Countly] onSdkConfigurationChanged, config is null")
+            return@synchronized
+        }
+
+        //halt clears the configuration module, and a server response can arrive after it
+        val configurationModule = moduleConfiguration
+        if (configurationModule == null) {
+            L.d("[Countly] onSdkConfigurationChanged, this instance was torn down before the response arrived, ignoring it")
+            return@synchronized
+        }
+
+        //Read the settings this instance resolved, not the config: the config may be shared with another instance
+        setLoggingEnabled(configurationModule.currentVLoggingEnabled)
+
+        startTimer(configurationModule.currentVSessionUpdateTimerDelay?.toLong() ?: TIMER_DELAY_IN_SECONDS)
+
+        configurationModule.currentVMaxRequestQueueSize = max(configurationModule.currentVMaxRequestQueueSize, 1)
+        countlyStore?.setLimits(configurationModule.currentVMaxRequestQueueSize)
+
+        configurationModule.currentVDropAgeHours = max(configurationModule.currentVDropAgeHours, 0)
+        //also 0, which turns the store's age limit off when the settings stop carrying one or carry 0
+        countlyStore?.setRequestAgeLimit(configurationModule.currentVDropAgeHours)
+
+        configurationModule.currentVEventQueueSizeThreshold?.let {
+            val threshold = max(it, 1)
+            configurationModule.currentVEventQueueSizeThreshold = threshold
+            EVENT_QUEUE_SIZE_THRESHOLD = threshold
+        }
+
+        //this instance's own limits, which ModuleConfiguration has just resolved
+        sdkInternalLimits.clampToMinimums()
+
+        for (module in modules) {
+            module.onSdkConfigurationChanged(config)
+        }
+    }
+
+    /**
+     * Stops the instance and erases what it stored, its device ID included, so that the next init starts as a new
+     * user. A request already on its way is still sent.
+     */
+    public fun halt() {
+        if (isDetachedHandle("halt")) {
+            return
+        }
+        tearDown(clearStoredData = true)
+    }
+
+    /**
+     * Stops the instance and keeps what it stored: the next init sends the requests that are still queued. A
+     * request already on its way is still sent, with the requests queued behind it.
+     */
+    public fun stop() {
+        if (isDetachedHandle("stop")) {
+            return
+        }
+        tearDown(clearStoredData = false)
+    }
+
+    /** Whether this is a handle that [removeInstance] took out of the registry; logs an error when it is. */
+    private fun isDetachedHandle(caller: String): Boolean {
+        if (wasRegistered && registeredInstance(instanceName) !== this) {
+            L.e("[Countly] $caller, this handle for instance [$instanceName] was removed from the registry and is ignored. Obtain a fresh handle with Countly.instance(name).")
+            return true
+        }
+        return false
+    }
+
+    /** Writes the explicit storage mode caches before a teardown that keeps the stored data. */
+    private fun flushInFlightStateBeforeTeardown() {
+        try {
+            //nothing can ask for the caches to be written after this teardown, as the accessors need init
+            val store = countlyStore
+            if (store != null && config?.explicitStorageModeEnabled == true) {
+                L.d("[Countly] tearDown, writing the explicit-storage-mode caches to persistence")
+                store.esWriteCacheToStorage(null)
+            }
+        } catch (t: Throwable) {
+            L.w("[Countly] tearDown, failed to persist the explicit storage mode caches, [$t]")
+        }
+    }
+
+    private fun tearDown(clearStoredData: Boolean) = synchronized(lock) {
+        L.i("Halting Countly!" + if (clearStoredData) " Stored data will be cleared." else " Stored data is kept.")
+
+        if (!clearStoredData) {
+            flushInFlightStateBeforeTeardown()
+        }
+
+        sdkIsInitialised = false
+        initializedState.value = false
+
+        timerJob?.let {
+            L.i("[Countly] tearDown, stopping the global timer")
+            it.cancel()
+        }
+        timerJob = null
+
+        //cleared after the module halts, so a late response can not refill it
+        val store = countlyStore
+        val clearStore = clearStoredData && connectionQueue != null && store != null
+
+        connectionQueue?.let { queue ->
+            //nothing persists a late processor's removals in explicit storage mode, so it stops and the next init sends the rest
+            if (config?.explicitStorageModeEnabled == true) {
+                queue.stopProcessor()
+            }
+            queue.tearDown()
+            connectionQueueRelease?.let { queue.releaseWhenProcessorEnds(it) }
+        }
+        connectionQueue = null
+        connectionQueueRelease = null
+
+        calledAtLeastOnceOnStart = false
+
+        for (module in modules) {
+            //one module failing must not leave the instance half torn down, unable to start again
+            try {
+                module.halt()
+            } catch (t: Throwable) {
+                L.e("[Countly] tearDown, halting [${module::class.simpleName}] failed, continuing the teardown, [$t]")
+            }
+        }
+        modules = emptyList()
+
+        if (clearStore) {
+            store.clear()
+        }
+
+        moduleConsent = null
+        moduleDeviceId = null
+        moduleRequestQueue = null
+        moduleConfiguration = null
+
+        scope.cancel()
+
+        //detached last, so that the app's listener hears how the teardown went
+        L.SetListener(null)
+
+        // Reset configuration values that may have been changed during runtime
+        loggingForcedOffForProduction = false
+        EVENT_QUEUE_SIZE_THRESHOLD = EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT
+        COUNTLY_SDK_VERSION_STRING = SDK_VERSION
+        COUNTLY_SDK_NAME = SDK_NAME
+    }
+
+    /** Tells every module that the device ID changed, [withoutMerge] or with a merge. */
+    internal fun notifyDeviceIdChange(withoutMerge: Boolean) = synchronized(lock) {
+        L.d("Notifying modules that device ID changed")
+
+        for (module in modules) {
+            module.deviceIdChanged(withoutMerge)
+        }
+    }
+
+    /** Starts the global timer again with a period of [timerDelaySeconds], at least one second. */
+    private fun startTimer(timerDelaySeconds: Long) {
+        timerJob?.cancel()
+
+        //minimum delay of 1 second
+        timerPeriodMs = max(timerDelaySeconds, 1) * 1000
+        timerJob = scope.launchFixedDelay(timerPeriodMs, timerPeriodMs, L, "[Countly] onTimer, a tick failed, the timer goes on") { onTimer() }
+    }
+
+    /** The global timer's tick: sends the queued events and the stored requests. */
+    internal fun onTimer() = synchronized(lock) {
+        L.v("[onTimer] Calling heartbeat")
+
+        if (isInitialized()) {
+            //on every timer tick we collect all events and attempt to send requests
+            moduleRequestQueue?.sendEventsIfNeeded(true)
+
+            config?.healthTracker?.saveState()
+
+            config?.requestQueueProvider?.tick()
+        }
+    }
+
+    /** Turns console logging on or off; it stays off in production builds when the config asks for that. */
+    public fun setLoggingEnabled(enableLogging: Boolean) {
+        if (enableLogging && loggingForcedOffForProduction) {
+            //logging is suppressed for production builds, keep console output off
+            this.enableLogging = false
+            L.setLoggingEnabled(false)
+            return
+        }
+
+        this.enableLogging = enableLogging
+        L.setLoggingEnabled(enableLogging)
+        L.d("Enabling logging")
+    }
+
+    private fun shouldForceLoggingOffForProduction(config: CountlyConfig): Boolean {
+        if (!config.disableSDKLoggingInProduction) {
+            return false
+        }
+
+        //without a context we can not tell the build type, so do not force anything off
+        val context = config.platformContext ?: return false
+        val productionBuild = isProductionBuild(context)
+        if (productionBuild == null) {
+            L.w("[Init] disableSDKLoggingInProduction is ignored, the build type of this app can not be told")
+            return false
+        }
+        return productionBuild
+    }
+
+    /** Whether console logging is on. */
+    public fun isLoggingEnabled(): Boolean = enableLogging
+
+    /** Adds [customHeaderValues] to the header fields of every request sent from now on, see [ModuleRequestQueue.RequestQueue.addCustomNetworkRequestHeaders]. */
+    internal fun addCustomNetworkRequestHeaders(customHeaderValues: Map<String, String>?) = synchronized(lock) {
+        if (!isInitialized()) {
+            L.w("[addCustomNetworkRequestHeaders] SDK must be initialised before calling this method")
+            L.trackLogCode("w101")
+            return@synchronized
+        }
+
+        if (customHeaderValues.isNullOrEmpty()) {
+            L.d("[addCustomNetworkRequestHeaders] Provided map was null or empty, ignoring")
+            return@synchronized
+        }
+
+        val headers = requestHeaderCustomValues ?: HashMap<String, String>().also { requestHeaderCustomValues = it }
+
+        var added = 0
+        var overridden = 0
+
+        for ((key, value) in customHeaderValues) {
+            if (key.isEmpty()) {
+                continue // skip invalid entries
+            }
+
+            if (headers.containsKey(key)) {
+                overridden++
+            } else {
+                added++
+            }
+
+            headers[key] = value
+        }
+
+        connectionQueue?.setRequestHeaderCustomValues(HashMap(headers))
+        L.i("[addCustomNetworkRequestHeaders] Added:$added Overridden:$overridden TotalNow:${headers.size}")
+    }
+
+    /**
+     * The consent the app's user gave, by feature.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun consent(): ModuleConsent.Consent {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing consent")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing consent")
+        }
+
+        return moduleConsent!!.consentInterface!!
+    }
+
+    /**
+     * The request queue: what is sent, where to, and how the stored requests are kept.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun requestQueue(): ModuleRequestQueue.RequestQueue {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing request queue")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing request queue")
+        }
+
+        return moduleRequestQueue!!.requestQueueInterface!!
+    }
+
+    /**
+     * The device ID and its type.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun deviceId(): ModuleDeviceId.DeviceId {
+        if (!isInitialized()) {
+            L.e("Countly.sharedInstance().init must be called before accessing deviceId")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing deviceId")
+        }
+
+        return moduleDeviceId!!.deviceIdInterface!!
+    }
+
+    public companion object {
+        internal const val TAG = "Countly"
+
+        /** The name the shared instance is registered under. */
+        public const val DEFAULT_NAME: String = "[CLY]_default_instance"
+
+        internal const val EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT = 100
+        internal const val TIMER_DELAY_IN_SECONDS = 60L
+
+        // see https://support.count.ly/hc/en-us/articles/360037753291-SDK-development-guide#01H821RTQ7AZ6J858BHP4883ZC
+        internal const val maxKeyLengthDefault = 128
+        internal const val maxValueSizeDefault = 256
+        internal const val maxSegmentationValuesDefault = 100
+        internal const val maxBreadcrumbCountDefault = 100
+        internal const val maxStackTraceLinesPerThreadDefault = 30
+        internal const val maxStackTraceLineLengthDefault = 200
+
+        private val registryLock = SynchronizedObject()
+
+        /** The registered instances by name. */
+        private val instances = HashMap<String, Countly>()
+
+        /** The lock of the stores over each storage namespace, shared by every instance that ever used it. */
+        private val storeLocks = HashMap<String, SynchronizedObject>()
+
+        private fun registryKey(name: String?): String = if (name.isNullOrEmpty()) DEFAULT_NAME else name
+
+        private fun registeredInstance(key: String): Countly? = synchronized(registryLock) { instances[key] }
+
+        private fun storeLock(storageNamespace: String): SynchronizedObject =
+            synchronized(registryLock) { storeLocks.getOrPut(storageNamespace) { SynchronizedObject() } }
+
+        /** The shared instance, registered under [DEFAULT_NAME]. */
+        public fun sharedInstance(): Countly = instance(DEFAULT_NAME)
+
+        /**
+         * The instance registered under [name], created on first use; the shared instance for a null or empty
+         * name. Each named instance keeps its own storage, device ID and request queue.
+         */
+        public fun instance(name: String?): Countly {
+            val key = registryKey(name)
+            return synchronized(registryLock) {
+                instances.getOrPut(key) {
+                    Countly().apply {
+                        instanceName = key
+                        //named instances log under their own tag, so their console output can be told apart
+                        if (key != DEFAULT_NAME) {
+                            L.tag = "$TAG-$key"
+                        }
+                        wasRegistered = true
+                    }
+                }
+            }
+        }
+
+        /** The instance registered under [name], or null when there is none; the shared instance for a null or empty name. */
+        public fun getInstance(name: String?): Countly? = registeredInstance(registryKey(name))
+
+        /** The names of the registered instances. */
+        public fun listInstances(): List<String> = synchronized(registryLock) { instances.keys.toList() }
+
+        /** Halts every registered instance, erasing what each stored. */
+        public fun haltAllInstances() {
+            val all = synchronized(registryLock) { instances.values.toList() }
+            for (instance in all) {
+                //a process-wide reset halts as many instances as it can
+                try {
+                    instance.tearDown(clearStoredData = true)
+                } catch (t: Throwable) {
+                    instance.L.e("[Countly] haltAllInstances, failed to halt an instance, continuing with the rest, [$t]")
+                }
+            }
+        }
+
+        /**
+         * Stops the instance registered under [name] and takes it out of the registry; what it stored is kept. The
+         * shared instance can not be removed.
+         */
+        public fun removeInstance(name: String?) {
+            val key = registryKey(name)
+            if (key == DEFAULT_NAME) {
+                logThroughAnyInstance("[Countly] removeInstance, the default (shared) instance can not be removed; use halt() to reset it. Ignoring.", warning = true)
+                return
+            }
+
+            //removed before it stops, so that instance(name) hands out a fresh object rather than this one
+            val removed = synchronized(registryLock) { instances.remove(key) }
+            if (removed == null) {
+                logThroughAnyInstance("[Countly] removeInstance, no instance registered under [$key], nothing to remove", warning = false)
+                return
+            }
+
+            //stopped, not halted: deregistering an instance keeps what it recorded but has not sent yet
+            removed.L.i("[Countly] removeInstance, stopping and deregistering instance [$key], stored data is kept")
+            removed.tearDown(clearStoredData = false)
+        }
+
+        /**
+         * Logs a registry message through the shared instance when it logs, else through the first registered instance
+         * that does, without creating the shared instance.
+         */
+        private fun logThroughAnyInstance(message: String, warning: Boolean) {
+            val registered = synchronized(registryLock) { listOfNotNull(instances[DEFAULT_NAME]) + instances.values }
+            val logger = registered.firstOrNull { it.L.logEnabled() }?.L ?: return
+            if (warning) {
+                logger.w(message)
+            } else {
+                logger.d(message)
+            }
+        }
+    }
+}

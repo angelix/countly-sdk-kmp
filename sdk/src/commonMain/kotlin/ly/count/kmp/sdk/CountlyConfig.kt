@@ -4,7 +4,9 @@
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 
 /**
  * The settings a Countly instance is initialised with. Create one, set what the app needs through
@@ -68,6 +70,24 @@ public open class CountlyConfig() {
 
     /** Dispatcher for the SDK's background work in place of its own, for tests. */
     internal var backgroundDispatcher: CoroutineDispatcher? = null
+
+    /** The job the SDK's background work runs under, so that a test can cancel all of it at once. */
+    internal var backgroundParentJob: Job? = null
+
+    /** A module that joins the instance's modules last, so a test hears every hook the SDK calls. */
+    internal var testModuleListener: ModuleBase? = null
+
+    /** The storage namespace of the instance this config last initialised, null before its first init. */
+    internal var initialisedForNamespace: String? = null
+
+    /** What the SDK wrote onto this config at its first init, so a later init starts from the developer's values. */
+    internal var derivedFieldSnapshot: DerivedFieldSnapshot? = null
+
+    /**
+     * Held while init derives the store, the queues and the providers onto this config, so that two instances
+     * initialising from one config on two threads do not adopt each other's. Always taken after the instance's lock.
+     */
+    internal val derivedFieldsLock: SynchronizedObject = SynchronizedObject()
 
     // Fields used for SDK configuration during init
 

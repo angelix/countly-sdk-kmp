@@ -132,7 +132,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] beginSession")
 
-        if (!consentProvider.getConsent("sessions")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.sessions)) {
             L.d("[Connection Queue] request ignored, 'sessions' consent not given")
             return
         }
@@ -163,7 +163,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] enrollToKeys")
 
-        if (!consentProvider.getConsent("remote-config")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
             L.d("[Connection Queue] request ignored, 'remote-config' consent not given")
             return
         }
@@ -184,7 +184,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] exitForKeys")
 
-        if (!consentProvider.getConsent("remote-config")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
             L.d("[Connection Queue] request ignored, 'remote-config' consent not given")
             return
         }
@@ -212,7 +212,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] updateSession")
 
-        if (!consentProvider.getConsent("sessions")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.sessions)) {
             L.d("[Connection Queue] request ignored, 'sessions' consent not given")
             return
         }
@@ -286,7 +286,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] sendUserData")
 
-        if (!consentProvider.getConsent("users")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.users)) {
             L.d("[Connection Queue] request ignored, 'users' consent not given")
             return
         }
@@ -302,7 +302,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] sendIndirectAttribution")
 
-        if (!consentProvider.getConsent("attribution")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.attribution)) {
             L.d("[Connection Queue] request ignored, 'attribution' consent not given")
             return
         }
@@ -323,7 +323,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] sendDirectAttributionTest")
 
-        if (!consentProvider.getConsent("attribution")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.attribution)) {
             L.d("[Connection Queue] request ignored, 'attribution' consent not given")
             return
         }
@@ -344,7 +344,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] sendDirectAttributionLegacy")
 
-        if (!consentProvider.getConsent("attribution")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.attribution)) {
             L.d("[Connection Queue] request ignored, 'attribution' consent not given")
             return
         }
@@ -375,7 +375,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[Connection Queue] sendCrashReport")
 
-        if (!consentProvider.getConsent("crashes")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.crashes)) {
             L.d("[Connection Queue] request ignored, 'crashes' consent not given")
             return
         }
@@ -462,7 +462,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
         L.d("[Connection Queue] sendAPMCustomTrace")
 
-        if (!consentProvider.getConsent("apm")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.apm)) {
             L.d("[Connection Queue] request ignored, 'apm' consent not given")
             return
         }
@@ -496,7 +496,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
         L.d("[Connection Queue] sendAPMNetworkTrace")
 
-        if (!consentProvider.getConsent("apm")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.apm)) {
             L.d("[Connection Queue] request ignored, 'apm' consent not given")
             return
         }
@@ -523,7 +523,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
         L.d("[Connection Queue] sendAPMAppStart")
 
-        if (!consentProvider.getConsent("apm")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.apm)) {
             L.d("[Connection Queue] request ignored, 'apm' consent not given")
             return
         }
@@ -547,7 +547,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
         L.d("[Connection Queue] sendAPMScreenTime, recording foreground time: [$recordForegroundTime]")
 
-        if (!consentProvider.getConsent("apm")) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.apm)) {
             L.d("[Connection Queue] request ignored, 'apm' consent not given")
             return
         }
@@ -597,7 +597,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
     ): String {
         var data = ""
 
-        if (locationDisabled || !consentProvider.getConsent("location")) {
+        if (locationDisabled || !consentProvider.getConsent(Countly.CountlyFeatureNames.location)) {
             //if location is disabled or consent not given, send empty location info
             //this way it is cleared server side and geoip is not used
             //do this only if allowed
@@ -627,7 +627,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
     override fun prepareRemoteConfigRequest(keysInclude: String?, keysExclude: String?, preparedMetrics: String, autoEnroll: Boolean): String {
         var data = prepareCommonRequestData() + "&method=rc"
-        if (consentProvider.getConsent("sessions")) {
+        if (consentProvider.getConsent(Countly.CountlyFeatureNames.sessions)) {
             //add session data if consent given
             data += "&metrics=$preparedMetrics"
         }
@@ -701,6 +701,20 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         val previous = synchronized(claimsLock) { processorStopByNamespace.put(storageNamespace, processorStop) }
         if (previous != null && previous !== processorStop) {
             previous.isSet = true
+        }
+    }
+
+    /**
+     * Runs [release] once this torn down queue's processor has ended, at once when none runs: what the processor sends
+     * through, such as the HTTP client, stays open until it has sent what it can.
+     */
+    internal fun releaseWhenProcessorEnds(release: () -> Unit) {
+        //read under the tick lock after tearDown: no tick starts a processor any more, so this is the last one
+        val running = synchronized(tickLock) { processorJob?.takeIf { it.isActive } }
+        if (running == null) {
+            release()
+        } else {
+            running.invokeOnCompletion { release() }
         }
     }
 

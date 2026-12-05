@@ -1,0 +1,360 @@
+// The device ID as the app reaches it: changing it with or without merging the user's data on the server, the
+// temporary ID mode that holds requests until a real ID is set, and the ID and its type as a flow.
+package ly.count.kmp.sdk
+
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.concurrent.Volatile
+
+/** The device ID module of an SDK instance; the app reaches it through [DeviceId]. */
+public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
+    internal var exitTempIdAfterInit = false
+    internal var cleanupTempIdAfterInit = false
+
+    internal val deviceIdInstance: ly.count.kmp.sdk.DeviceId
+
+    @Volatile
+    internal var deviceIdInterface: DeviceId? = null
+
+    private val deviceIdState: MutableStateFlow<DeviceIdState>
+
+    init {
+        L.v("[ModuleDeviceId] Initialising")
+
+        val customIDWasProvided = config.deviceID != null
+
+        if (config.clearStoredDeviceId) {
+            clearStoredDeviceId()
+        }
+
+        if (config.temporaryDeviceIdEnabled && !customIDWasProvided) {
+            //if we want to use temporary ID mode and no developer custom ID is provided
+            //then we override that custom ID to set the temporary mode
+            config.deviceID = ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId
+        }
+
+        deviceIdInstance = ly.count.kmp.sdk.DeviceId(config.deviceID, storageProvider, L, OpenUDIDProvider.random)
+        deviceIdState = MutableStateFlow(currentDeviceIdState())
+
+        deviceIdProvider = object : DeviceIdProvider {
+            override fun getDeviceId(): String = this@ModuleDeviceId.getDeviceId()
+
+            override fun getDeviceIdInstance(): ly.count.kmp.sdk.DeviceId = deviceIdInstance
+
+            override fun isTemporaryIdEnabled(): Boolean = this@ModuleDeviceId.isTemporaryIdEnabled()
+        }
+        config.deviceIdProvider = deviceIdProvider
+
+        val temporaryDeviceIdIsCurrentlyEnabled = deviceIdInstance.isTemporaryIdModeEnabled()
+        L.d("[ModuleDeviceId] [TemporaryDeviceId] Temp ID should be enabled[${config.temporaryDeviceIdEnabled}] Currently enabled: [$temporaryDeviceIdIsCurrentlyEnabled]")
+
+        if (temporaryDeviceIdIsCurrentlyEnabled && customIDWasProvided) {
+            //if a custom ID was provided and we are still in temporary ID mode
+            //it means the we had tempID mode at the previous app end
+            //exit tempID after init finished
+            L.d("[ModuleDeviceId] [TemporaryDeviceId] Decided we have to exit temporary device ID mode, mode enabled: [${config.temporaryDeviceIdEnabled}], custom Device ID Set: [$customIDWasProvided]")
+
+            exitTempIdAfterInit = true
+        } else if (!temporaryDeviceIdIsCurrentlyEnabled) {
+            //if temp ID mode is not enabled then there should also be no temp ID requests in the RQ
+            //note to perform queue cleanup
+            cleanupTempIdAfterInit = true
+        }
+
+        deviceIdInterface = DeviceId()
+    }
+
+    /** Forgets the device ID and its type that previous SDK runs stored, so this init resolves a device ID again. */
+    private fun clearStoredDeviceId() {
+        L.w("[ModuleDeviceId] clearStoredDeviceId, clearing the stored device ID, a new one will be resolved for this init")
+        storageProvider.setDeviceID(null)
+        storageProvider.setDeviceIDType(null)
+    }
+
+    private fun currentDeviceIdState(): DeviceIdState = DeviceIdState(deviceIdInstance.getCurrentId(), deviceIdInstance.getType())
+
+    /** Publishes the current device ID and its type to [DeviceId.state]. */
+    private fun publishDeviceIdState() {
+        deviceIdState.value = currentDeviceIdState()
+    }
+
+    /** Puts [targetDeviceId] in place of the temporary ID in every stored request. */
+    internal fun replaceTempIDWithRealIDinRQ(targetDeviceId: String) {
+        val storedRequests = storageProvider.getRequests()
+        val temporaryIdTag = "&device_id=" + ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId
+        val newIdTag = "&device_id=$targetDeviceId"
+        var foundOne = false
+        for (a in storedRequests.indices) {
+            if (storedRequests[a].contains(temporaryIdTag)) {
+                L.d("[ModuleDeviceId] [exitTemporaryIdMode] Found a tag to replace in: [${storedRequests[a]}]")
+                storedRequests[a] = storedRequests[a].replace(temporaryIdTag, newIdTag)
+                foundOne = true
+            }
+        }
+
+        if (foundOne) {
+            storageProvider.replaceRequests(storedRequests)
+        }
+    }
+
+    /** Leaves temporary ID mode for [deviceId]: the held requests get the ID and are sent. */
+    internal fun exitTemporaryIdMode(deviceId: String) {
+        L.d("[ModuleDeviceId] Calling exitTemporaryIdMode")
+
+        if (!_cly.isInitialized()) {
+            throw IllegalStateException("init must be called before exitTemporaryIdMode")
+        }
+
+        //start by changing stored ID
+        deviceIdInstance.changeToCustomId(deviceId)
+        publishDeviceIdState()
+
+        //update stored request for ID change to use this new ID
+        replaceTempIDWithRealIDinRQ(deviceId)
+
+        _cly.requestQueue().attemptToSendStoredRequests()
+    }
+
+    /**
+     * Changes the device ID to [deviceId] without merging the user's data on the server: the events recorded so far
+     * are sent under the current ID and the consent of every feature is removed. [DeviceId.temporaryCountlyDeviceId]
+     * enters temporary ID mode.
+     */
+    internal fun changeDeviceIdWithoutMergeInternal(deviceId: String) {
+        if (isTemporaryIdEnabled() && deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
+            // we already are in temporary mode and we want to set temporary mode
+            // in this case we just ignore the request since nothing has to be done
+            return
+        }
+
+        if (deviceIdInstance.getCurrentId() == deviceId) {
+            //if we are attempting to change the device ID to the same ID, do nothing
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMergeInternal, We are attempting to change the device ID to the same ID, request will be ignored")
+            return
+        }
+
+        if (isTemporaryIdEnabled() || requestQueueProvider.queueContainsTemporaryIdItems()) {
+            // we are about to exit temporary ID mode
+            // because of the previous check, we know that the new type is a different one
+            // we just call our method for exiting it
+            // we don't end the session, we just update the device ID and connection queue
+            exitTemporaryIdMode(deviceId)
+            return
+        }
+
+        // we are either making a simple ID change or entering temporary mode
+        // in both cases we act the same as the temporary ID requests will be updated with the final ID later
+
+        //Every sibling module is read once into a local, as halt clears them, and each step is skipped on its own.
+        //The device ID change itself still goes through, because that is what the developer asked for; only the
+        //follow-up work a missing module owned is dropped.
+        val requestQueueModule = _cly.moduleRequestQueue
+        val consentModule = _cly.moduleConsent
+
+        //force flush events so that they are associated correctly
+        if (requestQueueModule != null) {
+            requestQueueModule.sendEventsIfNeeded(true)
+        } else {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the request queue module is gone, not flushing events")
+        }
+
+        //remove all consent
+        if (consentModule != null) {
+            consentModule.removeConsentAllInternal(ModuleConsent.ConsentChangeSource.DeviceIDChangedNotMerged)
+        } else {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the consent module is gone, not removing consent")
+        }
+
+        if (deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
+            // entering temp ID mode
+            deviceIdInstance.enterTempIDMode()
+        } else {
+            // setting a custom device ID
+            deviceIdInstance.changeToCustomId(deviceId)
+        }
+        publishDeviceIdState()
+
+        _cly.notifyDeviceIdChange(true)
+    }
+
+    /** Changes the device ID to [deviceId] and has the server merge the user's data under the current ID into it. */
+    internal fun changeDeviceIdWithMergeInternal(deviceId: String) {
+        if (deviceId.isEmpty()) {
+            L.w("[ModuleDeviceId] changeDeviceIdWithMergeInternal, provided device ID can't be empty string")
+            healthTracker.recordLogCode("w601")
+            return
+        }
+
+        if (deviceIdInstance.getCurrentId() == deviceId) {
+            //if we are attempting to change the device ID to the same ID, do nothing
+            L.w("[ModuleDeviceId] changeDeviceIdWithMergeInternal, We are attempting to change the device ID to the same ID, request will be ignored")
+            return
+        }
+
+        if (isTemporaryIdEnabled() || requestQueueProvider.queueContainsTemporaryIdItems()) {
+            //if we are in temporary ID mode or
+            //at some moment have enabled temporary mode
+
+            if (deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
+                //if we want to enter temporary ID mode
+                //just exit, nothing to do
+
+                L.w("[ModuleDeviceId, changeDeviceId] About to enter temporary ID mode when already in it")
+                return
+            }
+
+            // if a developer supplied ID is provided
+            //we just exit this mode and set the id to the provided one
+            exitTemporaryIdMode(deviceId)
+        } else {
+            //we are not in temporary mode, nothing special happens
+            requestQueueProvider.changeDeviceId(deviceId, deviceIdInstance.getCurrentId())
+            deviceIdInstance.changeToCustomId(deviceId)
+            publishDeviceIdState()
+            _cly.notifyDeviceIdChange(false)
+        }
+    }
+
+    private fun setIDInternal(newDeviceID: String?) {
+        if (newDeviceID.isNullOrEmpty()) {
+            L.w("[ModuleDeviceId] setID, Empty id passed to setID method")
+            healthTracker.recordLogCode("w601")
+            return
+        }
+
+        if (deviceIdInstance.getCurrentId() == newDeviceID) {
+            L.w("[ModuleDeviceId] setID, Same id passed to setID method, ignoring")
+            return
+        }
+
+        if (deviceIdInstance.getType() == DeviceIdType.DEVELOPER_SUPPLIED) {
+            // an ID was provided by the host app previously
+            // we can assume that a device ID change with merge was executed previously
+            // now we change it without merging
+            changeDeviceIdWithoutMergeInternal(newDeviceID)
+        } else {
+            // SDK generated ID
+            // we change device ID with merge so that data is combined
+            changeDeviceIdWithMergeInternal(newDeviceID)
+        }
+    }
+
+    override fun initFinished(config: CountlyConfig) {
+        if (exitTempIdAfterInit) {
+            L.i("[ModuleDeviceId, initFinished] Exiting temp ID at the end of init")
+            exitTemporaryIdMode(config.deviceID!!)
+        } else if (cleanupTempIdAfterInit) {
+            L.i("[ModuleDeviceId, initFinished] Cleaning up potentially left temp ID requests in queue")
+            val storedDevId = getDeviceId()
+            if (storedDevId.isNotEmpty()) {
+                replaceTempIDWithRealIDinRQ(storedDevId)
+            } else {
+                L.w("[ModuleDeviceId, initFinished] Can't cleanup RQ, device ID is either null or empty [$storedDevId]")
+            }
+        }
+    }
+
+    override fun halt() {
+    }
+
+    internal fun getDeviceId(): String = deviceIdInstance.getCurrentId()
+
+    internal fun isTemporaryIdEnabled(): Boolean = deviceIdInstance.isTemporaryIdModeEnabled()
+
+    /** The device ID of an SDK instance and its type. */
+    public inner class DeviceId internal constructor() {
+        /** The current device ID and its type, updated on every change. */
+        public val state: StateFlow<DeviceIdState> = deviceIdState.asStateFlow()
+
+        /**
+         * Changes the device ID without merging the user's data on the server: the new ID starts as a new user. The
+         * events recorded so far are sent under the current ID, and the consent of every feature is removed.
+         */
+        public fun changeWithoutMerge(deviceId: String?) {
+            synchronized(_cly.lock) {
+                L.d("[DeviceId] Calling 'changeDeviceIdWithoutMerge'")
+                if (!isLiveHandle("changeWithoutMerge")) {
+                    return
+                }
+
+                if (deviceId == null) {
+                    L.w("[DeviceId] changeDeviceIdWithoutMerge, provided device ID value was 'null'. Request will be ignored")
+                    healthTracker.recordLogCode("w601")
+                    return
+                }
+
+                changeDeviceIdWithoutMergeInternal(deviceId)
+            }
+        }
+
+        /** Changes the device ID and has the server merge the user's data under the current ID into the new one. */
+        public fun changeWithMerge(deviceId: String?) {
+            synchronized(_cly.lock) {
+                L.d("[DeviceId] Calling 'changeDeviceIdWithMerge'")
+                if (!isLiveHandle("changeWithMerge")) {
+                    return
+                }
+
+                if (deviceId == null) {
+                    L.w("[DeviceId] changeDeviceIdWithMerge, provided device ID value was 'null'. Request will be ignored")
+                    healthTracker.recordLogCode("w601")
+                    return
+                }
+
+                changeDeviceIdWithMergeInternal(deviceId)
+            }
+        }
+
+        /** The current device ID. */
+        public fun getID(): String =
+            synchronized(_cly.lock) {
+                L.d("[DeviceId] Calling 'getDeviceID'")
+                getDeviceId()
+            }
+
+        /**
+         * Changes the device ID: an ID the SDK generated is merged into [newDeviceID] on the server, an ID the
+         * developer supplied is changed without merging.
+         */
+        public fun setID(newDeviceID: String?) {
+            synchronized(_cly.lock) {
+                L.d("[DeviceId] Calling 'setID'")
+                if (!isLiveHandle("setID")) {
+                    return
+                }
+
+                setIDInternal(newDeviceID)
+            }
+        }
+
+        /** The type of the current device ID. */
+        public fun getType(): DeviceIdType =
+            synchronized(_cly.lock) {
+                L.d("[DeviceId] Calling 'getDeviceIDType'")
+                deviceIdInstance.getType()
+            }
+
+        /** Enters temporary ID mode: requests are held until a device ID is set, then sent with it. */
+        public fun enableTemporaryIdMode() {
+            synchronized(_cly.lock) {
+                L.i("[DeviceId] Calling 'enableTemporaryIdMode'")
+                if (!isLiveHandle("enableTemporaryIdMode")) {
+                    return
+                }
+
+                changeDeviceIdWithoutMergeInternal(ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId)
+            }
+        }
+
+        /** Whether this handle belongs to the instance's device ID module; logs an error when it does not. */
+        private fun isLiveHandle(call: String): Boolean {
+            if (_cly.moduleDeviceId !== this@ModuleDeviceId) {
+                L.e("[DeviceId] $call, this handle belongs to an instance that was stopped or halted since, the call is ignored. Use the instance's deviceId() again.")
+                return false
+            }
+            return true
+        }
+    }
+}

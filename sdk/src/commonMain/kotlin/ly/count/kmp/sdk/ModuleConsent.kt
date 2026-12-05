@@ -1,0 +1,342 @@
+// Which features the app's user consented to, when the app requires consent: the consent given at init and later,
+// the feature groups the app defines, the consent requests that tell the server, and the consent state as a flow.
+package ly.count.kmp.sdk
+
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.concurrent.Volatile
+
+/** The consent module of an SDK instance; the app reaches it through [Consent]. */
+public class ModuleConsent internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
+    @Volatile
+    internal var consentInterface: Consent? = null
+
+    internal enum class ConsentChangeSource { ChangeConsentCall, DeviceIDChangedNotMerged }
+
+    //read from the request queue's processor through getConsent
+    @Volatile
+    internal var requiresConsent: Boolean = false
+
+    //the consent of each valid feature, in the order of validFeatureNames
+    internal val featureConsentValues: MutableMap<String, Boolean> = LinkedHashMap()
+
+    private val groupedFeatures = HashMap<String?, Array<String>?>()
+
+    private val consentState = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    init {
+        consentProvider = object : ConsentProvider {
+            override fun getConsent(featureName: String): Boolean = getConsentInternal(featureName)
+
+            override fun getConsentSilently(featureName: String): Boolean = getConsentSilentlyInternal(featureName)
+
+            override fun anyConsentGiven(): Boolean = this@ModuleConsent.anyConsentGiven()
+        }
+        config.consentProvider = consentProvider
+
+        L.v("[ModuleConsent] constructor, Initialising")
+
+        //the value ModuleConfiguration resolved for this instance (developer config plus the stored behavior
+        //settings), not the shared config object
+        val resolvedRequiresConsent = cly.moduleConfiguration!!.currentVRequiresConsent
+        L.i("[ModuleConsent] Is consent required? [$resolvedRequiresConsent]")
+
+        //setup initial consent data structure
+        //initialize all features to "false"
+        for (featureName in validFeatureNames) {
+            featureConsentValues[featureName] = false
+        }
+
+        //react to given consent during init
+        if (resolvedRequiresConsent) {
+            requiresConsent = resolvedRequiresConsent
+            val enabledFeatureNames = config.enabledFeatureNames
+            if (enabledFeatureNames == null && !config.enableAllConsents) {
+                L.i("[ModuleConsent] constructor, Consent has been required but no consent was given during init")
+            } else if (config.enableAllConsents) {
+                //set all consent values to "true"
+                L.i("[ModuleConsent] constructor, Giving consent for all features")
+                for (featureName in validFeatureNames) {
+                    featureConsentValues[featureName] = true
+                }
+            } else if (enabledFeatureNames != null) {
+                //set provided consent values
+                L.i("[ModuleConsent] constructor, Giving consent for features named: [${enabledFeatureNames.contentToString()}]")
+                for (providedFeature in enabledFeatureNames) {
+                    featureConsentValues[providedFeature] = true
+                }
+            }
+        }
+
+        publishConsentState()
+        consentInterface = Consent()
+    }
+
+    internal fun getConsent(featureName: String): Boolean = getConsentInternal(featureName)
+
+    /** Reads the consent without logging, see [ConsentProvider.getConsentSilently]. */
+    internal fun getConsentSilentlyInternal(featureName: String): Boolean = !requiresConsent || getConsentTrue(featureName)
+
+    internal fun anyConsentGiven(): Boolean {
+        if (!requiresConsent) {
+            //no consent required - all consent given
+            return true
+        }
+
+        return featureConsentValues.keys.any { getConsentTrue(it) }
+    }
+
+    internal fun getConsentInternal(featureName: String?): Boolean {
+        if (featureName == null) {
+            L.e("[ModuleConsent] getConsentInternal, Can't call this with a 'null' feature name!")
+            return false
+        }
+
+        val returnValue = getConsentSilentlyInternal(featureName)
+        if (requiresConsent) {
+            L.v("[ModuleConsent] getConsentInternal, Returning consent for feature named: [$featureName] [$returnValue]")
+        }
+        return returnValue
+    }
+
+    /** The consent value as it is set, whether consent is required or not. */
+    private fun getConsentTrue(featureName: String): Boolean = featureConsentValues[featureName] ?: false
+
+    /** Logs the consent value of every feature. */
+    internal fun checkAllConsentInternal() {
+        L.d("[ModuleConsent] checkAllConsentInternal, consentRequired: [$requiresConsent]")
+
+        val sb = StringBuilder()
+        for ((key, value) in featureConsentValues) {
+            sb.append("Feature named [").append(key).append("], consent value: [").append(value).append("]\n")
+        }
+
+        L.d("[ModuleConsent] checkAllConsentInternal, Current consent state: [$sb]")
+    }
+
+    private fun isValidFeatureName(name: String?): Boolean = name in validFeatureNames
+
+    /** [features] as the JSON object a consent request carries. */
+    private fun formatConsentState(features: Map<String, Boolean>): String =
+        features.entries.joinToString(separator = ",", prefix = "{", postfix = "}") { "\"${it.key}\":${it.value}" }
+
+    /** Publishes the consent of every feature to [Consent.state]: all given when consent is not required. */
+    private fun publishConsentState() {
+        consentState.value = validFeatureNames.associateWith { getConsentSilentlyInternal(it) }
+    }
+
+    /** Sends the current consent state, as init does, while consent is required. */
+    internal fun sendConsentStateInternal() {
+        if (!requiresConsent) {
+            return
+        }
+
+        val formattedConsentState = formatConsentState(featureConsentValues)
+        L.d("[ModuleConsent] sendConsentStateInternal, Sending the current consent state: [$formattedConsentState]")
+        requestQueueProvider.sendConsentChanges(formattedConsentState)
+    }
+
+    internal fun setConsentInternal(featureNames: Array<out String?>?, isConsentGiven: Boolean, changeSource: ConsentChangeSource) {
+        L.d("[ModuleConsent] setConsentInternal, featureNames: [${featureNames?.contentToString()}] to value: [$isConsentGiven], changeSource: [$changeSource]")
+
+        if (!requiresConsent) {
+            L.i("[ModuleConsent] setConsentInternal, Consent is not required, ignoring the call")
+            return
+        }
+
+        if (featureNames == null) {
+            L.w("[ModuleConsent] setConsentInternal, Calling setConsent with null featureNames!")
+            healthTracker.recordLogCode("w402")
+            return
+        }
+
+        val consentThatWillChange = ArrayList<String>(featureNames.size)
+        val consentUpdateMap = LinkedHashMap<String, Boolean>()
+
+        for (featureName in featureNames) {
+            if (featureName == null || !isValidFeatureName(featureName)) {
+                L.w("[ModuleConsent] setConsentInternal, Given feature: [$featureName] is not a valid name, ignoring it")
+                healthTracker.recordLogCode("w402")
+                continue
+            }
+
+            if (getConsentTrue(featureName) != isConsentGiven) {
+                //if the current consent does not match the one given, add it to the list
+                consentThatWillChange.add(featureName)
+
+                //set new consent values later because some modules need to do operation before changing consent
+                consentUpdateMap[featureName] = isConsentGiven
+            }
+        }
+
+        for (module in _cly.modules) {
+            module.consentWillChange(consentThatWillChange, isConsentGiven)
+        }
+
+        featureConsentValues.putAll(consentUpdateMap)
+        publishConsentState()
+
+        for (module in _cly.modules) {
+            module.onConsentChanged(consentThatWillChange, isConsentGiven, changeSource)
+        }
+
+        if (isConsentGiven || changeSource != ConsentChangeSource.DeviceIDChangedNotMerged) {
+            //send consent changes
+            val formattedConsentState = formatConsentState(featureConsentValues)
+            L.v("[ModuleConsent] setConsentInternal, Sending consent changes: [$formattedConsentState]")
+            requestQueueProvider.sendConsentChanges(formattedConsentState)
+        }
+    }
+
+    /** Removes the consent of the features named [featureNames]. */
+    internal fun removeConsentInternal(featureNames: Array<out String?>?, changeSource: ConsentChangeSource) {
+        L.d("[ModuleConsent] removeConsentInternal, featureNames: [${featureNames?.contentToString()}], changeSource: [$changeSource]")
+        setConsentInternal(featureNames, false, changeSource)
+    }
+
+    /** Removes the consent of every feature. */
+    internal fun removeConsentAllInternal(changeSource: ConsentChangeSource) {
+        L.d("[ModuleConsent] removeConsentAllInternal, changeSource: [$changeSource]")
+        removeConsentInternal(validFeatureNames, changeSource)
+    }
+
+    override fun initFinished(config: CountlyConfig) {
+        L.d("[ModuleConsent] initFinished, requiresConsent: [$requiresConsent]")
+        if (requiresConsent) {
+            //send 'after init' consent state
+            val formattedConsentState = formatConsentState(featureConsentValues)
+            L.d("[ModuleConsent] initFinished, Sending consent changes after init: [$formattedConsentState]")
+            requestQueueProvider.sendConsentChanges(formattedConsentState)
+
+            if (L.logEnabled()) {
+                checkAllConsentInternal()
+            }
+        }
+    }
+
+    override fun onSdkConfigurationChanged(config: CountlyConfig) {
+        val configurationModule = _cly.moduleConfiguration
+        if (configurationModule != null) {
+            requiresConsent = configurationModule.currentVRequiresConsent
+            publishConsentState()
+        } else {
+            L.w("[ModuleConsent] onSdkConfigurationChanged, the configuration module is gone, keeping the current requiresConsent value")
+        }
+    }
+
+    override fun onConsentChanged(consentChangeDelta: List<String>, newConsent: Boolean, changeSource: ConsentChangeSource) {
+        L.d("[ModuleConsent] onConsentChanged, consentChangeDelta: [$consentChangeDelta], newConsent: [$newConsent], changeSource: [$changeSource]")
+    }
+
+    override fun halt() {
+        consentInterface = null
+    }
+
+    /** The consent the app's user gave, by feature. Without required consent, every feature has consent. */
+    public inner class Consent internal constructor() {
+        /**
+         * The consent of each feature in [Countly.CountlyFeatureNames], updated on every change. Every feature has
+         * consent while consent is not required.
+         */
+        public val state: StateFlow<Map<String, Boolean>> = consentState.asStateFlow()
+
+        /** Logs the consent value of every feature. */
+        public fun checkAllConsent() {
+            L.i("[Countly] checkAllConsent")
+            synchronized(_cly.lock) {
+                L.i("[Consent] calling checkAllConsent")
+                checkAllConsentInternal()
+            }
+        }
+
+        /** Whether the feature named [featureName] has consent. */
+        public fun getConsent(featureName: String?): Boolean {
+            L.i("[Countly] getConsent, featureName: [$featureName]")
+            return synchronized(_cly.lock) { getConsentInternal(featureName) }
+        }
+
+        /** Removes the consent of every feature. */
+        public fun removeConsentAll() {
+            L.i("[Countly] removeConsentAll")
+            synchronized(_cly.lock) {
+                removeConsentAllInternal(ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Removes the consent of the features named [featureNames]. */
+        public fun removeConsent(featureNames: Array<String>?) {
+            L.i("[Countly] removeConsent")
+            synchronized(_cly.lock) {
+                removeConsentInternal(featureNames, ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Gives consent to every feature. */
+        public fun giveConsentAll() {
+            synchronized(_cly.lock) {
+                L.i("[Consent] Giving consent for all features")
+                setConsentInternal(validFeatureNames, true, ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Gives consent to the features named [featureNames]. */
+        public fun giveConsent(featureNames: Array<String>?) {
+            L.i("[Countly] giveConsent")
+            synchronized(_cly.lock) {
+                setConsentInternal(featureNames, true, ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Gives or removes, by [isConsentGiven], the consent of the features named [featureNames]. */
+        public fun setConsent(featureNames: Array<String>?, isConsentGiven: Boolean) {
+            L.i("[Countly] setConsent")
+            synchronized(_cly.lock) {
+                setConsentInternal(featureNames, isConsentGiven, ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Gives or removes, by [isConsentGiven], the consent of the features in the group named [groupName]. */
+        public fun setConsentFeatureGroup(groupName: String?, isConsentGiven: Boolean) {
+            L.i("[Countly] setConsentFeatureGroup, groupName: [$groupName], isConsentGiven: [$isConsentGiven]")
+            synchronized(_cly.lock) {
+                if (!groupedFeatures.containsKey(groupName)) {
+                    L.d("[Countly] setConsentFeatureGroup, Trying to set consent for a unknown feature group: [$groupName]")
+                    return
+                }
+                setConsentInternal(groupedFeatures[groupName], isConsentGiven, ConsentChangeSource.ChangeConsentCall)
+            }
+        }
+
+        /** Groups the features named [features] under [groupName], for [setConsentFeatureGroup]. */
+        public fun createFeatureGroup(groupName: String?, features: Array<String>?) {
+            L.i("[Countly] createFeatureGroup, groupName: [$groupName], features: [${features?.contentToString()}]")
+            synchronized(_cly.lock) {
+                groupedFeatures[groupName] = features
+            }
+        }
+    }
+
+    internal companion object {
+        //the valid feature names, in the order the consent state lists them
+        val validFeatureNames: Array<String> = arrayOf(
+            Countly.CountlyFeatureNames.sessions,
+            Countly.CountlyFeatureNames.events,
+            Countly.CountlyFeatureNames.views,
+            Countly.CountlyFeatureNames.location,
+            Countly.CountlyFeatureNames.crashes,
+            Countly.CountlyFeatureNames.attribution,
+            Countly.CountlyFeatureNames.users,
+            Countly.CountlyFeatureNames.push,
+            Countly.CountlyFeatureNames.starRating,
+            Countly.CountlyFeatureNames.remoteConfig,
+            Countly.CountlyFeatureNames.apm,
+            Countly.CountlyFeatureNames.feedback,
+            Countly.CountlyFeatureNames.clicks,
+            Countly.CountlyFeatureNames.scrolls,
+            Countly.CountlyFeatureNames.content,
+            Countly.CountlyFeatureNames.metrics,
+        )
+    }
+}

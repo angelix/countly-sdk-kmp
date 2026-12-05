@@ -1,0 +1,518 @@
+// The request queue as the app reaches it: the app key and server URL the requests go to, which the app can change
+// while the SDK runs, direct requests and metrics, the queue helpers that send, flush or fix the stored requests,
+// the explicit storage writes, and the app crawler checks.
+package ly.count.kmp.sdk
+
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
+
+/** The request queue module of an SDK instance; the app reaches it through [RequestQueue]. */
+public class ModuleRequestQueue internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
+    @Volatile
+    internal var requestQueueInterface: RequestQueue? = null
+
+    @Volatile
+    private var appKey: String = config.appKey!!
+
+    @Volatile
+    private var serverURL: String = config.serverURL!!
+
+    //app crawlers
+    private var shouldIgnoreCrawlers = true //ignore app crawlers by default
+    private var deviceIsAppCrawler = false //by default assume that device is not a app crawler
+
+    /** The device names that mark a device as an app crawler. */
+    private val appCrawlerNames = mutableListOf("Calypso AppCrawler")
+
+    private val preDefinedKeys = arrayOf(
+        APP_KEY_KEY, HOUR_KEY, DOW_KEY, TZ_KEY, SDK_VERSION_KEY, SDK_NAME_KEY, DEVICE_ID_KEY, OLD_DEVICE_ID_KEY, CHECKSUM_KEY, CHECKSUM_256_KEY,
+    )
+
+    init {
+        L.v("[ModuleRequestQueue] Initialising")
+
+        baseInfoProvider = object : BaseInfoProvider {
+            override fun getAppKey(): String = appKey
+
+            override fun getServerURL(): String = serverURL
+        }
+        config.baseInfoProvider = baseInfoProvider
+
+        //app crawler check
+        if (config.shouldIgnoreAppCrawlers) {
+            L.d("[ModuleRequestQueue] Ignoring app crawlers")
+            shouldIgnoreCrawlers = config.shouldIgnoreAppCrawlers
+        }
+
+        config.appCrawlerNames?.let {
+            L.d("[ModuleRequestQueue] Adding app crawlers names")
+            appCrawlerNames.addAll(it)
+        }
+
+        checkIfDeviceIsAppCrawler()
+
+        requestQueueInterface = RequestQueue()
+    }
+
+    internal fun getAppKey(): String = appKey
+
+    internal fun getServerURL(): String = serverURL
+
+    /**
+     * The [storedRequests] with their app key replaced by [targetAppKey]; null entries are left out. Null when the
+     * replacing fails.
+     */
+    internal fun requestQueueReplaceWithAppKey(storedRequests: Array<out String?>?, targetAppKey: String?): List<String>? {
+        try {
+            val filteredRequests = ArrayList<String>()
+
+            if (storedRequests == null) {
+                //early abort
+                L.w("[ModuleRequestQueue] requestQueueReplaceWithAppKey, stopping replacing due to stored requests being 'null'")
+                return filteredRequests
+            }
+
+            if (targetAppKey.isNullOrEmpty()) {
+                //early abort
+                L.w("[ModuleRequestQueue] requestQueueReplaceWithAppKey, stopping replacing due to target app key being 'null' or empty string")
+                return filteredRequests
+            }
+
+            val replacementPart = "app_key=" + UtilsNetworking.urlEncodeString(targetAppKey)
+
+            for (storedRequest in storedRequests) {
+                if (storedRequest == null) {
+                    continue
+                }
+
+                val parts = storedRequest.split("&").toMutableList()
+                val appKeyPart = parts.indexOfFirst { it.contains("app_key=") }
+                if (appKeyPart >= 0) {
+                    parts[appKeyPart] = replacementPart
+                }
+
+                filteredRequests.add(parts.joinToString("&"))
+            }
+
+            return filteredRequests
+        } catch (ex: Exception) {
+            //in case of failure, abort
+            L.e("[ModuleRequestQueue] Failed while overwriting appKeys, $ex")
+            return null
+        }
+    }
+
+    /** The [storedRequests] that carry [targetAppKey]; null entries are left out. */
+    internal fun requestQueueRemoveWithoutAppKey(storedRequests: Array<out String?>?, targetAppKey: String?): List<String> {
+        val filteredRequests = ArrayList<String>()
+
+        if (storedRequests == null || targetAppKey == null) {
+            //early abort
+            return filteredRequests
+        }
+
+        val searchablePart = "app_key=$targetAppKey"
+
+        for (storedRequest in storedRequests) {
+            if (storedRequest == null) {
+                continue
+            }
+
+            if (!storedRequest.contains(searchablePart)) {
+                L.d("[ModuleRequestQueue] requestQueueEraseAppKeysRequests, Found a entry to remove: [$storedRequest]")
+            } else {
+                filteredRequests.add(storedRequest)
+            }
+        }
+
+        return filteredRequests
+    }
+
+    /**
+     * Moves the events of the event queue into a request when there are as many as the instance's threshold, or
+     * when [forceSendingEvents] and there is at least one.
+     */
+    internal fun sendEventsIfNeeded(forceSendingEvents: Boolean) {
+        val eventsInEventQueue = storageProvider.getEventQueueSize()
+        L.v("[ModuleRequestQueue] forceSendingEvents, forced:[$forceSendingEvents], event count:[$eventsInEventQueue]")
+
+        if ((forceSendingEvents && eventsInEventQueue > 0) || eventsInEventQueue >= _cly.EVENT_QUEUE_SIZE_THRESHOLD) {
+            requestQueueProvider.recordEvents(storageProvider.getEventsForRequestAndEmptyEventQueue(), null)
+        }
+    }
+
+    internal fun isHttpPostForcedInternal(): Boolean = _cly.isHttpPostForced
+
+    internal fun isDeviceAppCrawlerInternal(): Boolean = deviceIsAppCrawler
+
+    internal fun ifShouldIgnoreCrawlersInternal(): Boolean = shouldIgnoreCrawlers
+
+    private fun checkIfDeviceIsAppCrawler() {
+        val deviceName = deviceInfo.mp.getDevice()
+        if (deviceName != null && deviceName in appCrawlerNames) {
+            deviceIsAppCrawler = true
+        }
+    }
+
+    internal fun flushQueuesInternal() {
+        val storedRequests = storageProvider.getRequests()
+        storageProvider.replaceRequests(arrayOf())
+
+        val storedEvents = storageProvider.getEventList()
+        storageProvider.removeEvents(storedEvents)
+
+        L.d("[ModuleRequestQueue] flushQueuesInternal removed [${storedRequests.size}] requests and [${storedEvents.size}] events")
+    }
+
+    /** Combines the events of the event queue into a request and starts sending the stored requests. */
+    internal fun attemptToSendStoredRequestsInternal() {
+        L.i("[ModuleRequestQueue] Calling attemptToSendStoredRequests")
+
+        //combine all available events into a request
+        sendEventsIfNeeded(true)
+
+        //trigger the processing of the request queue
+        requestQueueProvider.tick()
+    }
+
+    /** Replaces the app key of every stored request with the current app key, then sends them. */
+    internal fun requestQueueOverwriteAppKeysInternal() {
+        L.i("[ModuleRequestQueue] Calling requestQueueOverwriteAppKeys")
+
+        val filteredRequests = requestQueueReplaceWithAppKey(storageProvider.getRequests(), baseInfoProvider.getAppKey())
+        if (filteredRequests != null) {
+            storageProvider.replaceRequestList(filteredRequests)
+            attemptToSendStoredRequestsInternal()
+        }
+    }
+
+    /** Deletes the stored requests that do not carry the current app key, then sends the rest. */
+    internal fun requestQueueEraseAppKeysRequestsInternal() {
+        L.i("[ModuleRequestQueue] Calling requestQueueEraseAppKeysRequests")
+
+        val filteredRequests = requestQueueRemoveWithoutAppKey(storageProvider.getRequests(), baseInfoProvider.getAppKey())
+        storageProvider.replaceRequestList(filteredRequests)
+        attemptToSendStoredRequestsInternal()
+    }
+
+    /** Queues [requestMap] as a request of its own, without the keys every request carries, which are dropped with a w700 each. */
+    internal fun addDirectRequestInternal(requestMap: Map<String, String>) {
+        var pccTsStartAddDirectRequest = 0L
+        if (pcc != null) {
+            pccTsStartAddDirectRequest = UtilsTime.getNanoTime()
+        }
+
+        L.i("[ModuleRequestQueue] Calling addDirectRequestInternal")
+        if (!_cly.isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before adding direct request, returning")
+            L.trackLogCode("w101")
+            return
+        }
+
+        if (!consentProvider.anyConsentGiven()) {
+            L.v("[ModuleRequestQueue] addDirectRequest, no consent is given, returning")
+            return
+        }
+
+        if (requestMap.isEmpty()) {
+            L.w("[ModuleRequestQueue] addDirectRequest, provided requestMap was null or empty, returning")
+            healthTracker.recordLogCode("w700")
+            return
+        }
+
+        // Filtering and removing predefined/restricted keys
+        val filteredRequestMap = LinkedHashMap<String, String>()
+        for ((key, value) in requestMap) {
+            if (key in preDefinedKeys) {
+                L.w("[ModuleRequestQueue] addDirectRequest, removing provided key: [$key] is a restricted key.")
+                healthTracker.recordLogCode("w700")
+            } else {
+                filteredRequestMap[key] = value
+            }
+        }
+
+        if (filteredRequestMap.isEmpty()) {
+            L.w("[ModuleRequestQueue] addDirectRequest, filteredRequestMap was null or empty, returning")
+            healthTracker.recordLogCode("w700")
+            return
+        }
+
+        val delta = requestMap.size - filteredRequestMap.size
+        if (delta > 0) {
+            L.w("[ModuleRequestQueue] addDirectRequest, [$delta] restricted keys are removed")
+        }
+        requestQueueProvider.sendDirectRequest(filteredRequestMap)
+
+        pcc?.TrackCounterTimeNs("ModuleRequestQueue_addDirectRequestInternal", UtilsTime.getNanoTime() - pccTsStartAddDirectRequest)
+    }
+
+    private fun recordMetricsInternal(metricsOverride: Map<String, String?>) {
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.metrics)) {
+            L.d("[ModuleRequestQueue] recordMetricsInternal, no consent given for metrics")
+            return
+        }
+
+        val preparedMetrics = deviceInfo.getMetrics(metricsOverride, L)
+        requestQueueProvider.sendMetricsRequest(preparedMetrics)
+    }
+
+    /** Switches the server URL in memory and catches the new server up, see [RequestQueue.changeServerUrl]. */
+    internal fun changeServerUrlInternal(newServerUrl: String?) {
+        val url = newServerUrl?.trimEnd('/')
+
+        val problem = serverUrlProblem(url)
+        if (url == null || problem != null) {
+            L.e("[ModuleRequestQueue] changeServerUrl, the server URL [$newServerUrl] is ignored, $problem")
+            healthTracker.recordLogCode("e102")
+            return
+        }
+
+        if (url != newServerUrl) {
+            L.w("[ModuleRequestQueue] changeServerUrl, removing the trailing '/' characters from the provided server URL")
+        }
+
+        serverURL = url
+        L.i("[ModuleRequestQueue] changeServerUrl, requests go to [$url] from now on")
+
+        catchUpAfterChange()
+    }
+
+    /** What makes [url] unusable as the server URL, null when it is usable. */
+    private fun serverUrlProblem(url: String?): String? {
+        if (url.isNullOrEmpty()) {
+            return "it is null or empty"
+        }
+
+        val schemeEnd = url.indexOf(':')
+        if (schemeEnd <= 0 || !isUrlScheme(url.substring(0, schemeEnd))) {
+            return "it is not a valid URL"
+        }
+
+        val scheme = url.substring(0, schemeEnd).lowercase()
+        if (scheme != "http" && scheme != "https") {
+            return "its scheme is not http or https"
+        }
+
+        if (urlHost(url.substring(schemeEnd + 1)).isEmpty()) {
+            return "it has no host"
+        }
+
+        return null
+    }
+
+    /** Whether [text] is a URL scheme: a letter, then letters, digits, '+', '-' or '.'. */
+    private fun isUrlScheme(text: String): Boolean =
+        text[0].isAsciiLetter() && text.all { it.isAsciiLetter() || it in '0'..'9' || it == '+' || it == '-' || it == '.' }
+
+    private fun Char.isAsciiLetter(): Boolean = this in 'a'..'z' || this in 'A'..'Z'
+
+    /** The host of a URL whose [afterScheme] part follows the scheme's ':', empty when it has none. */
+    private fun urlHost(afterScheme: String): String {
+        if (!afterScheme.startsWith("//")) {
+            return ""
+        }
+        val authority = afterScheme.substring(2).takeWhile { it != '/' && it != '?' && it != '#' }
+        val hostAndPort = authority.substringAfterLast('@')
+        if (hostAndPort.startsWith("[")) {
+            //an IPv6 address, which holds ':' itself
+            return hostAndPort.substringBefore(']') + "]"
+        }
+        return hostAndPort.substringBefore(':')
+    }
+
+    /** Switches the app key in memory and catches the new app up, see [RequestQueue.changeAppKey]. */
+    internal fun changeAppKeyInternal(newAppKey: String?) {
+        if (newAppKey.isNullOrEmpty() || newAppKey == "YOUR_APP_KEY") {
+            L.e("[ModuleRequestQueue] changeAppKey, the app key [$newAppKey] is ignored, it is null, empty or the placeholder from the integration snippet")
+            healthTracker.recordLogCode("e103")
+            return
+        }
+
+        if (newAppKey == appKey) {
+            L.w("[ModuleRequestQueue] changeAppKey, the provided app key is the current one, the call is ignored")
+            return
+        }
+
+        //the events recorded so far belong to the app of the current key
+        sendEventsIfNeeded(true)
+
+        appKey = newAppKey
+        L.i("[ModuleRequestQueue] changeAppKey, new requests carry the new app key from now on")
+
+        catchUpAfterChange()
+    }
+
+    /** Gives the new server or app what it needs from this instance after a server URL or app key change. */
+    private fun catchUpAfterChange() {
+        _cly.moduleConsent?.sendConsentStateInternal()
+
+        requestQueueProvider.tick()
+    }
+
+    internal fun esWriteCachesToPersistenceInternal(callback: ExplicitStorageCallback?) {
+        L.i("[ModuleRequestQueue] Calling esWriteCachesToPersistenceInternal")
+        storageProvider.esWriteCacheToStorage(callback)
+    }
+
+    override fun halt() {
+        requestQueueInterface = null
+    }
+
+    /** The request queue of an SDK instance: what is sent, where to, and how the stored requests are kept. */
+    public inner class RequestQueue internal constructor() {
+        /** Whether every request is sent with HTTP POST. */
+        public fun isHttpPostForced(): Boolean = synchronized(_cly.lock) {
+            L.v("[RequestQueue] Calling 'isHttpPostForced'")
+            isHttpPostForcedInternal()
+        }
+
+        /** Whether this device is an app crawler, by its device name. */
+        public fun isDeviceAppCrawler(): Boolean = synchronized(_cly.lock) {
+            L.v("[RequestQueue] Calling 'isDeviceAppCrawler'")
+            isDeviceAppCrawlerInternal()
+        }
+
+        /** Whether the SDK sends nothing from app crawlers. */
+        public fun ifShouldIgnoreCrawlers(): Boolean = synchronized(_cly.lock) {
+            L.v("[RequestQueue] Calling 'ifShouldIgnoreCrawlers'")
+            ifShouldIgnoreCrawlersInternal()
+        }
+
+        /** Deletes every stored request and event without sending them. A request already on its way is still sent. */
+        public fun flushQueues() {
+            synchronized(_cly.lock) {
+                L.v("[RequestQueue] Calling 'flushQueues'")
+                flushQueuesInternal()
+            }
+        }
+
+        /** Combines the queued events into a request and starts sending the stored requests. */
+        public fun attemptToSendStoredRequests() {
+            synchronized(_cly.lock) {
+                L.v("[RequestQueue] Calling 'attemptToSendStoredRequestsInternal'")
+                attemptToSendStoredRequestsInternal()
+            }
+        }
+
+        /** Replaces the app key of every stored request with the current app key, then sends them. */
+        public fun overwriteAppKeys() {
+            synchronized(_cly.lock) {
+                L.i("[Countly] Calling overwriteAppKeys")
+                requestQueueOverwriteAppKeysInternal()
+            }
+        }
+
+        /** Deletes the stored requests that do not carry the current app key, then sends the rest. */
+        public fun eraseWrongAppKeyRequests() {
+            synchronized(_cly.lock) {
+                L.i("[Countly] Calling eraseWrongAppKeyRequests")
+                requestQueueEraseAppKeysRequestsInternal()
+            }
+        }
+
+        /**
+         * Queues [requestMap] as a request of its own, with the parameters every request carries. The keys the SDK
+         * sets itself, such as "app_key" and "device_id", are removed from it.
+         */
+        public fun addDirectRequest(requestMap: Map<String, String>) {
+            synchronized(_cly.lock) {
+                L.i("[Countly] Calling addDirectRequest")
+                addDirectRequestInternal(requestMap)
+            }
+        }
+
+        /** In explicit storage mode, writes the queues held in memory to storage. */
+        public fun esWriteCachesToPersistence() {
+            esWriteCachesToPersistence(null)
+        }
+
+        /** In explicit storage mode, writes the queues held in memory to storage, then tells [callback] whether anything was written. */
+        public fun esWriteCachesToPersistence(callback: ExplicitStorageCallback?) {
+            synchronized(_cly.lock) {
+                L.i("[Countly] Calling esWriteCachesToStorage")
+                esWriteCachesToPersistenceInternal(callback)
+            }
+        }
+
+        /**
+         * In explicit storage mode, writes the queues held in memory to storage on the SDK's background dispatcher.
+         *
+         * @return true when anything was written; false when nothing was waiting to be written, or outside explicit storage mode
+         */
+        public suspend fun esWriteCachesToPersistenceAndWait(): Boolean = withContext(_cly.backgroundDispatcher) {
+            var writePerformed = false
+            esWriteCachesToPersistence { writePerformed = it }
+            writePerformed
+        }
+
+        /** Queues a metrics request, with [metricsOverride] replacing or adding metrics. Needs the metrics consent. */
+        public fun recordMetrics(metricsOverride: Map<String, String>?) {
+            synchronized(_cly.lock) {
+                L.i("[RequestQueue] recordMetrics, Calling recordMetrics")
+                recordMetricsInternal(metricsOverride ?: emptyMap())
+            }
+        }
+
+        /**
+         * Adds header fields to every request sent from now on, or replaces the value of fields with the same name.
+         * A null or empty map, and an empty name, are ignored.
+         */
+        public fun addCustomNetworkRequestHeaders(customHeaderValues: Map<String, String>?) {
+            synchronized(_cly.lock) {
+                L.i("[RequestQueue] addCustomNetworkRequestHeaders, Calling addCustomNetworkRequestHeaders")
+                _cly.addCustomNetworkRequestHeaders(customHeaderValues)
+            }
+        }
+
+        /**
+         * Sends the stored requests and every later request to [serverUrl]. The new server gets the consent state.
+         * The change is not stored: the next init uses the server URL of its config. A URL that is null, empty, not
+         * http(s) or without a host is ignored.
+         */
+        public fun changeServerUrl(serverUrl: String?) {
+            synchronized(_cly.lock) {
+                if (isLiveHandle("changeServerUrl")) {
+                    changeServerUrlInternal(serverUrl)
+                }
+            }
+        }
+
+        /**
+         * Sends every later request with [appKey]; the stored requests keep the key they were created with, see
+         * [overwriteAppKeys] and [eraseWrongAppKeyRequests]. The new app gets the consent state. The change is not
+         * stored: the next init uses the app key of its config. A null or empty key is ignored.
+         */
+        public fun changeAppKey(appKey: String?) {
+            synchronized(_cly.lock) {
+                if (isLiveHandle("changeAppKey")) {
+                    changeAppKeyInternal(appKey)
+                }
+            }
+        }
+
+        /** Whether this handle belongs to the running instance's request queue; logs a w101 when it does not. */
+        private fun isLiveHandle(call: String): Boolean {
+            L.i("[RequestQueue] $call, Calling $call")
+            if (_cly.isInitialized() && _cly.moduleRequestQueue === this@ModuleRequestQueue) {
+                return true
+            }
+            L.w("[RequestQueue] $call, the SDK is not initialized or this handle belongs to an instance that was stopped since, the call is ignored")
+            L.trackLogCode("w101")
+            return false
+        }
+    }
+
+    internal companion object {
+        const val APP_KEY_KEY = "app_key"
+        const val HOUR_KEY = "hour"
+        const val DOW_KEY = "dow"
+        const val TZ_KEY = "tz"
+        const val SDK_VERSION_KEY = "sdk_version"
+        const val SDK_NAME_KEY = "sdk_name"
+        const val DEVICE_ID_KEY = "device_id"
+        const val OLD_DEVICE_ID_KEY = "old_device_id"
+        const val CHECKSUM_KEY = "checksum"
+        const val CHECKSUM_256_KEY = "checksum256"
+    }
+}

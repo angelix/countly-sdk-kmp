@@ -1,0 +1,263 @@
+// Tests for changing the server URL and the app key while the SDK runs: where queued, running and retried
+// requests go, which values are refused, the catch up a change starts, the queue helpers for requests of
+// another app key, and stale handles. Ported from the Countly Android SDK's ChangeServerUrlAndAppKeyTests,
+// with direct requests standing in for the sessions and events of modules that come later.
+package ly.count.kmp.sdk
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ChangeServerUrlAndAppKeyTests {
+    private val newAppKey = "new_app_key"
+    private val serverB = "https://b.count.ly"
+    private val serverC = "https://c.count.ly"
+
+    private fun TestScope.server(): TestServer = TestServer(StandardTestDispatcher(testScheduler))
+
+    /** Queues a direct request that carries the given marker. */
+    private fun addMarker(countly: Countly, marker: String) {
+        countly.requestQueue().addDirectRequest(mapOf("marker" to marker))
+    }
+
+    /** True when this request carries [marker]. */
+    private fun ReceivedRequest.isMarker(marker: String): Boolean = params["marker"] == marker
+
+    /**
+     * A request queued while the first server fails goes to the new server after the change, and so do the requests
+     * queued later. Trailing "/" characters are removed, so paths are not doubled.
+     */
+    @Test
+    fun changeServerUrl_queuedAndLaterRequestsGoToTheNewServer() = runCountlyTest {
+        val server = server()
+        server.respond("/i", status = 503)
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server))
+        addMarker(countly, "first")
+        runCurrent()
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+
+        server.respond("/i")
+        countly.requestQueue().changeServerUrl("$serverB///")
+        assertEquals(serverB, countly.moduleRequestQueue!!.getServerURL())
+        addMarker(countly, "after_change")
+        countly.requestQueue().attemptToSendStoredRequests()
+        runCurrent()
+
+        val atB = server.received.filter { it.server == serverB }
+        assertEquals(listOf("first", "after_change"), atB.map { it.params["marker"] })
+        assertTrue(atB.all { it.path == "/i" && it.params["app_key"] == TestUtils.commonAppKey })
+        assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        assertEquals(0, TestUtils.logCode(countly, "e102"))
+        countly.halt()
+    }
+
+    /**
+     * A processor that is already draining the queue sends the next request to the new server, and a request that is
+     * on its way when the URL changes finishes at the old server, while its retry goes to the new one.
+     */
+    @Test
+    fun changeServerUrl_runningDrainAndRetriesFollowTheChange() = runCountlyTest {
+        val server = server()
+        val firstGate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.isMarker("first")) firstGate.await() }
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server))
+        addMarker(countly, "first")
+        addMarker(countly, "queued_behind")
+        runCurrent()
+
+        countly.requestQueue().changeServerUrl(serverB)
+        firstGate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(TestUtils.commonURL, serverB), server.received.map { it.server })
+        assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+
+        val inFlightGate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.isMarker("in_flight")) inFlightGate.await() }
+        server.respond("/i", status = 503)
+        countly.requestQueue().changeServerUrl(serverC)
+        addMarker(countly, "in_flight")
+        runCurrent()
+        countly.requestQueue().changeServerUrl(serverB)
+        server.respond("/i")
+        inFlightGate.complete(Unit)
+        runCurrent()
+        countly.requestQueue().attemptToSendStoredRequests()
+        runCurrent()
+
+        assertEquals(listOf(serverC, serverB), server.received.filter { it.isMarker("in_flight") }.map { it.server })
+        assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        countly.halt()
+    }
+
+    /** Null, empty, relative, non http(s) and host-less URLs are ignored with an e102 each and the URL stays. */
+    @Test
+    fun changeServerUrl_invalidUrlsAreIgnored() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+        val invalidUrls = listOf(null, "", "not a url", "ftp://x", "http://", "http:///", "/")
+
+        for (invalidUrl in invalidUrls) {
+            countly.requestQueue().changeServerUrl(invalidUrl)
+            assertEquals(TestUtils.commonURL, countly.moduleRequestQueue!!.getServerURL())
+        }
+
+        assertEquals(invalidUrls.size, TestUtils.logCode(countly, "e102"))
+        assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [ftp://x] is ignored, its scheme is not http or https"))
+        assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [http://] is ignored, it has no host"))
+        assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [not a url] is ignored, it is not a valid URL"))
+        assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [null] is ignored, it is null or empty"))
+        countly.halt()
+    }
+
+    /** After the change, the new server gets the consent state, under the current app key. */
+    @Test
+    fun changeServerUrl_catchesTheNewServerUp() = runCountlyTest {
+        val config = TestUtils.createBaseConfig(testScheduler).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions))
+        val countly = Countly().init(config)
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "consent=").size)
+
+        countly.requestQueue().changeServerUrl("https://new.count.ly")
+
+        val consentRequests = TestUtils.getCurrentRQ(countly, "consent=")
+        assertEquals(2, consentRequests.size)
+        val consentRequest = consentRequests.last()
+        assertEquals(TestUtils.commonAppKey, consentRequest["app_key"])
+        assertEquals(true, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.sessions])
+        assertEquals(false, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.events])
+        countly.halt()
+    }
+
+    /** Null, empty and placeholder keys are ignored with an e103 each; the current key is ignored without one. */
+    @Test
+    fun changeAppKey_invalidPlaceholderAndSameKeysAreIgnored() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+        val invalidKeys = listOf(null, "", "YOUR_APP_KEY")
+
+        for (invalidKey in invalidKeys) {
+            countly.requestQueue().changeAppKey(invalidKey)
+            assertEquals(TestUtils.commonAppKey, countly.moduleRequestQueue!!.getAppKey())
+        }
+        assertEquals(invalidKeys.size, TestUtils.logCode(countly, "e103"))
+
+        countly.requestQueue().changeAppKey(TestUtils.commonAppKey)
+        assertEquals(invalidKeys.size, TestUtils.logCode(countly, "e103"))
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleRequestQueue] changeAppKey, the provided app key is the current one, the call is ignored"))
+        countly.halt()
+    }
+
+    /**
+     * Queued requests keep the key they were created with. "overwriteAppKeys" moves them to the current key and
+     * "eraseWrongAppKeyRequests" drops the ones with another key.
+     */
+    @Test
+    fun changeAppKey_queuedRequestsKeepTheirKeyUntilTheQueueHelpers() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
+        addMarker(countly, "first")
+        countly.requestQueue().changeAppKey(newAppKey)
+        addMarker(countly, "second")
+
+        var rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(listOf(TestUtils.commonAppKey, newAppKey), rq.map { it["app_key"] })
+
+        countly.requestQueue().overwriteAppKeys()
+        rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(listOf(newAppKey, newAppKey), rq.map { it["app_key"] })
+
+        countly.requestQueue().changeAppKey("third_app_key")
+        addMarker(countly, "third")
+        countly.requestQueue().eraseWrongAppKeyRequests()
+        rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(listOf("third_app_key"), rq.map { it["app_key"] })
+        assertEquals("third", rq.single()["marker"])
+        countly.halt()
+    }
+
+    /** After the change, the new app gets the consent state with the new key. */
+    @Test
+    fun changeAppKey_catchesTheNewAppUp() = runCountlyTest {
+        val config = TestUtils.createBaseConfig(testScheduler).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.remoteConfig))
+        val countly = Countly().init(config)
+
+        countly.requestQueue().changeAppKey(newAppKey)
+
+        val consentRequest = TestUtils.getCurrentRQ(countly, "consent=").last()
+        assertEquals(newAppKey, consentRequest["app_key"])
+        assertEquals(true, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.remoteConfig])
+        countly.halt()
+    }
+
+    /**
+     * A handle kept from before a halt is ignored with a w101, and the next init uses the URL and key of the config
+     * again, as neither change is stored.
+     */
+    @Test
+    fun notInitializedStaleHandleAndNextInit() = runCountlyTest {
+        val countly = Countly()
+        countly.init(TestUtils.createBaseConfig(testScheduler))
+        val handle = countly.requestQueue()
+        handle.changeServerUrl("https://new.count.ly")
+        handle.changeAppKey(newAppKey)
+        assertEquals("https://new.count.ly", countly.moduleRequestQueue!!.getServerURL())
+        assertEquals(newAppKey, countly.moduleRequestQueue!!.getAppKey())
+
+        countly.halt()
+        handle.changeAppKey("ignored_app_key")
+        handle.changeServerUrl("https://ignored.count.ly")
+        countly.init(TestUtils.createBaseConfig(testScheduler))
+        assertEquals(TestUtils.commonURL, countly.moduleRequestQueue!!.getServerURL())
+        assertEquals(TestUtils.commonAppKey, countly.moduleRequestQueue!!.getAppKey())
+
+        val w101Before = TestUtils.logCode(countly, "w101")
+        handle.changeAppKey("ignored_app_key")
+        handle.changeServerUrl("https://ignored.count.ly")
+        assertEquals(w101Before + 2, TestUtils.logCode(countly, "w101"))
+        assertEquals(TestUtils.commonURL, countly.moduleRequestQueue!!.getServerURL())
+        assertEquals(TestUtils.commonAppKey, countly.moduleRequestQueue!!.getAppKey())
+        countly.halt()
+    }
+
+    /**
+     * Queue helpers called while a request is on its way: the request is not stopped, and nothing else that was queued
+     * before is sent after "flushQueues", or after "eraseWrongAppKeyRequests" dropped it for its old key.
+     */
+    @Test
+    fun queueHelpersWhileARequestIsOnItsWay() = runCountlyTest {
+        val server = server()
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.isMarker("on_its_way")) gate.await() }
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server))
+        addMarker(countly, "on_its_way")
+        addMarker(countly, "flushed")
+        runCurrent()
+
+        countly.requestQueue().flushQueues()
+        gate.complete(Unit)
+        runCurrent()
+        addMarker(countly, "after_flush")
+        countly.requestQueue().attemptToSendStoredRequests()
+        runCurrent()
+
+        val inFlightGate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.isMarker("in_flight")) inFlightGate.await() }
+        addMarker(countly, "in_flight")
+        addMarker(countly, "old_key")
+        runCurrent()
+        countly.requestQueue().changeAppKey(newAppKey)
+        countly.requestQueue().eraseWrongAppKeyRequests()
+        inFlightGate.complete(Unit)
+        runCurrent()
+
+        val markers = server.received.mapNotNull { it.params["marker"] }
+        assertEquals(listOf("on_its_way", "after_flush", "in_flight"), markers)
+        assertFalse(markers.contains("flushed"))
+        assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        countly.halt()
+    }
+}

@@ -15,6 +15,57 @@ public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
 	public final fun setMaxValueSizePicture (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 }
 
+public final class ly/count/kmp/sdk/Countly {
+	public static final field Companion Lly/count/kmp/sdk/Countly$Companion;
+	public static final field DEFAULT_NAME Ljava/lang/String;
+	public final fun consent ()Lly/count/kmp/sdk/ModuleConsent$Consent;
+	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
+	public final fun getCOUNTLY_SDK_NAME ()Ljava/lang/String;
+	public final fun getCOUNTLY_SDK_VERSION_STRING ()Ljava/lang/String;
+	public final fun getInitialized ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getL ()Lly/count/kmp/sdk/ModuleLog;
+	public final fun getLogMessages ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun halt ()V
+	public final fun hasBeenCalledOnStart ()Z
+	public final fun init (Lly/count/kmp/sdk/CountlyConfig;)Lly/count/kmp/sdk/Countly;
+	public final fun isInitialized ()Z
+	public final fun isLoggingEnabled ()Z
+	public final fun requestQueue ()Lly/count/kmp/sdk/ModuleRequestQueue$RequestQueue;
+	public final fun setCOUNTLY_SDK_NAME (Ljava/lang/String;)V
+	public final fun setCOUNTLY_SDK_VERSION_STRING (Ljava/lang/String;)V
+	public final fun setLoggingEnabled (Z)V
+	public final fun stop ()V
+}
+
+public final class ly/count/kmp/sdk/Countly$Companion {
+	public final fun getInstance (Ljava/lang/String;)Lly/count/kmp/sdk/Countly;
+	public final fun haltAllInstances ()V
+	public final fun instance (Ljava/lang/String;)Lly/count/kmp/sdk/Countly;
+	public final fun listInstances ()Ljava/util/List;
+	public final fun removeInstance (Ljava/lang/String;)V
+	public final fun sharedInstance ()Lly/count/kmp/sdk/Countly;
+}
+
+public final class ly/count/kmp/sdk/Countly$CountlyFeatureNames {
+	public static final field INSTANCE Lly/count/kmp/sdk/Countly$CountlyFeatureNames;
+	public static final field apm Ljava/lang/String;
+	public static final field attribution Ljava/lang/String;
+	public static final field clicks Ljava/lang/String;
+	public static final field content Ljava/lang/String;
+	public static final field crashes Ljava/lang/String;
+	public static final field events Ljava/lang/String;
+	public static final field feedback Ljava/lang/String;
+	public static final field location Ljava/lang/String;
+	public static final field metrics Ljava/lang/String;
+	public static final field push Ljava/lang/String;
+	public static final field remoteConfig Ljava/lang/String;
+	public static final field scrolls Ljava/lang/String;
+	public static final field sessions Ljava/lang/String;
+	public static final field starRating Ljava/lang/String;
+	public static final field users Ljava/lang/String;
+	public static final field views Ljava/lang/String;
+}
+
 public class ly/count/kmp/sdk/CountlyConfig {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -65,6 +116,19 @@ public final class ly/count/kmp/sdk/CountlyConfig_jvmKt {
 	public static final fun setStorageDirectory (Lly/count/kmp/sdk/CountlyConfig;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 }
 
+public final class ly/count/kmp/sdk/DeviceIdState {
+	public fun <init> (Ljava/lang/String;Lly/count/kmp/sdk/DeviceIdType;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lly/count/kmp/sdk/DeviceIdType;
+	public final fun copy (Ljava/lang/String;Lly/count/kmp/sdk/DeviceIdType;)Lly/count/kmp/sdk/DeviceIdState;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/DeviceIdState;Ljava/lang/String;Lly/count/kmp/sdk/DeviceIdType;ILjava/lang/Object;)Lly/count/kmp/sdk/DeviceIdState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getType ()Lly/count/kmp/sdk/DeviceIdType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ly/count/kmp/sdk/DeviceIdType : java/lang/Enum {
 	public static final field DEVELOPER_SUPPLIED Lly/count/kmp/sdk/DeviceIdType;
 	public static final field OPEN_UDID Lly/count/kmp/sdk/DeviceIdType;
@@ -85,6 +149,10 @@ public final class ly/count/kmp/sdk/DiskMetric {
 	public final fun getUsedMb ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/ExplicitStorageCallback {
+	public abstract fun WriteToStorageFinished (Z)V
 }
 
 public final class ly/count/kmp/sdk/LogMessage {
@@ -128,6 +196,38 @@ public abstract interface class ly/count/kmp/sdk/MetricProvider {
 	public fun isRooted ()Ljava/lang/String;
 }
 
+public abstract class ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleConsent : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleConsent$Consent {
+	public final fun checkAllConsent ()V
+	public final fun createFeatureGroup (Ljava/lang/String;[Ljava/lang/String;)V
+	public final fun getConsent (Ljava/lang/String;)Z
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun giveConsent ([Ljava/lang/String;)V
+	public final fun giveConsentAll ()V
+	public final fun removeConsent ([Ljava/lang/String;)V
+	public final fun removeConsentAll ()V
+	public final fun setConsent ([Ljava/lang/String;Z)V
+	public final fun setConsentFeatureGroup (Ljava/lang/String;Z)V
+}
+
+public final class ly/count/kmp/sdk/ModuleDeviceId : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleDeviceId$DeviceId {
+	public final fun changeWithMerge (Ljava/lang/String;)V
+	public final fun changeWithoutMerge (Ljava/lang/String;)V
+	public final fun enableTemporaryIdMode ()V
+	public final fun getID ()Ljava/lang/String;
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getType ()Lly/count/kmp/sdk/DeviceIdType;
+	public final fun setID (Ljava/lang/String;)V
+}
+
 public final class ly/count/kmp/sdk/ModuleLog {
 	public fun <init> ()V
 	public final fun d (Ljava/lang/String;)V
@@ -153,6 +253,27 @@ public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/ModuleLog$LogLevel;
 	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
+}
+
+public final class ly/count/kmp/sdk/ModuleRequestQueue : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
+	public final fun addCustomNetworkRequestHeaders (Ljava/util/Map;)V
+	public final fun addDirectRequest (Ljava/util/Map;)V
+	public final fun attemptToSendStoredRequests ()V
+	public final fun changeAppKey (Ljava/lang/String;)V
+	public final fun changeServerUrl (Ljava/lang/String;)V
+	public final fun eraseWrongAppKeyRequests ()V
+	public final fun esWriteCachesToPersistence ()V
+	public final fun esWriteCachesToPersistence (Lly/count/kmp/sdk/ExplicitStorageCallback;)V
+	public final fun esWriteCachesToPersistenceAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun flushQueues ()V
+	public final fun ifShouldIgnoreCrawlers ()Z
+	public final fun isDeviceAppCrawler ()Z
+	public final fun isHttpPostForced ()Z
+	public final fun overwriteAppKeys ()V
+	public final fun recordMetrics (Ljava/util/Map;)V
 }
 
 public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {

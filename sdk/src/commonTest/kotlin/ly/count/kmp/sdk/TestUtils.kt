@@ -1,10 +1,21 @@
-// Values and helpers shared by many tests: event keys, request strings, requests too old to send, and
-// the decoding of a request's parameters.
+// Values and helpers shared by many tests: event keys, request strings, requests too old to send, the
+// decoding of a request's parameters, the config tests initialise the SDK with, and checks of the
+// queued requests.
 package ly.count.kmp.sdk
 
 import io.ktor.http.parseQueryString
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 internal object TestUtils {
+    const val commonURL = "http://test.count.ly"
+    const val commonAppKey = "appkey"
+    const val commonDeviceId = "1234"
+
     val eKeys = arrayOf("eventKey1", "eventKey2", "eventKey3", "eventKey4", "eventKey5", "eventKey6", "eventKey7")
     val requestEntries = arrayOf("blah", "blah1", "blah2", "123", "456", "678", "890")
 
@@ -16,5 +27,89 @@ internal object TestUtils {
         val params = LinkedHashMap<String, String>()
         parseQueryString(request).forEach { name, values -> params[name] = values.firstOrNull() ?: "" }
         return params
+    }
+
+    /** The job the background work of a test's instances runs under, by the test's scheduler. */
+    private val backgroundJobs = HashMap<TestCoroutineScheduler, Job>()
+
+    /** Cancels the background work of every instance initialised with a config from [createBaseConfig] on [scheduler]. */
+    fun cancelBackgroundWork(scheduler: TestCoroutineScheduler) {
+        backgroundJobs.remove(scheduler)?.cancel()
+    }
+
+    /**
+     * A config for [commonAppKey] and [commonURL] with the device ID [deviceId], whose background work runs on
+     * [scheduler], whose requests reach [server], and which keeps its data in memory and reads the test metrics.
+     */
+    fun createBaseConfig(
+        scheduler: TestCoroutineScheduler,
+        server: TestServer = TestServer(StandardTestDispatcher(scheduler)),
+        deviceId: String? = commonDeviceId,
+    ): CountlyConfig {
+        val config = CountlyConfig(commonAppKey, commonURL)
+            .setDeviceId(deviceId)
+            .setMetricProvider(TestMetricProvider())
+        config.platformContext = testPlatformContext()
+        config.storageOverride = InMemoryKeyValueStorage()
+        config.httpEngineOverride = server.engine
+        config.backgroundDispatcher = StandardTestDispatcher(scheduler)
+        config.backgroundParentJob = backgroundJobs.getOrPut(scheduler) { Job() }
+        return config
+    }
+
+    /** The parameters of each request queued in [countly]'s store, only those containing [filter] when it is given. */
+    fun getCurrentRQ(countly: Countly, filter: String? = null): List<Map<String, String>> =
+        countly.countlyStore!!.getRequests()
+            .filter { filter == null || it.contains(filter) }
+            .map { requestParams(it) }
+
+    /** Checks the parameters every request carries: time, SDK identity, [deviceId], app key and app version. */
+    fun validateRequiredParams(params: Map<String, String>, deviceId: String = commonDeviceId) {
+        val hour = params.getValue("hour").toInt()
+        val dow = params.getValue("dow").toInt()
+        val tz = params.getValue("tz").toInt()
+
+        validateSdkIdentityParams(params)
+        assertEquals(deviceId, params["device_id"])
+        assertEquals(commonAppKey, params["app_key"])
+        assertEquals(DeviceInfo.DEFAULT_APP_VERSION, params["av"])
+        assertTrue(params.getValue("timestamp").toLong() > 0)
+        assertTrue(hour in 0..23)
+        assertTrue(dow in 0..6)
+        assertTrue(tz in -720..840)
+    }
+
+    /** Checks that a request names this SDK and its version. */
+    fun validateSdkIdentityParams(params: Map<String, String>) {
+        assertEquals(SDK_NAME, params["sdk_name"])
+        assertEquals("0.1.0", params["sdk_version"])
+    }
+
+    /** A map of the alternating keys and values in [pairs]. */
+    fun map(vararg pairs: Any?): Map<String, Any?> {
+        val result = LinkedHashMap<String, Any?>()
+        for (index in pairs.indices step 2) {
+            result[pairs[index] as String] = pairs[index + 1]
+        }
+        return result
+    }
+
+    /** Checks how many requests and events [countly] has queued. */
+    fun assertQueueSizes(rq: Int, eq: Int, countly: Countly) {
+        val store = countly.countlyStore!!
+        assertEquals(rq, store.getRequests().size)
+        assertEquals(eq, store.getEventQueueSize())
+    }
+
+    /** How many times [countly]'s health check counted the log code [code]. */
+    fun logCode(countly: Countly, code: String): Int {
+        val counter = countly.config!!.healthTracker as HealthCheckCounter
+        return counter.snapshot().getJSONObject(HealthCheckCounter.requestKeyLogCodes).optInt(code)
+    }
+
+    /** The consent state a consent request carries, by feature name. */
+    fun consentOf(request: Map<String, String>): Map<String, Boolean> {
+        val consent = JSONObject(request.getValue("consent"))
+        return consent.keys().asSequence().associateWith { consent.getBoolean(it) }
     }
 }

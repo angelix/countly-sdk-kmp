@@ -779,4 +779,81 @@ class CountlyStoreTests {
         RecordEvent(eKeys[0], store)
         assertEquals(1, store.getEventQueueSize())
     }
+
+    /**
+     * A queue filled under one request queue size and then used by an instance with a smaller one: nothing is dropped
+     * until a request is added, then the gradual cleaner drops at most 100 requests per added request, until the queue
+     * fits the smaller size.
+     */
+    @Test
+    fun addRequest_maxQueueSizeLimit_Scenario() = runCountlyTest {
+        val first = Countly().init(TestUtils.createBaseConfig(testScheduler).setMaxRequestQueueSize(250).also { it.storageOverride = storage })
+        assertEquals(0, store.getRequests().size)
+
+        addRequests(300, first.countlyStore!!)
+        assertEquals(250, store.getRequests().size)
+
+        val second = Countly().init(TestUtils.createBaseConfig(testScheduler).setMaxRequestQueueSize(10).also { it.storageOverride = storage })
+        assertEquals(250, store.getRequests().size)
+
+        addRequests(1, second.countlyStore!!)
+        assertEquals(150, store.getRequests().size)
+
+        addRequests(1, second.countlyStore!!)
+        assertEquals(50, store.getRequests().size)
+
+        addRequests(1, second.countlyStore!!)
+        assertEquals(10, store.getRequests().size)
+
+        addRequests(17, second.countlyStore!!)
+        assertEquals(10, store.getRequests().size)
+        first.stop()
+        second.halt()
+    }
+
+    private fun addRequests(count: Int, countlyStore: CountlyStore) {
+        for (i in 0 until count) {
+            countlyStore.addRequest("request$i", false)
+        }
+    }
+
+    /** A long instance name gives a namespace well inside file name limits, and two such names stay apart. */
+    @Test
+    fun sanitizeNamespace_capsTheFileNameLength() {
+        val longName = "x".repeat(400)
+
+        val sanitized = CountlyStore.sanitizeNamespace(longName)
+
+        assertTrue(sanitized.length < 200, "the namespace must stay well inside file name limits, was ${sanitized.length}")
+        assertNotEquals(sanitized, CountlyStore.sanitizeNamespace("$longName-other"))
+    }
+
+    /** Namespaces hold only file-safe characters, are the same for the same name, and differ for names spelled apart. */
+    @Test
+    fun sanitizeNamespace_isFileSafeAndCollisionResistant() {
+        assertEquals("", CountlyStore.sanitizeNamespace(null))
+        assertEquals("", CountlyStore.sanitizeNamespace(""))
+
+        val sanitized = CountlyStore.sanitizeNamespace("My App/Prod:1")
+        assertTrue(sanitized.matches(Regex("[A-Za-z0-9_]+")), sanitized)
+        assertEquals(sanitized, CountlyStore.sanitizeNamespace("My App/Prod:1"))
+        assertNotEquals(CountlyStore.sanitizeNamespace("a.b"), CountlyStore.sanitizeNamespace("a-b"))
+    }
+
+    /** The namespace is the readable part of the name and the name's FNV-1a hash, as upstream names its files. */
+    @Test
+    fun sanitizeNamespace_matchesUpstreamFileNames() {
+        assertEquals("first_" + upstreamHash("first"), CountlyStore.sanitizeNamespace("first"))
+        assertEquals("a_b_" + upstreamHash("a.b"), CountlyStore.sanitizeNamespace("a.b"))
+    }
+
+    /** FNV-1a over the UTF-16 units of [name], printed as Java's Integer.toHexString does. */
+    private fun upstreamHash(name: String): String {
+        var hash = 0x811C9DC5.toInt()
+        for (c in name) {
+            hash = hash xor c.code
+            hash *= 0x01000193
+        }
+        return hash.toUInt().toString(16)
+    }
 }

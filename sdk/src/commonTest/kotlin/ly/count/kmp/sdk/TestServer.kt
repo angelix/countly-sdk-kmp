@@ -12,6 +12,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.http.parseQueryString
+import io.ktor.http.protocolWithAuthority
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
@@ -97,7 +98,7 @@ class TestServer(dispatcher: CoroutineDispatcher? = null) {
         } else if (body.isNotEmpty()) {
             parseQueryString(body.decodeToString()).forEach { name, values -> params[name] = values.firstOrNull() ?: "" }
         }
-        return ReceivedRequest(request.method.value, request.url.encodedPath, query, params, headers, gzipped, rawBody, files)
+        return ReceivedRequest(request.method.value, request.url.encodedPath, query, params, headers, gzipped, rawBody, files, request.url.protocolWithAuthority)
     }
 
     private sealed class Answer {
@@ -115,7 +116,8 @@ class TestServer(dispatcher: CoroutineDispatcher? = null) {
 
 /**
  * A request as [TestServer] received it. [params] holds the query parameters and the parameters
- * of the body, decoded, and gunzipped first when [gzipped]; [body] is the body as sent.
+ * of the body, decoded, and gunzipped first when [gzipped]; [body] is the body as sent. [server] is
+ * the scheme and host it was sent to, such as "https://test.count.ly".
  */
 class ReceivedRequest(
     val method: String,
@@ -126,6 +128,7 @@ class ReceivedRequest(
     val gzipped: Boolean,
     val body: ByteArray,
     val files: List<ReceivedFile>,
+    val server: String,
 )
 
 /** A file sent in a multipart form, with the field [name] it was sent under. */

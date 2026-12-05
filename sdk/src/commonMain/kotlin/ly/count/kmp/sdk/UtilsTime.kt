@@ -9,6 +9,8 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 internal object UtilsTime {
+    const val ONE_SECOND_IN_MS: Long = 1000
+
     /** The wall clock every timestamp is read from. */
     @Volatile
     internal var clock: Clock = Clock.System
