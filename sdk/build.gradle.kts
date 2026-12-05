@@ -1,0 +1,75 @@
+// Build script for the Countly Kotlin Multiplatform SDK library: its Android, JVM and iOS targets,
+// source sets and dependencies, public ABI validation and API documentation.
+
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
+    alias(libs.plugins.kotlinxSerialization)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.atomicfu)
+}
+
+kotlin {
+    jvmToolchain(libs.versions.jvm.toolchain.get().toInt())
+
+    android {
+        namespace = "ly.count.kmp.sdk"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
+        withHostTestBuilder {}
+    }
+
+    jvm()
+    iosArm64()
+    iosSimulatorArm64()
+
+    @OptIn(ExperimentalAbiValidation::class)
+    abiValidation()
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.uuid.ExperimentalUuidApi")
+            languageSettings.optIn("kotlin.time.ExperimentalTime")
+        }
+        matching { it.name.startsWith("ios") }.configureEach {
+            languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+        }
+
+        // Code shared by the Android and JVM targets. Kotlin has no source set shared between
+        // a JVM and an Android target, so the directory is compiled into both of them.
+        androidMain { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
+        jvmMain { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
+        getByName("androidHostTest") { kotlin.srcDir("src/jvmAndAndroidTest/kotlin") }
+        jvmTest { kotlin.srcDir("src/jvmAndAndroidTest/kotlin") }
+
+        commonMain.dependencies {
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.io.core)
+            implementation(libs.ktor.client.core)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.lifecycle.process)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.robolectric)
+            implementation(libs.junit)
+        }
+    }
+}
