@@ -6,6 +6,18 @@
 // - Show declarations: true
 
 // Library unique name: <countly-sdk-kmp:sdk>
+final enum class ly.count.kmp.sdk/DeviceIdType : kotlin/Enum<ly.count.kmp.sdk/DeviceIdType> { // ly.count.kmp.sdk/DeviceIdType|null[0]
+    enum entry DEVELOPER_SUPPLIED // ly.count.kmp.sdk/DeviceIdType.DEVELOPER_SUPPLIED|null[0]
+    enum entry OPEN_UDID // ly.count.kmp.sdk/DeviceIdType.OPEN_UDID|null[0]
+    enum entry TEMPORARY_ID // ly.count.kmp.sdk/DeviceIdType.TEMPORARY_ID|null[0]
+
+    final val entries // ly.count.kmp.sdk/DeviceIdType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk/DeviceIdType> // ly.count.kmp.sdk/DeviceIdType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ly.count.kmp.sdk/DeviceIdType // ly.count.kmp.sdk/DeviceIdType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ly.count.kmp.sdk/DeviceIdType> // ly.count.kmp.sdk/DeviceIdType.values|values#static(){}[0]
+}
+
 abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/SafeIDGenerator|null[0]
     abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
 }

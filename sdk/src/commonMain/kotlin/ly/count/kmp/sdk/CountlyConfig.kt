@@ -29,10 +29,20 @@ public open class CountlyConfig() {
     internal var countlyStore: CountlyStore? = null
 
     /**
+     * Used to pass the consent provider to all modules and features
+     */
+    internal var consentProvider: ConsentProvider? = null
+
+    /**
      * Used to pass the storage provider to all modules and features
      */
     internal var storageProvider: StorageProvider? = null
 
+    internal var eventProvider: EventProvider? = null
+    internal var deviceIdProvider: DeviceIdProvider? = null
+    internal var viewIdProvider: ViewIdProvider? = null
+    internal var baseInfoProvider: BaseInfoProvider? = null
+    internal var configProvider: ConfigurationProvider? = null
     internal var healthTracker: HealthTracker? = null
     internal var metricProviderOverride: MetricProvider? = null
     internal var deviceInfo: DeviceInfo? = null

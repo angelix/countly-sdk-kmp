@@ -66,6 +66,15 @@ public final class ly/count/kmp/sdk/CountlyConfig_androidKt {
 	public static final fun setContext (Lly/count/kmp/sdk/CountlyConfig;Landroid/content/Context;)Lly/count/kmp/sdk/CountlyConfig;
 }
 
+public final class ly/count/kmp/sdk/DeviceIdType : java/lang/Enum {
+	public static final field DEVELOPER_SUPPLIED Lly/count/kmp/sdk/DeviceIdType;
+	public static final field OPEN_UDID Lly/count/kmp/sdk/DeviceIdType;
+	public static final field TEMPORARY_ID Lly/count/kmp/sdk/DeviceIdType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/DeviceIdType;
+	public static fun values ()[Lly/count/kmp/sdk/DeviceIdType;
+}
+
 public final class ly/count/kmp/sdk/DiskMetric {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;

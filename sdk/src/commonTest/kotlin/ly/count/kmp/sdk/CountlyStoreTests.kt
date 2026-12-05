@@ -741,4 +741,42 @@ class CountlyStoreTests {
         assertEquals(0, sp.takeAutomaticCrashCount())
         assertFalse(storage.contains("HEALTH_CHECK_AUTOMATIC_CRASHES"))
     }
+
+    /** With tracking turned off in the behavior settings, no request is queued. */
+    @Test
+    fun addRequest_trackingDisabled_requestIsNotAdded() {
+        val warnings = mutableListOf<String>()
+        log.SetListener { message, level -> if (level == ModuleLog.LogLevel.Warning) warnings += message }
+        val configProvider = DefaultsConfigurationProvider().apply { trackingEnabled = false }
+        store.setConfigurationProvider(configProvider)
+
+        store.addRequest("abc", false)
+
+        assertEquals(0, store.getRequests().size)
+        assertEquals(listOf("[CountlyStore] addRequest, Tracking config is disabled, request will not be added to the request queue."), warnings)
+        assertEquals(mapOf("w505" to 1), log.pendingLogCodes())
+
+        configProvider.trackingEnabled = true
+        store.addRequest("abc", false)
+        assertEquals(listOf("abc"), store.getRequests().toList())
+    }
+
+    /** With tracking turned off in the behavior settings, no event is queued. */
+    @Test
+    fun addEvent_trackingDisabled_eventIsNotAdded() {
+        val warnings = mutableListOf<String>()
+        log.SetListener { message, level -> if (level == ModuleLog.LogLevel.Warning) warnings += message }
+        val configProvider = DefaultsConfigurationProvider().apply { trackingEnabled = false }
+        store.setConfigurationProvider(configProvider)
+
+        RecordEvent(eKeys[0], store)
+
+        assertEquals(0, store.getEventQueueSize())
+        assertEquals(listOf("[CountlyStore] addEvent, Tracking config is disabled, event will not be added to the request queue."), warnings)
+        assertEquals(mapOf("w505" to 1), log.pendingLogCodes())
+
+        configProvider.trackingEnabled = true
+        RecordEvent(eKeys[0], store)
+        assertEquals(1, store.getEventQueueSize())
+    }
 }

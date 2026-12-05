@@ -44,6 +44,10 @@ internal class CountlyStore(
     @Volatile
     internal var pcc: PerformanceCounterCollector? = null
 
+    /** The SDK behavior settings, which can turn tracking off; until set, tracking is on. */
+    @Volatile
+    private var configurationProvider: ConfigurationProvider? = null
+
     /** In explicit storage mode, whether the cache holds queue changes not yet written to storage. */
     private var esDirtyFlag = false
 
@@ -65,6 +69,13 @@ internal class CountlyStore(
     fun setDisableGradualRequestCleaner(disable: Boolean) {
         disableGradualRequestCleaner = disable
     }
+
+    fun setConfigurationProvider(configurationProvider: ConfigurationProvider?) {
+        this.configurationProvider = configurationProvider
+    }
+
+    /** False when the SDK behavior settings turned tracking off. */
+    private fun trackingEnabled(): Boolean = configurationProvider?.getTrackingEnabled() ?: true
 
     /** Reads [key], in explicit storage mode from the cache, which the first read fills from storage. */
     private fun storageRead(key: String): String = synchronized(lock) {
@@ -201,6 +212,12 @@ internal class CountlyStore(
     override fun getRequestQueueRaw(): String = storageReadRequestQueue()
 
     override fun addRequest(requestStr: String, writeInSync: Boolean) {
+        if (!trackingEnabled()) {
+            L.w("[CountlyStore] addRequest, Tracking config is disabled, request will not be added to the request queue.")
+            L.trackLogCode("w505")
+            return
+        }
+
         if (requestStr.isEmpty()) {
             L.w("[CountlyStore] addRequest, providing null or empty request string")
             return
@@ -322,12 +339,20 @@ internal class CountlyStore(
     }
 
     /** Adds [event] to the event queue, unless the queue already holds [MAX_EVENTS] events. */
-    internal fun addEvent(event: Event) = timed("CountlyStore_addEvent") {
-        synchronized(lock) {
-            val events = getEventList().toMutableList()
-            if (events.size < MAX_EVENTS) {
-                events.add(event)
-                writeEventDataToStorage(joinEvents(events))
+    internal fun addEvent(event: Event) {
+        if (!trackingEnabled()) {
+            L.w("[CountlyStore] addEvent, Tracking config is disabled, event will not be added to the request queue.")
+            L.trackLogCode("w505")
+            return
+        }
+
+        timed("CountlyStore_addEvent") {
+            synchronized(lock) {
+                val events = getEventList().toMutableList()
+                if (events.size < MAX_EVENTS) {
+                    events.add(event)
+                    writeEventDataToStorage(joinEvents(events))
+                }
             }
         }
     }

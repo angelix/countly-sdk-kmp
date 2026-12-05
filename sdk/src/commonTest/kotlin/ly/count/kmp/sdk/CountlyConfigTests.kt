@@ -279,5 +279,11 @@ class CountlyConfigTests {
         assertNull(config.storageOverride)
         assertNull(config.httpEngineOverride)
         assertNull(config.backgroundDispatcher)
+        assertNull(config.consentProvider)
+        assertNull(config.eventProvider)
+        assertNull(config.deviceIdProvider)
+        assertNull(config.baseInfoProvider)
+        assertNull(config.viewIdProvider)
+        assertNull(config.configProvider)
     }
 }
