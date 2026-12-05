@@ -4,7 +4,8 @@
 // and on the first screen start once the interval has passed. They are validated, their supported part is stored,
 // each value is resolved onto this instance (never onto the shared config), and the instance hears when a value
 // changes. The settings answer also says whether the server reads compressed request bodies, and its log gathering
-// directive whether this device gathers the SDK's own log lines for the server; only a live answer decides that.
+// directive whether this device gathers the SDK's own log lines for the server; only a live answer decides that. A
+// live answer may also arm the SDK connection test, which this module starts.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -556,18 +557,21 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         lastServerConfigFetchTimestamp = UtilsTime.currentTimestampMs()
         val requestData = requestQueueProvider.prepareServerConfigRequest() + (if (requestCompressionEnabled) requestKeyGzip else "")
         val cp = requestQueueProvider.createConnectionProcessor()
+        val fetchStartNs = UtilsTime.getNanoTime()
         val requestedForAppKey = baseInfoProvider.getAppKey()
         val requestedFromServerUrl = baseInfoProvider.getServerURL()
         val requestedForDeviceId = deviceIdProvider.getDeviceId()
+        val mergesAtRequest = connectionTestMergesSoFar()
 
         immediateRequestGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, true, { checkResponse ->
-            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId)
+            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId, fetchStartNs, mergesAtRequest)
         }, L)
     }
 
     /**
      * Applies and stores the settings [checkResponse] answers a request asked with [requestedForAppKey] and
-     * [requestedFromServerUrl], for the device ID [requestedForDeviceId].
+     * [requestedFromServerUrl], for the device ID [requestedForDeviceId]. [fetchStartNs] is when the request was made
+     * and [mergesAtRequest] the device ID merges counted then, for a connection test the answer arms.
      */
     private fun onServerConfigAnswer(
         checkResponse: JSONObject?,
@@ -575,6 +579,8 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         requestedForAppKey: String,
         requestedFromServerUrl: String,
         requestedForDeviceId: String,
+        fetchStartNs: Long,
+        mergesAtRequest: Int,
     ) {
         if (checkResponse == null) {
             L.d("[ModuleConfiguration] Not possible to retrieve configuration data. Probably due to lack of connection to the server")
@@ -590,6 +596,8 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         L.d("[ModuleConfiguration] Retrieved configuration response: [$checkResponse]")
 
         //read only here, from a live response, and stripped before the config is cached
+        val fetchLatencyMs = (UtilsTime.getNanoTime() - fetchStartNs) / 1_000_000L
+        val connectionTestArmed = extractConnectionTestFlag(checkResponse)
         val gzipAccepted = extractGzipFlag(checkResponse)
         if (requestCompressionEnabled) {
             gzipAcceptingServerUrl = if (gzipAccepted) requestedFromServerUrl else null
@@ -608,11 +616,39 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         saveAndStoreDownloadedConfig(checkResponse)
         updateConfigVariables(config, checkResponse, sameDevice)
 
+        //the report goes under the fetch-time ID, so after a merge, which folds that user away, the test does not run
+        if (connectionTestArmed && connectionTestMergesSoFar() == mergesAtRequest) {
+            notifyConnectionTestArmed(fetchLatencyMs, requestedForDeviceId, mergesAtRequest)
+        } else if (connectionTestArmed) {
+            L.d("[ModuleConfiguration] fetchConfigFromServer, the device ID was changed with merge since the request, skipping the connection test armed for it")
+        }
+
         if (!sameDevice && currentVLogGatheringState == LogGatheringState.UNDECIDED) {
             L.d("[ModuleConfiguration] fetchConfigFromServer, log gathering is still undecided, fetching again for the current device ID")
             fetchConfigFromServer(config)
         }
     }
+
+    // CONNECTION TEST
+
+    /**
+     * Starts the probe battery the server armed.
+     *
+     * @param fetchLatencyMs latency of the fetch that delivered the flag
+     * @param armedForDeviceId the device ID the fetch was made for, which the server armed the test for
+     * @param mergesAtRequest the device ID merges counted when the fetch was made
+     */
+    private fun notifyConnectionTestArmed(fetchLatencyMs: Long, armedForDeviceId: String, mergesAtRequest: Int) {
+        val connectionTest = _cly.moduleConnectionTest
+        if (connectionTest == null) {
+            L.d("[ModuleConfiguration] notifyConnectionTestArmed, instance torn down before the response arrived, ignoring")
+            return
+        }
+        connectionTest.startBattery(fetchLatencyMs, armedForDeviceId, mergesAtRequest)
+    }
+
+    /** @return the device ID changes with merge so far, as the connection test counts them; 0 once it is torn down */
+    private fun connectionTestMergesSoFar(): Int = _cly.moduleConnectionTest?.mergesSoFar() ?: 0
 
     // LOG GATHERING
 
@@ -886,6 +922,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         const val keyRJourneyTriggerViews = "jtv"
         const val keyRLogGathering = "lg" //top level key, a sibling of 'c', not a member of it
         const val keyRGzip = "gzip" //top level key, a sibling of 'c', read from a live response and never stored
+        const val keyRConnectionTest = "ct" //top level key, a sibling of 'c', read from a live response and never stored
         const val requestKeyGzip = "&gzip=1"
         const val keyRContentTriggers = "jt" //top level key, a sibling of 'c', the same for every user of the app, so stored with it
 
@@ -931,6 +968,20 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             }
 
             return serverConfigResponse.remove(keyRGzip) == true
+        }
+
+        /** Reads and removes the 'ct' flag from a live answer, so it is never stored and can never arm the test from storage. */
+        fun extractConnectionTestFlag(serverConfigResponse: JSONObject?): Boolean {
+            return when (val value = serverConfigResponse?.remove(keyRConnectionTest)) {
+                null, JSONObject.NULL -> false
+                is Boolean -> value
+                is Number -> value.toDouble() != 0.0
+                is String -> {
+                    val text = value.trim()
+                    text.isNotEmpty() && text != "0" && !text.equals("false", ignoreCase = true)
+                }
+                else -> true
+            }
         }
 
         /**

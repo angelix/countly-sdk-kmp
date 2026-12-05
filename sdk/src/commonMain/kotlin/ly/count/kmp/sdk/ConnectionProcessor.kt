@@ -1,14 +1,17 @@
 // Sends the stored requests to the Countly server, oldest first, deciding for each answer whether the
 // request is done or must wait for the next try, and backing off a slow server. Also builds and sends
-// the SDK's other requests: immediate requests that need an answer, and preflight checks of a URL.
+// the SDK's other requests: immediate requests that need an answer, preflight checks of a URL, and the
+// connection test's probes.
 package ly.count.kmp.sdk
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -144,6 +147,32 @@ internal class ConnectionProcessor(
         addCustomRequestHeaders(builder)
         L.v("[ConnectionProcessor] buildPreflightRequest, Approx data size: [${preflightData.length} B]")
         return builder
+    }
+
+    /**
+     * Probes [url] with a parameterless GET that does not follow redirects, carrying the custom request headers when
+     * [withCustomHeaders]. Connecting and each read wait at most [timeoutMs]; [handleResponse] gets the response while
+     * its body is still unread. A failure to get one is thrown.
+     */
+    internal suspend fun probe(url: String, timeoutMs: Int, withCustomHeaders: Boolean, handleResponse: suspend (HttpResponse) -> Unit) {
+        val builder = HttpRequestBuilder()
+        builder.url(url)
+        builder.method = HttpMethod.Get
+        builder.timeout {
+            connectTimeoutMillis = timeoutMs.toLong()
+            socketTimeoutMillis = timeoutMs.toLong()
+        }
+        if (withCustomHeaders) {
+            addCustomRequestHeaders(builder)
+        }
+
+        //a redirect is graded as one, so it is not followed; the copy shares the engine, which closing it leaves open
+        val probeClient = httpClient.config { followRedirects = false }
+        try {
+            probeClient.prepareRequest(builder).execute { response -> handleResponse(response) }
+        } finally {
+            probeClient.close()
+        }
     }
 
     /** Sends [request] and returns the server's answer. A failure to get one is thrown. */

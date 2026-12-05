@@ -69,6 +69,9 @@ public class Countly internal constructor() {
     @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
 
+    @Volatile
+    internal var moduleConnectionTest: ModuleConnectionTest? = null
+
     /** The global timer: it sends the queued events and requests every [timerPeriodMs]. */
     internal var timerJob: Job? = null
     internal var timerPeriodMs: Long = 0
@@ -352,13 +355,15 @@ public class Countly internal constructor() {
         val requestQueueModule = ModuleRequestQueue(this, config)
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
+        val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
+        moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
-        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, healthCheckModule, config.testModuleListener)
+        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, connectionTestModule, healthCheckModule, config.testModuleListener)
 
         //add missing providers
         val consentProvider = config.consentProvider!!
@@ -917,6 +922,7 @@ public class Countly internal constructor() {
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
+        moduleConnectionTest = null
 
         scope.cancel()
 

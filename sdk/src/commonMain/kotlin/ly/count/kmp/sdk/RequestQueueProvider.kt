@@ -74,6 +74,14 @@ internal interface RequestQueueProvider {
      */
     fun sendSdkLogs(logBatch: String): Boolean
 
+    /**
+     * Queues the connection test report [resultsJson] under [deviceId], the device ID the test was armed for, or under
+     * the current one when it is null.
+     *
+     * @return false when the queue did not take it, as while tracking is disabled
+     */
+    fun sendConnectionTestResults(resultsJson: String, deviceId: String?): Boolean
+
     /** Whether a batch of gathered log lines still waits in the queue. */
     fun queueContainsSdkLogs(): Boolean
 

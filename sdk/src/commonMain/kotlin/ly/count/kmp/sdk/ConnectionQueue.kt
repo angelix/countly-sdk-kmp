@@ -804,16 +804,19 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
     }
 
-    override fun sendSdkLogs(logBatch: String): Boolean = queueSingleParamRequest("sendSdkLogs", ModuleLog.keySdkLogs, logBatch)
+    override fun sendSdkLogs(logBatch: String): Boolean = queueSingleParamRequest("sendSdkLogs", ModuleLog.keySdkLogs, logBatch, null)
+
+    override fun sendConnectionTestResults(resultsJson: String, deviceId: String?): Boolean =
+        queueSingleParamRequest("sendConnectionTestResults", ModuleConnectionTest.keyResults, resultsJson, deviceId)
 
     /**
-     * Queues a request carrying the single parameter [key] with [rawValue], which is URL-encoded here. [caller] is for
-     * the log line only.
+     * Queues a request carrying the single parameter [key] with [rawValue], which is URL-encoded here, under [deviceId],
+     * or under the current device ID when it is null. [caller] is for the log line only.
      *
      * @return false when the queue can not take requests or tracking is disabled, so the caller can keep what it was
      * about to send
      */
-    private fun queueSingleParamRequest(caller: String, key: String, rawValue: String): Boolean {
+    private fun queueSingleParamRequest(caller: String, key: String, rawValue: String, deviceId: String?): Boolean {
         if (!checkInternalState()) {
             return false
         }
@@ -824,7 +827,8 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         L.d("[ConnectionQueue] $caller")
 
-        addRequestToQueue(prepareCommonRequestData() + "&" + key + "=" + UtilsNetworking.urlEncodeString(rawValue), false, null)
+        val commonData = if (deviceId == null) prepareCommonRequestData() else prepareCommonRequestData(deviceId)
+        addRequestToQueue(commonData + "&" + key + "=" + UtilsNetworking.urlEncodeString(rawValue), false, null)
         tick()
         return true
     }
