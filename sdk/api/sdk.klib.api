@@ -18,6 +18,18 @@ final enum class ly.count.kmp.sdk/DeviceIdType : kotlin/Enum<ly.count.kmp.sdk/De
     final fun values(): kotlin/Array<ly.count.kmp.sdk/DeviceIdType> // ly.count.kmp.sdk/DeviceIdType.values|values#static(){}[0]
 }
 
+final enum class ly.count.kmp.sdk/RequestResult : kotlin/Enum<ly.count.kmp.sdk/RequestResult> { // ly.count.kmp.sdk/RequestResult|null[0]
+    enum entry Error // ly.count.kmp.sdk/RequestResult.Error|null[0]
+    enum entry NetworkIssue // ly.count.kmp.sdk/RequestResult.NetworkIssue|null[0]
+    enum entry Success // ly.count.kmp.sdk/RequestResult.Success|null[0]
+
+    final val entries // ly.count.kmp.sdk/RequestResult.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk/RequestResult> // ly.count.kmp.sdk/RequestResult.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RequestResult.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ly.count.kmp.sdk/RequestResult> // ly.count.kmp.sdk/RequestResult.values|values#static(){}[0]
+}
+
 abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/SafeIDGenerator|null[0]
     abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
 }
@@ -175,5 +187,6 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setServerURL(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setServerURL|setServerURL(kotlin.String){}[0]
     final fun setShouldIgnoreAppCrawlers(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setShouldIgnoreAppCrawlers|setShouldIgnoreAppCrawlers(kotlin.Boolean){}[0]
     final fun setUpdateSessionTimerDelay(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUpdateSessionTimerDelay|setUpdateSessionTimerDelay(kotlin.Int){}[0]
+    final fun setUseSerialExecutor(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUseSerialExecutor|setUseSerialExecutor(kotlin.Boolean){}[0]
     final fun setUserProperties(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUserProperties|setUserProperties(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
 }

@@ -56,6 +56,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setServerURL (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setShouldIgnoreAppCrawlers (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUpdateSessionTimerDelay (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setUseSerialExecutor (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUserProperties (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 }
 
@@ -154,6 +155,15 @@ public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/ModuleLog$LogLevel;
 	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
+}
+
+public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {
+	public static final field Error Lly/count/kmp/sdk/RequestResult;
+	public static final field NetworkIssue Lly/count/kmp/sdk/RequestResult;
+	public static final field Success Lly/count/kmp/sdk/RequestResult;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/RequestResult;
+	public static fun values ()[Lly/count/kmp/sdk/RequestResult;
 }
 
 public abstract interface class ly/count/kmp/sdk/SafeIDGenerator {

@@ -43,6 +43,7 @@ public open class CountlyConfig() {
     internal var viewIdProvider: ViewIdProvider? = null
     internal var baseInfoProvider: BaseInfoProvider? = null
     internal var configProvider: ConfigurationProvider? = null
+    internal var immediateRequestGenerator: ImmediateRequestGenerator? = null
     internal var healthTracker: HealthTracker? = null
     internal var metricProviderOverride: MetricProvider? = null
     internal var deviceInfo: DeviceInfo? = null
@@ -121,6 +122,7 @@ public open class CountlyConfig() {
     internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
     internal var requestCompressionEnabled: Boolean = false
     internal var requestTimeoutDuration: Int = 30 // in seconds
+    internal var useSerialExecutor: Boolean = false
 
     // If set to true, request queue cleaner will remove all overflow at once instead of gradually (loop limited) removing
     internal var disableGradualRequestCleaner: Boolean = false
@@ -556,6 +558,18 @@ public open class CountlyConfig() {
      */
     public fun setRequestTimeoutDuration(requestTimeoutDuration: Int): CountlyConfig {
         this.requestTimeoutDuration = requestTimeoutDuration.coerceAtLeast(1)
+        return this
+    }
+
+    /**
+     * Makes the requests whose answer the SDK waits for, such as remote config downloads, go one
+     * after another instead of side by side. Default is false: they go side by side.
+     *
+     * @param useSerial set to true to send them one after another
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setUseSerialExecutor(useSerial: Boolean): CountlyConfig {
+        this.useSerialExecutor = useSerial
         return this
     }
 

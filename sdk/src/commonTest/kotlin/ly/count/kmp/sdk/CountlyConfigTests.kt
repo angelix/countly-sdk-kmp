@@ -65,6 +65,7 @@ class CountlyConfigTests {
             .setAppCrawlerNames(appCrawlerNames)
             .setRequestDropAgeHours(12)
             .setRequestTimeoutDuration(45)
+            .setUseSerialExecutor(true)
             .disableBackoffMechanism()
             .enableRequestCompression()
             .enableExplicitStorageMode()
@@ -105,6 +106,7 @@ class CountlyConfigTests {
         assertContentEquals(appCrawlerNames, config.appCrawlerNames)
         assertEquals(12, config.dropAgeHours)
         assertEquals(45, config.requestTimeoutDuration)
+        assertTrue(config.useSerialExecutor)
         assertFalse(config.backOffMechanismEnabled)
         assertTrue(config.requestCompressionEnabled)
         assertTrue(config.explicitStorageModeEnabled)
@@ -258,6 +260,7 @@ class CountlyConfigTests {
         assertNull(config.appCrawlerNames)
         assertEquals(0, config.dropAgeHours)
         assertEquals(30, config.requestTimeoutDuration)
+        assertFalse(config.useSerialExecutor)
         assertTrue(config.backOffMechanismEnabled)
         assertFalse(config.requestCompressionEnabled)
         assertFalse(config.explicitStorageModeEnabled)
@@ -285,5 +288,6 @@ class CountlyConfigTests {
         assertNull(config.baseInfoProvider)
         assertNull(config.viewIdProvider)
         assertNull(config.configProvider)
+        assertNull(config.immediateRequestGenerator)
     }
 }

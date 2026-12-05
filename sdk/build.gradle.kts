@@ -91,9 +91,15 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
         }
+        // Ktor logs through SLF4J on the JVM. The tests choose its no-op provider, as an app chooses its
+        // own, so SLF4J does not warn on stderr that it found none.
+        jvmTest.dependencies {
+            runtimeOnly(libs.slf4j.nop)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.robolectric)
             implementation(libs.junit)
+            runtimeOnly(libs.slf4j.nop)
         }
     }
 }
