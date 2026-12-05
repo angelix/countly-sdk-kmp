@@ -1,0 +1,40 @@
+public final class ly/count/kmp/sdk/LogMessage {
+	public fun <init> (Lly/count/kmp/sdk/ModuleLog$LogLevel;Ljava/lang/String;)V
+	public final fun component1 ()Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lly/count/kmp/sdk/ModuleLog$LogLevel;Ljava/lang/String;)Lly/count/kmp/sdk/LogMessage;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/LogMessage;Lly/count/kmp/sdk/ModuleLog$LogLevel;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/LogMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/ModuleLog {
+	public fun <init> ()V
+	public final fun d (Ljava/lang/String;)V
+	public final fun e (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun e$default (Lly/count/kmp/sdk/ModuleLog;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public final fun i (Ljava/lang/String;)V
+	public final fun logEnabled ()Z
+	public final fun v (Ljava/lang/String;)V
+	public final fun w (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun w$default (Lly/count/kmp/sdk/ModuleLog;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public abstract interface class ly/count/kmp/sdk/ModuleLog$LogCallback {
+	public abstract fun LogHappened (Ljava/lang/String;Lly/count/kmp/sdk/ModuleLog$LogLevel;)V
+}
+
+public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
+	public static final field Debug Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static final field Error Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static final field Info Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static final field Verbose Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static final field Warning Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/ModuleLog$LogLevel;
+	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
+}
+

@@ -19,12 +19,21 @@ kotlin {
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
-        withHostTestBuilder {}
+        // Common tests also run as Android host tests, where android.jar methods such as
+        // android.util.Log are stubs; returning default values lets them run without a device.
+        withHostTest {
+            isReturnDefaultValues = true
+        }
     }
 
     jvm()
     iosArm64()
     iosSimulatorArm64()
+
+    compilerOptions {
+        // Platform types such as PlatformLog and PlatformContext are expect/actual classes.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
 
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
@@ -36,6 +45,9 @@ kotlin {
         }
         matching { it.name.startsWith("ios") }.configureEach {
             languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+        }
+        matching { it.name.endsWith("Test") }.configureEach {
+            languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
         }
 
         // Code shared by the Android and JVM targets. Kotlin has no source set shared between
