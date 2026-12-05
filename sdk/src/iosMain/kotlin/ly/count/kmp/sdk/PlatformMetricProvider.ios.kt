@@ -1,5 +1,4 @@
-// Creates the provider of device metrics on this platform. It measures none of them, so each metric
-// comes from the app's metric provider or from the SDK's own defaults.
+// Creates the provider of device metrics on iOS, which reads them as the Countly iOS SDK does.
 package ly.count.kmp.sdk
 
-internal actual fun createPlatformMetricProvider(context: PlatformContext, L: ModuleLog): MetricProvider = object : MetricProvider {}
+internal actual fun createPlatformMetricProvider(context: PlatformContext, L: ModuleLog): MetricProvider = IosMetricProvider()
