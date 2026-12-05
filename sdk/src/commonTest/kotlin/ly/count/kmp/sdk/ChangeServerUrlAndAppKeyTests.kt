@@ -25,12 +25,15 @@ class ChangeServerUrlAndAppKeyTests {
         countly.requestQueue().addDirectRequest(mapOf("marker" to marker))
     }
 
+    /** The behavior settings requests this server received. */
+    private fun TestServer.settingsRequests(): List<ReceivedRequest> = received.filter { it.params["method"] == "sc" }
+
     /** True when this request carries [marker]. */
     private fun ReceivedRequest.isMarker(marker: String): Boolean = params["marker"] == marker
 
     /**
      * A request queued while the first server fails goes to the new server after the change, and so do the requests
-     * queued later. Trailing "/" characters are removed, so paths are not doubled.
+     * queued later and the behavior settings fetch. Trailing "/" characters are removed, so paths are not doubled.
      */
     @Test
     fun changeServerUrl_queuedAndLaterRequestsGoToTheNewServer() = runCountlyTest {
@@ -48,10 +51,11 @@ class ChangeServerUrlAndAppKeyTests {
         countly.requestQueue().attemptToSendStoredRequests()
         runCurrent()
 
-        val atB = server.received.filter { it.server == serverB }
+        val atB = server.received.filter { it.server == serverB && it.path == "/i" }
         assertEquals(listOf("first", "after_change"), atB.map { it.params["marker"] })
-        assertTrue(atB.all { it.path == "/i" && it.params["app_key"] == TestUtils.commonAppKey })
+        assertTrue(atB.all { it.params["app_key"] == TestUtils.commonAppKey })
         assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        assertEquals(1, server.settingsRequests().count { it.server == serverB })
         assertEquals(0, TestUtils.logCode(countly, "e102"))
         countly.halt()
     }
@@ -74,7 +78,8 @@ class ChangeServerUrlAndAppKeyTests {
         firstGate.complete(Unit)
         runCurrent()
 
-        assertEquals(listOf(TestUtils.commonURL, serverB), server.received.map { it.server })
+        //the queue's requests, without the behavior settings request init makes
+        assertEquals(listOf(TestUtils.commonURL, serverB), server.received.filter { it.path == "/i" }.map { it.server })
         assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
 
         val inFlightGate = CompletableDeferred<Unit>()
@@ -99,7 +104,8 @@ class ChangeServerUrlAndAppKeyTests {
     @Test
     fun changeServerUrl_invalidUrlsAreIgnored() = runCountlyTest {
         val log = LogRecorder()
-        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+        val server = server()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).setLogListener(log))
         val invalidUrls = listOf(null, "", "not a url", "ftp://x", "http://", "http:///", "/")
 
         for (invalidUrl in invalidUrls) {
@@ -112,13 +118,16 @@ class ChangeServerUrlAndAppKeyTests {
         assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [http://] is ignored, it has no host"))
         assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [not a url] is ignored, it is not a valid URL"))
         assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [null] is ignored, it is null or empty"))
+        runCurrent()
+        assertEquals(1, server.settingsRequests().size, "only init asks for the settings")
         countly.halt()
     }
 
-    /** After the change, the new server gets the consent state, under the current app key. */
+    /** After the change, the new server gets the consent state, under the current app key, and is asked for the behavior settings. */
     @Test
     fun changeServerUrl_catchesTheNewServerUp() = runCountlyTest {
-        val config = TestUtils.createBaseConfig(testScheduler).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions))
+        val server = server()
+        val config = TestUtils.createBaseConfig(testScheduler, server).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions))
         val countly = Countly().init(config)
         assertEquals(1, TestUtils.getCurrentRQ(countly, "consent=").size)
 
@@ -130,6 +139,10 @@ class ChangeServerUrlAndAppKeyTests {
         assertEquals(TestUtils.commonAppKey, consentRequest["app_key"])
         assertEquals(true, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.sessions])
         assertEquals(false, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.events])
+        runCurrent()
+        //init's request is sent after the change too, so it also reaches the new server
+        assertEquals(2, server.settingsRequests().size)
+        assertEquals("https://new.count.ly", server.settingsRequests().last().server)
         countly.halt()
     }
 
@@ -137,7 +150,8 @@ class ChangeServerUrlAndAppKeyTests {
     @Test
     fun changeAppKey_invalidPlaceholderAndSameKeysAreIgnored() = runCountlyTest {
         val log = LogRecorder()
-        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+        val server = server()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).setLogListener(log))
         val invalidKeys = listOf(null, "", "YOUR_APP_KEY")
 
         for (invalidKey in invalidKeys) {
@@ -149,6 +163,8 @@ class ChangeServerUrlAndAppKeyTests {
         countly.requestQueue().changeAppKey(TestUtils.commonAppKey)
         assertEquals(invalidKeys.size, TestUtils.logCode(countly, "e103"))
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleRequestQueue] changeAppKey, the provided app key is the current one, the call is ignored"))
+        runCurrent()
+        assertEquals(1, server.settingsRequests().size, "only init asks for the settings")
         countly.halt()
     }
 
@@ -179,10 +195,11 @@ class ChangeServerUrlAndAppKeyTests {
         countly.halt()
     }
 
-    /** After the change, the new app gets the consent state with the new key. */
+    /** After the change, the new app gets the consent state, and its behavior settings are fetched, with the new key. */
     @Test
     fun changeAppKey_catchesTheNewAppUp() = runCountlyTest {
-        val config = TestUtils.createBaseConfig(testScheduler).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.remoteConfig))
+        val server = server()
+        val config = TestUtils.createBaseConfig(testScheduler, server).setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.remoteConfig))
         val countly = Countly().init(config)
 
         countly.requestQueue().changeAppKey(newAppKey)
@@ -190,6 +207,8 @@ class ChangeServerUrlAndAppKeyTests {
         val consentRequest = TestUtils.getCurrentRQ(countly, "consent=").last()
         assertEquals(newAppKey, consentRequest["app_key"])
         assertEquals(true, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.remoteConfig])
+        runCurrent()
+        assertEquals(1, server.settingsRequests().count { it.path == "/o/sdk" && it.params["app_key"] == newAppKey })
         countly.halt()
     }
 

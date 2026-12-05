@@ -1,12 +1,16 @@
 // The SDK behavior settings an instance runs with. Each value comes from the developer's config unless the settings
-// carry it: the settings a server sent before, which are stored, or else the ones given at init through
-// setSDKBehaviorSettings. The settings are validated, their supported part is stored, each value is resolved onto
-// this instance (never onto the shared config), and the instance hears when a value changes.
+// carry it: the settings the server answers the settings request with, the ones it sent before, which are stored, or
+// else the ones given at init through setSDKBehaviorSettings. The settings are fetched at init, every update interval,
+// and on the first screen start once the interval has passed. They are validated, their supported part is stored,
+// each value is resolved onto this instance (never onto the shared config), and the instance hears when a value
+// changes. The settings answer also says whether the server reads compressed request bodies.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.atomic
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONException
 import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.concurrent.Volatile
 import kotlin.math.max
 
 internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config), ConfigurationProvider {
@@ -60,6 +64,29 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     // SERVER CONFIGURATION PARAMS
     var serverConfigUpdateInterval: Int = serverConfigUpdateIntervalDefault // in hours
 
+    /** The interval the refresh timer runs with, in hours. */
+    var currentServerConfigUpdateInterval: Int = serverConfigUpdateIntervalDefault
+    var lastServerConfigFetchTimestamp: Long = -1
+    private val serverConfigRequestsDisabled: Boolean = config.sdkBehaviorSettingsRequestsDisabled
+    private val immediateRequestGenerator: ImmediateRequestGenerator = config.immediateRequestGenerator!!
+
+    /** Fetches the settings again every [currentServerConfigUpdateInterval] hours. */
+    val serverConfigUpdateTimer: CountlyTimer = CountlyTimer(cly.scope)
+
+    // REQUEST COMPRESSION
+    private val requestCompressionEnabled: Boolean = config.requestCompressionEnabled
+
+    /** The server URL whose latest settings answer said that it reads compressed bodies, null when none did. */
+    @Volatile
+    var gzipAcceptingServerUrl: String? = null
+        private set
+
+    /** True from a refused compressed request until the next settings answer that says the server reads them. */
+    private val compressionBlocked = atomic(false)
+
+    val requestCompressionBlocked: Boolean
+        get() = compressionBlocked.value
+
     init {
         L.v("[ModuleConfiguration] Initialising")
         //published before anything is resolved: a change found below reaches Countly.onSdkConfigurationChanged,
@@ -82,7 +109,34 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         updateConfigVariables(config)
     }
 
+    override fun initFinished(config: CountlyConfig) {
+        //once the SDK has loaded, init fetching the server config
+        L.d("[ModuleConfiguration] initFinished")
+        if (!serverConfigRequestsDisabled) {
+            fetchConfigFromServer(config)
+            //the stored settings were resolved before this module could hear of a changed interval
+            currentServerConfigUpdateInterval = serverConfigUpdateInterval
+            startServerConfigUpdateTimer()
+        }
+    }
+
     override fun halt() {
+        serverConfigUpdateTimer.stopTimer(L)
+    }
+
+    override fun onSdkConfigurationChanged(config: CountlyConfig) {
+        if (currentServerConfigUpdateInterval != serverConfigUpdateInterval) {
+            currentServerConfigUpdateInterval = serverConfigUpdateInterval
+            startServerConfigUpdateTimer()
+        }
+    }
+
+    private fun startServerConfigUpdateTimer() {
+        //the period is in seconds and the initial delay in milliseconds
+        val intervalSeconds = currentServerConfigUpdateInterval.toLong() * 60 * 60
+        serverConfigUpdateTimer.startTimer(intervalSeconds, intervalSeconds * 1000, L) {
+            fetchConfigFromServer(clyConfig)
+        }
     }
 
     /**
@@ -449,6 +503,91 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         storageProvider.setServerConfig(replacementFull.toString())
     }
 
+    /**
+     * Asks the server for the settings, unless the settings requests are disabled or the device ID is temporary. The
+     * request goes out even with networking off, so that the server can turn networking on again. The answer is
+     * applied and stored when it is valid and the app key and server URL are still the ones it was asked with.
+     *
+     * The answer looks like:
+     * {
+     * "v":1,
+     * "t":1681808287464,
+     * "c":{
+     * "tracking":false,
+     * "networking":false,
+     * "rqs":1001
+     * },
+     * "gzip":true
+     * }
+     */
+    fun fetchConfigFromServer(config: CountlyConfig) {
+        L.v("[ModuleConfiguration] fetchConfigFromServer")
+        if (serverConfigRequestsDisabled) {
+            L.v("[ModuleConfiguration] fetchConfigFromServer, fetch config from the server is aborted, server config requests are disabled")
+            return
+        }
+
+        if (deviceIdProvider.isTemporaryIdEnabled()) {
+            //temporary id mode enabled, abort
+            L.d("[ModuleConfiguration] fetchConfigFromServer, fetch config from the server is aborted, temporary device ID mode is set")
+            return
+        }
+
+        lastServerConfigFetchTimestamp = UtilsTime.currentTimestampMs()
+        val requestData = requestQueueProvider.prepareServerConfigRequest() + (if (requestCompressionEnabled) requestKeyGzip else "")
+        val cp = requestQueueProvider.createConnectionProcessor()
+        val requestedForAppKey = baseInfoProvider.getAppKey()
+        val requestedFromServerUrl = baseInfoProvider.getServerURL()
+
+        immediateRequestGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, true, { checkResponse ->
+            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl)
+        }, L)
+    }
+
+    /** Applies and stores the settings [checkResponse] answers a request asked with [requestedForAppKey] and [requestedFromServerUrl]. */
+    private fun onServerConfigAnswer(checkResponse: JSONObject?, config: CountlyConfig, requestedForAppKey: String, requestedFromServerUrl: String) {
+        if (checkResponse == null) {
+            L.d("[ModuleConfiguration] Not possible to retrieve configuration data. Probably due to lack of connection to the server")
+            return
+        }
+
+        if (requestedForAppKey != baseInfoProvider.getAppKey() || requestedFromServerUrl != baseInfoProvider.getServerURL()) {
+            L.d("[ModuleConfiguration] fetchConfigFromServer, the app key or the server URL changed since the request, its answer is ignored")
+            return
+        }
+
+        L.d("[ModuleConfiguration] Retrieved configuration response: [$checkResponse]")
+
+        //read only here, from a live response, and stripped before the config is cached
+        val gzipAccepted = extractGzipFlag(checkResponse)
+        if (requestCompressionEnabled) {
+            gzipAcceptingServerUrl = if (gzipAccepted) requestedFromServerUrl else null
+            if (gzipAccepted && compressionBlocked.compareAndSet(expect = true, update = false)) {
+                L.i("[ModuleConfiguration] fetchConfigFromServer, a behavior settings answer says that the server reads compressed bodies, requests are compressed again")
+            }
+            L.d("[ModuleConfiguration] fetchConfigFromServer, the server " + (if (gzipAccepted) "reads" else "does not say it reads") + " compressed request bodies")
+        }
+
+        saveAndStoreDownloadedConfig(checkResponse)
+        updateConfigVariables(config)
+    }
+
+    /** Fetches the settings when the update interval has passed since the last fetch; nothing before the first fetch. */
+    fun fetchIfTimeIsUpForFetchingServerConfig() {
+        if (serverConfigRequestsDisabled) {
+            return
+        }
+
+        if (lastServerConfigFetchTimestamp > 0) {
+            val currentTime = UtilsTime.currentTimestampMs()
+            val timePassed = currentTime - lastServerConfigFetchTimestamp
+
+            if (timePassed > currentServerConfigUpdateInterval.toLong() * 60 * 60 * 1000) {
+                fetchConfigFromServer(clyConfig)
+            }
+        }
+    }
+
     // configuration getters
 
     override fun getNetworkingEnabled(): Boolean = currentVNetworking
@@ -472,6 +611,20 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     override fun getLocationTrackingEnabled(): Boolean = currentVLocationTracking
 
     override fun getBOMEnabled(): Boolean = currentVBackoffMechanism
+
+    override fun getRequestCompressionEnabled(): Boolean {
+        val acceptingUrl = gzipAcceptingServerUrl
+        return requestCompressionEnabled && !compressionBlocked.value && acceptingUrl != null && acceptingUrl == baseInfoProvider.getServerURL()
+    }
+
+    override fun blockRequestCompression() {
+        if (compressionBlocked.compareAndSet(expect = false, update = true)) {
+            L.i(
+                "[ModuleConfiguration] blockRequestCompression, a compressed request was refused, requests are sent uncompressed until a behavior " +
+                    "settings answer says that the server reads compressed bodies, or the SDK starts again",
+            )
+        }
+    }
 
     override fun getBOMAcceptedTimeoutSeconds(): Int = currentVBOMAcceptedTimeoutSeconds
 
@@ -543,6 +696,8 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         const val keyRJourneyTriggerEvents = "jte"
         const val keyRJourneyTriggerViews = "jtv"
         const val keyRLogGathering = "lg" //top level key, a sibling of 'c', not a member of it
+        const val keyRGzip = "gzip" //top level key, a sibling of 'c', read from a live response and never stored
+        const val requestKeyGzip = "&gzip=1"
         const val keyRContentTriggers = "jt" //top level key, a sibling of 'c', the same for every user of the app, so stored with it
 
         /** The top level keys of the settings that this SDK supports. Anything else next to them is ignored. */
@@ -560,6 +715,20 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         //value for both is off
         private const val DEVELOPER_AUTOMATIC_VIEW_TRACKING = false
         private const val DEVELOPER_AUTOMATIC_CRASH_REPORTING = false
+
+        /**
+         * Reads and removes the 'gzip' flag from a live answer, so it is never stored: only an answer that carries
+         * true says the server reads compressed request bodies.
+         *
+         * @return true only when the answer had "gzip": true
+         */
+        fun extractGzipFlag(serverConfigResponse: JSONObject?): Boolean {
+            if (serverConfigResponse == null || !serverConfigResponse.has(keyRGzip)) {
+                return false
+            }
+
+            return serverConfigResponse.remove(keyRGzip) == true
+        }
 
         /**
          * The value a setting goes back to when the settings do not carry it: the developer's value raised to

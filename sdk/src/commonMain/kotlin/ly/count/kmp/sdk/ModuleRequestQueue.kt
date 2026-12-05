@@ -343,9 +343,17 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         catchUpAfterChange()
     }
 
-    /** Gives the new server or app what it needs from this instance after a server URL or app key change. */
+    /**
+     * Gives the new server or app what it needs from this instance after a server URL or app key change: sends the
+     * consent state again and fetches the SDK behavior settings.
+     */
     private fun catchUpAfterChange() {
         _cly.moduleConsent?.sendConsentStateInternal()
+
+        val config = _cly.config
+        if (config != null) {
+            _cly.moduleConfiguration?.fetchConfigFromServer(config)
+        }
 
         requestQueueProvider.tick()
     }

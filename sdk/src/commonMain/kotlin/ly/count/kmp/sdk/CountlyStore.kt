@@ -34,7 +34,8 @@ internal class CountlyStore(
     override var maxRequestQueueSize: Int = 1000
 
     @Volatile
-    private var dropAgeHours: Int = 0
+    internal var dropAgeHours: Int = 0
+        private set
 
     /**
      * When true, a full request queue drops all overflowing requests at once (plus one slot), instead

@@ -363,6 +363,9 @@ public class Countly internal constructor() {
         healthTracker.consentProvider = consentProvider
         requestQueueModule.deviceIdProvider = deviceIdProvider
         configurationModule.deviceIdProvider = deviceIdProvider
+        //the configuration module is built before the request queue module makes the base info provider, so its own
+        //field is still unset; fill it in here
+        configurationModule.baseInfoProvider = config.baseInfoProvider!!
         consentModule.deviceIdProvider = deviceIdProvider
 
         L.setHealthChecker(healthTracker)
@@ -689,6 +692,10 @@ public class Countly internal constructor() {
         }
 
         val startedCount = activityCount.incrementAndGet()
+        if (startedCount == 1) {
+            //the first screen to start fetches the behavior settings when they are due
+            moduleConfiguration?.fetchIfTimeIsUpForFetchingServerConfig()
+        }
 
         deviceInfo?.inForeground()
 

@@ -1,17 +1,23 @@
-// Tests for request compression in the transport: with compression active, a POST body between 1 KB
-// and 1 MB goes gzip-compressed to the endpoint with "content_encoding=gzip", and a compressed request
-// the server does not accept stops compression. Ported from the transport cases of the Countly Android
-// SDK's RequestCompressionTests; the cases about the server's behavior settings answer run with them.
+// Tests for request compression: the settings request asks for "gzip" when compression is enabled, a
+// settings answer with "gzip": true turns compression on for that server, a POST body between 1 KB and
+// 1 MB then goes gzip-compressed to the endpoint with "content_encoding=gzip", and a compressed request
+// the server does not accept stops compression until the next "gzip": true answer. Ported from the
+// Countly Android SDK's RequestCompressionTests: the transport cases on a processor alone, the settings
+// answer cases on an initialised instance.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RequestCompressionTests {
@@ -209,6 +215,187 @@ class RequestCompressionTests {
         assertFalse(ConnectionProcessor.canCarryCompressionMarker("https://a.count.ly/o/sdk?method=rc"))
     }
 
+    /**
+     * Without "enableRequestCompression" the settings request does not ask for gzip and a big request goes plain,
+     * even to a server that reads gzip.
+     */
+    @Test
+    fun compressionOff_settingsRequestDoesNotAskAndRequestsArePlain() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server))
+        runCurrent()
+
+        addDirectRequest(countly, "big_plain", BIG_VALUE)
+
+        assertNull(server.settingsRequests().single().params["gzip"])
+        val request = server.received.single { it.params["marker"] == "big_plain" }
+        assertEquals("/i", request.path)
+        assertFalse(request.gzipped)
+        assertFalse(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        assertNull(countly.moduleConfiguration!!.gzipAcceptingServerUrl)
+        countly.halt()
+    }
+
+    /**
+     * With compression on and a server that answers "gzip": true, a request body of at least 1 KB goes to
+     * "/i?content_encoding=gzip" as gzip, which decodes to the plain body.
+     */
+    @Test
+    fun compressionOn_serverReadsGzip_bigRequestIsCompressed() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression())
+        runCurrent()
+        assertEquals("1", server.settingsRequests().single().params["gzip"])
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+
+        addDirectRequest(countly, "big_compressed", BIG_VALUE)
+
+        val request = server.received.single { it.params["marker"] == "big_compressed" }
+        assertEquals("/i", request.path)
+        assertEquals("content_encoding=gzip", request.query)
+        assertTrue(request.gzipped)
+        assertEquals("application/x-www-form-urlencoded", request.headers["Content-Type"])
+        assertEquals(TestUtils.commonAppKey, request.params["app_key"])
+        assertEquals(BIG_VALUE, request.params["payload"])
+        assertTrue(countly.countlyStore!!.getRequests().isEmpty())
+        countly.halt()
+    }
+
+    /** A server whose settings answer has no "gzip" key gets plain requests, so servers that do not read gzip keep working. */
+    @Test
+    fun compressionOn_serverDoesNotSayGzip_requestsArePlain() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = false)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression())
+        runCurrent()
+        assertEquals("1", server.settingsRequests().single().params["gzip"])
+
+        addDirectRequest(countly, "big_server_without_gzip", BIG_VALUE)
+
+        val request = server.received.single { it.params["marker"] == "big_server_without_gzip" }
+        assertEquals("/i", request.path)
+        assertFalse(request.gzipped)
+        assertFalse(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        countly.halt()
+    }
+
+    /**
+     * After a refusal stopped compression, a settings answer without "gzip" leaves it stopped, and the next one with
+     * "gzip": true turns it on again.
+     */
+    @Test
+    fun compressedRequestRefused_nextGzipAnswerTurnsCompressionOnAgain() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        server.respond("/i", status = 400, body = """{"result":"Missing parameter \"app_key\" or \"device_id\""}""")
+        server.respond("/i")
+        val config = countlyConfig(server).enableRequestCompression()
+        val countly = Countly().init(config)
+        runCurrent()
+        val configuration = countly.moduleConfiguration!!
+        assertTrue(configuration.getRequestCompressionEnabled())
+
+        addDirectRequest(countly, "big_refused", BIG_VALUE)
+        assertTrue(server.received.single { it.params["marker"] == "big_refused" }.gzipped)
+        assertTrue(configuration.requestCompressionBlocked)
+        assertFalse(configuration.getRequestCompressionEnabled())
+
+        server.answerSettings(readsGzip = false)
+        configuration.fetchConfigFromServer(config)
+        runCurrent()
+        assertNull(configuration.gzipAcceptingServerUrl)
+        assertTrue(configuration.requestCompressionBlocked)
+
+        server.answerSettings(readsGzip = true)
+        configuration.fetchConfigFromServer(config)
+        runCurrent()
+        assertTrue(configuration.getRequestCompressionEnabled())
+        assertFalse(configuration.requestCompressionBlocked)
+
+        addDirectRequest(countly, "big_after_the_gzip_answer", BIG_VALUE)
+        assertTrue(server.received.single { it.params["marker"] == "big_after_the_gzip_answer" }.gzipped)
+        countly.halt()
+    }
+
+    /** The "gzip" answer is read live and never stored with the behavior settings. */
+    @Test
+    fun gzipAnswer_isNotStored() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression())
+        runCurrent()
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+
+        val stored = countly.countlyStore!!.getServerConfig()
+        assertNotNull(stored)
+        assertFalse(JSONObject(stored).has("gzip"), stored)
+        countly.halt()
+    }
+
+    /** After the server URL changes, requests go plain until the new server says it reads gzip. */
+    @Test
+    fun serverUrlChange_newServerWithoutGzipGetsPlainRequests() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression())
+        runCurrent()
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+
+        server.answerSettings(readsGzip = false)
+        countly.requestQueue().changeServerUrl(SERVER_B)
+        assertFalse(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        addDirectRequest(countly, "big_server_b", BIG_VALUE)
+
+        assertEquals("1", server.settingsRequests().single { it.server == SERVER_B }.params["gzip"])
+        assertFalse(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        val request = server.received.single { it.params["marker"] == "big_server_b" }
+        assertEquals(SERVER_B, request.server)
+        assertEquals("/i", request.path)
+        assertFalse(request.gzipped)
+        countly.halt()
+    }
+
+    /** Only "gzip": true turns compression on, and the key is removed from the answer it was read from. */
+    @Test
+    fun extractGzipFlag_onlyTrueCounts() {
+        val on = JSONObject("""{"v":2,"t":1,"c":{},"gzip":true}""")
+        assertTrue(ModuleConfiguration.extractGzipFlag(on))
+        assertFalse(on.has("gzip"))
+
+        assertFalse(ModuleConfiguration.extractGzipFlag(JSONObject("""{"gzip":"true"}""")))
+        assertFalse(ModuleConfiguration.extractGzipFlag(JSONObject("""{"gzip":1}""")))
+        assertFalse(ModuleConfiguration.extractGzipFlag(JSONObject("""{"gzip":false}""")))
+        assertFalse(ModuleConfiguration.extractGzipFlag(JSONObject("""{"v":2}""")))
+        assertFalse(ModuleConfiguration.extractGzipFlag(null))
+    }
+
+    /** A server answering on the test scheduler, for the cases that run on an initialised instance. */
+    private fun TestScope.schedulerServer(): TestServer = TestServer(StandardTestDispatcher(testScheduler))
+
+    /** A config whose requests reach [server] as POST, with sessions left to the app. */
+    private fun TestScope.countlyConfig(server: TestServer): CountlyConfig =
+        TestUtils.createBaseConfig(testScheduler, server).setHttpPostForced(true).enableManualSessionControl()
+
+    /** Answers the settings requests with empty settings, which say that the server reads gzip when [readsGzip]. */
+    private fun TestServer.answerSettings(readsGzip: Boolean) {
+        val settings = ServerConfigBuilder()
+        if (readsGzip) {
+            settings.topLevelKey(ModuleConfiguration.keyRGzip, true)
+        }
+        respond("/o/sdk", body = settings.build())
+    }
+
+    private fun TestServer.settingsRequests(): List<ReceivedRequest> = received.filter { it.params["method"] == "sc" }
+
+    /** Queues a direct request that carries [marker] and [payload], and lets the queue send it. */
+    private fun TestScope.addDirectRequest(countly: Countly, marker: String, payload: String) {
+        countly.requestQueue().addDirectRequest(mapOf("marker" to marker, "payload" to payload))
+        countly.requestQueue().attemptToSendStoredRequests()
+        runCurrent()
+    }
+
     /** Sends a 2 KB request through the SDK's immediate request path and waits until its answer was handled. */
     private suspend fun TestScope.sendImmediateRequest(endpoint: String, marker: String) {
         val answered = CompletableDeferred<JSONObject?>()
@@ -219,5 +406,6 @@ class RequestCompressionTests {
 
     private companion object {
         val BIG_VALUE = "a".repeat(2000)
+        const val SERVER_B = "https://b.count.ly"
     }
 }

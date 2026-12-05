@@ -107,9 +107,20 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             throw IllegalStateException("init must be called before exitTemporaryIdMode")
         }
 
+        //teardown nulls the module field, so it is read once
+        val configurationModule = _cly.moduleConfiguration
+        val config = _cly.config
+
         //start by changing stored ID
         deviceIdInstance.changeToCustomId(deviceId)
         publishDeviceIdState()
+
+        // trigger fetching if the temp id given on init
+        if (configurationModule != null && config != null) {
+            configurationModule.fetchConfigFromServer(config)
+        } else {
+            L.w("[ModuleDeviceId] exitTemporaryIdMode, the configuration module is gone, not re-fetching the server config")
+        }
 
         //update stored request for ID change to use this new ID
         replaceTempIDWithRealIDinRQ(deviceId)

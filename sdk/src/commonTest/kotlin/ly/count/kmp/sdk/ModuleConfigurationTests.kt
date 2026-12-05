@@ -1,26 +1,96 @@
-// Tests for the SDK behavior settings the SDK applies without asking the server: the defaults, the settings given
-// through CountlyConfig.setSDKBehaviorSettings, the settings stored by an earlier run, their validation, and the
-// listing filters. Ported from the Countly Android SDK's ModuleConfigurationTests, with settings given at init or
-// stored where upstream answered its settings request; the server cases come with the settings request.
+// Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
+// the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
+// the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
+// ModuleConfigurationTests; the cases that need the events, sessions, views, crashes, user profile or location
+// modules come with those modules, and the content cases with content.
 package ly.count.kmp.sdk
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModuleConfigurationTests {
     private val storage = InMemoryKeyValueStorage()
     private val store = CountlyStore(storage, ModuleLog())
+    private var testServer: TestServer? = null
 
-    /** A config on this test's storage, so settings stored by one init are read by the next. */
-    private fun TestScope.config(): CountlyConfig = TestUtils.createBaseConfig(testScheduler).also { it.storageOverride = storage }
+    @AfterTest
+    fun restoreTime() {
+        restoreSystemTime()
+    }
+
+    /** This test's server, answering on the test scheduler. */
+    private fun TestScope.server(): TestServer = testServer ?: TestServer(StandardTestDispatcher(testScheduler)).also { testServer = it }
+
+    /** A config on this test's storage and server, so settings stored by one init are read by the next. */
+    private fun TestScope.config(): CountlyConfig = TestUtils.createBaseConfig(testScheduler, server()).also { it.storageOverride = storage }
 
     /** Settings with the version and timestamp around the inner [inner] object. */
     private fun settings(inner: String): String = """{"v":1,"t":2,"c":$inner}"""
+
+    /** Answers the next settings request with [answer]; null leaves the server unreachable for it. */
+    private fun TestScope.answerSettings(answer: String?) {
+        if (answer == null) {
+            server().fail("/o/sdk", IllegalStateException("the server can not be reached"))
+        } else {
+            server().respond("/o/sdk", body = answer)
+        }
+    }
+
+    /** Asks the server for the settings again, and lets its answer arrive. */
+    private fun TestScope.fetchSettings(countly: Countly, config: CountlyConfig) {
+        countly.moduleConfiguration!!.fetchConfigFromServer(config)
+        runCurrent()
+    }
+
+    /** The settings requests the server received, in order. */
+    private fun TestScope.settingsRequests(): List<ReceivedRequest> = server().received.filter { it.params["method"] == "sc" }
+
+    /**
+     * Settings with a value other than the default for every setting, as upstream's initServerConfigWithValues sends,
+     * except logging, which stays off: logging on would print the instance's every later line to the console.
+     */
+    private fun allValuesSettings(): ServerConfigBuilder = ServerConfigBuilder()
+        .tracking(false)
+        .networking(false)
+        .crashReporting(false)
+        .viewTracking(false)
+        .sessionTracking(false)
+        .customEventTracking(false)
+        .contentZone(true)
+        .locationTracking(false)
+        .refreshContentZone(false)
+        .serverConfigUpdateInterval(8)
+        .requestQueueSize(2000)
+        .eventQueueSize(200)
+        .logging(false)
+        .sessionUpdateInterval(120)
+        .contentZoneInterval(60)
+        .consentRequired(true)
+        .dropOldRequestTime(1)
+        .keyLengthLimit(89)
+        .valueSizeLimit(43)
+        .segmentationValuesLimit(25)
+        .breadcrumbLimit(90)
+        .traceLengthLimit(78)
+        .traceLinesLimit(89)
+        .userPropertyCacheLimit(67)
+        .eventFilterList(HashSet(), false)
+        .userPropertyFilterList(HashSet(), false)
+        .segmentationFilterList(HashSet(), false)
+        .eventSegmentationFilterMap(HashMap(), false)
+        .journeyTriggerEvents(HashSet())
+        .journeyTriggerViews(HashSet())
 
     private fun assertDefaultConfigValues(countly: Countly) {
         val mc = countly.moduleConfiguration!!
@@ -354,5 +424,675 @@ class ModuleConfigurationTests {
         assertEquals(128, config.sdkInternalLimits.maxKeyLength)
         assertEquals(7, countly.sdkInternalLimits.maxKeyLength)
         countly.halt()
+    }
+
+    /** Init asks the server for the settings; a server that can not be reached leaves the defaults and stores nothing. */
+    @Test
+    fun defaultConfig_WhenServerConfigEnabledAndStorageEmpty() = runCountlyTest {
+        answerSettings(null)
+
+        val countly = Countly().init(config())
+        runCurrent()
+
+        assertEquals(1, settingsRequests().size)
+        assertNull(store.getServerConfig())
+        assertDefaultConfigValues(countly)
+        countly.halt()
+    }
+
+    /** With the settings requests disabled, neither init nor the refresh timer asks the server for settings. */
+    @Test
+    fun defaultConfig_WhenServerConfigDisabledAndStorageEmpty() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+
+        val countly = Countly().init(config().disableSDKBehaviorSettingsUpdates())
+        runCurrent()
+        advanceTimeBy(5 * HOUR_MS)
+        runCurrent()
+
+        assertTrue(settingsRequests().isEmpty())
+        assertNull(store.getServerConfig())
+        assertDefaultConfigValues(countly)
+        assertEquals(0L, countly.moduleConfiguration!!.serverConfigUpdateTimer.periodMs)
+        countly.halt()
+    }
+
+    /** Without settings from anywhere, every setting has its default. */
+    @Test
+    fun serverConfig_DefaultValues() = runCountlyTest {
+        answerSettings(null)
+
+        val countly = Countly().init(config())
+        runCurrent()
+
+        ServerConfigBuilder().defaults().validateAgainst(countly)
+        countly.halt()
+    }
+
+    /** Settings given at init apply every value they carry. */
+    @Test
+    fun serverConfig_ProvidedValues() = runCountlyTest {
+        answerSettings(null)
+        val builder = allValuesSettings()
+
+        val countly = Countly().init(config().setSDKBehaviorSettings(builder.build()))
+        runCurrent()
+
+        builder.validateAgainst(countly)
+        countly.halt()
+    }
+
+    /** The settings the server answers with apply every value they carry, and are stored. */
+    @Test
+    fun serverConfig_ValuesFromTheServerAnswer() = runCountlyTest {
+        val builder = allValuesSettings()
+        answerSettings(builder.build())
+
+        val countly = Countly().init(config())
+        runCurrent()
+
+        builder.validateAgainst(countly)
+        assertEquals(builder.buildJson().getJSONObject("c").toString(), JSONObject(store.getServerConfig()!!).getJSONObject("c").toString())
+        countly.halt()
+    }
+
+    /**
+     * A server answer without the version, the timestamp or an inner object, one that is not JSON, or no answer at
+     * all, is rejected: nothing is stored and the defaults stay.
+     */
+    @Test
+    fun invalidConfigResponses_AreRejected() = runCountlyTest {
+        val invalid = listOf(
+            null,
+            "not json",
+            "{}",
+            """{"t":2,"c":{"aa":"bb"}}""",
+            """{"v":1,"c":{"aa":"bb"}}""",
+            """{"v":1,"t":2}""",
+            """{"v":1,"t":2,"c":123}""",
+            """{"v":1,"t":2,"c":false}""",
+            """{"v":1,"t":2,"c":"fdf"}""",
+        )
+
+        for (answer in invalid) {
+            answerSettings(answer)
+            val countly = Countly().init(config())
+            runCurrent()
+
+            assertNull(store.getServerConfig(), "answer: $answer")
+            assertDefaultConfigValues(countly)
+            countly.halt()
+        }
+        assertEquals(invalid.size, settingsRequests().size)
+    }
+
+    /**
+     * The settings can raise a limit the developer set, not only lower it: the settings win in either direction,
+     * and the developer's config keeps its value.
+     */
+    @Test
+    fun internalLimits_serverCanRaiseTheDeveloperLimit() = runCountlyTest {
+        store.setServerConfig(ServerConfigBuilder().defaults().keyLengthLimit(500).build())
+        answerSettings(null)
+        val config = config()
+        config.sdkInternalLimits.setMaxKeyLength(10)
+
+        val countly = Countly().init(config)
+        runCurrent()
+
+        assertEquals(500, countly.sdkInternalLimits.maxKeyLength)
+        assertEquals(10, config.sdkInternalLimits.maxKeyLength)
+        countly.halt()
+    }
+
+    /**
+     * The settings are fetched again every interval the server gives, in hours: the timer's period is that interval,
+     * a new interval restarts the timer with it, and halt stops it.
+     */
+    @Test
+    fun serverConfigRefresh_repeatsEveryIntervalInHours() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().serverConfigUpdateInterval(4).build())
+        val config = config()
+        val countly = Countly().init(config)
+        runCurrent()
+        val timer = countly.moduleConfiguration!!.serverConfigUpdateTimer
+        assertEquals(4 * HOUR_MS, timer.periodMs)
+
+        advanceTimeBy(4 * HOUR_MS - 1)
+        runCurrent()
+        assertEquals(1, settingsRequests().size)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, settingsRequests().size)
+
+        answerSettings(ServerConfigBuilder().defaults().serverConfigUpdateInterval(1).build())
+        fetchSettings(countly, config)
+        assertEquals(1, countly.moduleConfiguration!!.currentServerConfigUpdateInterval)
+        assertEquals(HOUR_MS, timer.periodMs)
+        advanceTimeBy(HOUR_MS)
+        runCurrent()
+        assertEquals(4, settingsRequests().size)
+
+        countly.halt()
+        assertEquals(0L, timer.periodMs)
+    }
+
+    /**
+     * The update interval of stored settings runs the refresh timer from init on, also when the server's answer
+     * carries the same interval and so changes nothing.
+     */
+    @Test
+    fun storedUpdateInterval_runsTheTimerFromInit() = runCountlyTest {
+        val settings = ServerConfigBuilder().serverConfigUpdateInterval(8).build()
+        store.setServerConfig(settings)
+        answerSettings(settings)
+
+        val countly = Countly().init(config())
+        runCurrent()
+
+        assertEquals(8 * HOUR_MS, countly.moduleConfiguration!!.serverConfigUpdateTimer.periodMs)
+        countly.halt()
+    }
+
+    /**
+     * A developer who turns the backoff mechanism off has it off from the very start, before any settings are
+     * stored, and keeps it off while the settings say nothing about it; settings that turn it on still win. A
+     * developer who leaves it alone has it on from the start.
+     */
+    @Test
+    fun backoffMechanism_developerChoiceHoldsBeforeAnySettingsArrive() = runCountlyTest {
+        answerSettings(null)
+        val config = config().disableBackoffMechanism()
+        val countly = Countly().init(config)
+        runCurrent()
+        assertNull(store.getServerConfig())
+        assertFalse(countly.moduleConfiguration!!.getBOMEnabled())
+
+        answerSettings(ServerConfigBuilder().defaults().build())
+        fetchSettings(countly, config)
+        assertNotNull(store.getServerConfig())
+        assertFalse(countly.moduleConfiguration!!.getBOMEnabled())
+
+        answerSettings(ServerConfigBuilder().defaults().backoffMechanism(true).build())
+        fetchSettings(countly, config)
+        assertTrue(countly.moduleConfiguration!!.getBOMEnabled())
+        countly.halt()
+
+        answerSettings(null)
+        val second = Countly().init(config())
+        runCurrent()
+        assertTrue(second.moduleConfiguration!!.getBOMEnabled())
+        second.halt()
+    }
+
+    @Test
+    fun userPropertyCacheLimit_defaultValue() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().build())
+
+        val countly = Countly().init(config().enableManualSessionControl())
+        runCurrent()
+
+        assertEquals(100, countly.moduleConfiguration!!.getUserPropertyCacheLimit())
+        countly.halt()
+    }
+
+    @Test
+    fun userPropertyCacheLimit_serverConfigUpdate() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(50).build())
+
+        val countly = Countly().init(config().enableManualSessionControl())
+        runCurrent()
+
+        assertEquals(50, countly.moduleConfiguration!!.getUserPropertyCacheLimit())
+        countly.halt()
+    }
+
+    @Test
+    fun userPropertyCacheLimit_configuredViaSdkBehaviorSettings() = runCountlyTest {
+        answerSettings(null)
+        val provided = ServerConfigBuilder().defaults().userPropertyCacheLimit(75).build()
+
+        val countly = Countly().init(config().enableManualSessionControl().setSDKBehaviorSettings(provided))
+        runCurrent()
+
+        assertEquals(75, countly.moduleConfiguration!!.getUserPropertyCacheLimit())
+        countly.halt()
+    }
+
+    /**
+     * Each settings answer replaces the stored settings. A setting the server stops sending goes back to the
+     * developer's value, or to the SDK default when the developer set none, instead of keeping the last server value.
+     */
+    @Test
+    fun removedSetting_goesBackToTheDeveloperValue() = runCountlyTest {
+        val config = config().setEventQueueSizeToSend(7)
+        config.sdkInternalLimits.setMaxKeyLength(40)
+        answerSettings(ServerConfigBuilder().tracking(false).eventQueueSize(3).keyLengthLimit(20).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertEquals(3, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+        assertEquals(20, countly.sdkInternalLimits.maxKeyLength)
+
+        answerSettings(ServerConfigBuilder().networking(true).build())
+        fetchSettings(countly, config)
+
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled(), "tracking was removed and goes back to the default")
+        assertEquals(7, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold, "the event queue size goes back to the developer's value")
+        assertEquals(40, countly.sdkInternalLimits.maxKeyLength, "the key length limit goes back to the developer's value")
+        val stored = JSONObject(store.getServerConfig()!!).getJSONObject(ModuleConfiguration.keyRConfig)
+        assertEquals(1, stored.length(), "the stored settings are replaced, not merged")
+        assertTrue(stored.getBoolean(ModuleConfiguration.keyRNetworking))
+        countly.halt()
+    }
+
+    /**
+     * An answer with no settings, which the server sends once every setting is removed from SDK Manager, brings back
+     * all developer values: the server no longer requires consent, and tracking and the queue size are the developer's.
+     */
+    @Test
+    fun emptySettings_bringBackAllDeveloperValues() = runCountlyTest {
+        val config = config().setMaxRequestQueueSize(500)
+        answerSettings(ServerConfigBuilder().tracking(false).consentRequired(true).requestQueueSize(50).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertTrue(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertEquals(50, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+
+        answerSettings(ServerConfigBuilder().build())
+        fetchSettings(countly, config)
+
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertFalse(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertEquals(500, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        assertEquals(0, JSONObject(store.getServerConfig()!!).getJSONObject(ModuleConfiguration.keyRConfig).length())
+        countly.halt()
+    }
+
+    /**
+     * A request age limit the server stops sending is turned off everywhere it is used: when sending, and when the
+     * full queue drops its oldest requests.
+     */
+    @Test
+    fun removedRequestAgeLimit_isTurnedOffInTheStoreToo() = runCountlyTest {
+        val config = config()
+        answerSettings(ServerConfigBuilder().dropOldRequestTime(2).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals(2, countly.moduleConfiguration!!.currentVDropAgeHours)
+        assertEquals(2, countly.countlyStore!!.dropAgeHours)
+
+        answerSettings(ServerConfigBuilder().tracking(true).build())
+        fetchSettings(countly, config)
+
+        assertEquals(0, countly.moduleConfiguration!!.currentVDropAgeHours)
+        assertEquals(0, countly.countlyStore!!.dropAgeHours, "the store keeps no age limit of its own")
+        countly.halt()
+    }
+
+    /** An unusable answer replaces nothing: the settings in use and the stored settings stay as they were. */
+    @Test
+    fun unusableAnswer_keepsTheSettingsInUse() = runCountlyTest {
+        val config = config()
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        val storedBefore = store.getServerConfig()
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+
+        answerSettings("""{"v":1,"t":2}""")
+        fetchSettings(countly, config)
+
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertEquals(storedBefore, store.getServerConfig())
+        countly.halt()
+    }
+
+    /**
+     * An app that never set an event queue size goes back to the SDK default as soon as the server stops sending
+     * one, not only at the next start.
+     */
+    @Test
+    fun removedEventQueueSize_withoutDeveloperValue_goesBackToTheSdkDefault() = runCountlyTest {
+        val config = config()
+        answerSettings(ServerConfigBuilder().eventQueueSize(3).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals(3, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+        assertEquals(3, countly.EVENT_QUEUE_SIZE_THRESHOLD)
+
+        answerSettings(ServerConfigBuilder().tracking(true).build())
+        fetchSettings(countly, config)
+
+        assertEquals(Countly.EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+        assertEquals(Countly.EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT, countly.EVENT_QUEUE_SIZE_THRESHOLD)
+        countly.halt()
+    }
+
+    /**
+     * Settings a CountlyConfig option sets go back to that option, not to the SDK default, once the server stops
+     * sending them: the backoff mechanism, the session update interval and the request age limit.
+     */
+    @Test
+    fun removedSettings_goBackToTheDeveloperChoices() = runCountlyTest {
+        val config = config().disableBackoffMechanism().setUpdateSessionTimerDelay(30).setRequestDropAgeHours(5)
+        answerSettings(ServerConfigBuilder().backoffMechanism(true).sessionUpdateInterval(90).dropOldRequestTime(10).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        val configuration = countly.moduleConfiguration!!
+        assertTrue(configuration.getBOMEnabled())
+        assertEquals(90, configuration.currentVSessionUpdateTimerDelay)
+        assertEquals(10, configuration.currentVDropAgeHours)
+
+        answerSettings(ServerConfigBuilder().build())
+        fetchSettings(countly, config)
+
+        assertFalse(configuration.getBOMEnabled())
+        assertEquals(30, configuration.currentVSessionUpdateTimerDelay)
+        assertEquals(5, configuration.currentVDropAgeHours)
+        assertEquals(5, countly.countlyStore!!.dropAgeHours)
+        countly.halt()
+    }
+
+    /**
+     * Settings given with setSDKBehaviorSettings stand in for the server's until its first answer arrives. That
+     * answer replaces them, so a setting it does not carry goes back to the CountlyConfig value or the SDK default.
+     */
+    @Test
+    fun providedSettings_applyUntilTheFirstServerAnswer() = runCountlyTest {
+        val config = config().setSDKBehaviorSettings(ServerConfigBuilder().tracking(false).eventQueueSize(7).build())
+        answerSettings(null)
+        val countly = Countly().init(config)
+        runCurrent()
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertEquals(7, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+
+        answerSettings(ServerConfigBuilder().requestQueueSize(500).build())
+        fetchSettings(countly, config)
+
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertEquals(Countly.EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+        assertEquals(500, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        val stored = JSONObject(store.getServerConfig()!!).getJSONObject(ModuleConfiguration.keyRConfig)
+        assertEquals(1, stored.length(), "only the server's answer is stored")
+        countly.halt()
+    }
+
+    /**
+     * One unusable value does not throw away the rest of a valid answer: that setting goes back to the developer's
+     * value and every other setting the answer carries is applied.
+     */
+    @Test
+    fun unusableValue_goesBackToTheDeveloperValue_andTheRestOfTheAnswerApplies() = runCountlyTest {
+        val config = config()
+        answerSettings(ServerConfigBuilder().requestQueueSize(50).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals(50, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+
+        answerSettings("""{"v":1,"t":2,"c":{"rqs":"abc","tracking":false}}""")
+        fetchSettings(countly, config)
+
+        assertEquals(1000, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        countly.halt()
+    }
+
+    /**
+     * A request queue limit below 1 is rejected with a w121 and the developer's limit stays, in the module and in the
+     * store, whose oldest-request cleanup needs room for at least one request.
+     */
+    @Test
+    fun requestQueueSizeBelowOne_isRejected() = runCountlyTest {
+        val config = config().setMaxRequestQueueSize(300)
+        answerSettings(ServerConfigBuilder().requestQueueSize(0).build())
+        val countly = Countly().init(config)
+        runCurrent()
+
+        assertEquals(300, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        assertEquals(300, countly.countlyStore!!.maxRequestQueueSize)
+        assertEquals(1, TestUtils.logCode(countly, "w121"))
+
+        answerSettings(ServerConfigBuilder().requestQueueSize(-5).build())
+        fetchSettings(countly, config)
+
+        assertEquals(300, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        assertEquals(300, countly.countlyStore!!.maxRequestQueueSize)
+        assertEquals(2, TestUtils.logCode(countly, "w121"))
+        countly.halt()
+    }
+
+    /**
+     * A filter that the latest answer turns from a whitelist into a blacklist, or back, filters with the list that
+     * answer carries and nothing else.
+     */
+    @Test
+    fun filterType_followsTheLatestAnswer() = runCountlyTest {
+        val allowed = setOf("allowed_event")
+        val blocked = setOf("blocked_event")
+        val config = config()
+        answerSettings(ServerConfigBuilder().eventFilterList(allowed, true).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        assertTrue(countly.moduleConfiguration!!.getEventFilterList().isWhitelist)
+        assertEquals(allowed, countly.moduleConfiguration!!.getEventFilterList().filterList)
+
+        answerSettings(ServerConfigBuilder().eventFilterList(blocked, false).build())
+        fetchSettings(countly, config)
+        assertFalse(countly.moduleConfiguration!!.getEventFilterList().isWhitelist)
+        assertEquals(blocked, countly.moduleConfiguration!!.getEventFilterList().filterList)
+
+        answerSettings(ServerConfigBuilder().eventFilterList(allowed, true).build())
+        fetchSettings(countly, config)
+        assertTrue(countly.moduleConfiguration!!.getEventFilterList().isWhitelist)
+        assertEquals(allowed, countly.moduleConfiguration!!.getEventFilterList().filterList)
+        countly.halt()
+    }
+
+    /**
+     * Starting with stored settings that match what the developer configured, and getting the same answer again, is
+     * not a configuration change: the event queue size and the session update interval the developer left unset
+     * resolve to the SDK defaults the SDK already uses.
+     */
+    @Test
+    fun unchangedSettings_areNotReportedAsAChange() = runCountlyTest {
+        val settings = ServerConfigBuilder().tracking(true).build()
+        store.setServerConfig(settings)
+        val log = LogRecorder()
+        answerSettings(settings)
+
+        val countly = Countly().init(config().setLogListener(log))
+        runCurrent()
+
+        assertEquals(1, settingsRequests().size)
+        assertEquals(Countly.EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT, countly.moduleConfiguration!!.currentVEventQueueSizeThreshold)
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Info).filter { "SDK configuration has changed" in it })
+        countly.halt()
+    }
+
+    /**
+     * The content settings in an answer are accepted and have no effect here: they log no warning or error, take no
+     * health check code, and the rest of the answer applies.
+     */
+    @Test
+    fun contentKeysAreIgnored() = runCountlyTest {
+        val log = LogRecorder()
+        answerSettings(
+            ServerConfigBuilder().contentZone(true).refreshContentZone(false).contentZoneInterval(60)
+                .journeyTriggerEvents(setOf("purchase")).journeyTriggerViews(setOf("checkout"))
+                .topLevelKey(ModuleConfiguration.keyRContentTriggers, JSONObject("""{"e":["purchase"]}"""))
+                .tracking(false).requestQueueSize(300)
+                .build(),
+        )
+
+        val countly = Countly().init(config().setLogListener(log))
+        runCurrent()
+
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertEquals(300, countly.moduleConfiguration!!.currentVMaxRequestQueueSize)
+        //Android warns at init that the test gives no application class
+        val warnings = log.messages(ModuleLog.LogLevel.Warning).filterNot { it.startsWith("[Init] Initialising the SDK without providing the application class") }
+        assertEquals(emptyList(), warnings)
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Error))
+        assertEquals(0, TestUtils.logCode(countly, "w121"))
+        countly.halt()
+    }
+
+    /**
+     * The first screen started after the update interval has passed since the last fetch asks for the settings
+     * again; an earlier start, or a start while a screen is already started, does not.
+     */
+    @Test
+    fun firstScreenStart_afterTheInterval_fetchesTheSettings() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        answerSettings(null)
+        val countly = Countly().init(config())
+        CountlyLifecycleDispatcher.register(countly)
+        runCurrent()
+        assertEquals(1, settingsRequests().size)
+
+        clock.advanceBy(4 * HOUR_MS - MINUTE_MS)
+        CountlyLifecycleDispatcher.screenStarted(null)
+        runCurrent()
+        CountlyLifecycleDispatcher.screenStopped(null)
+        assertEquals(1, settingsRequests().size, "the interval has not passed yet")
+
+        clock.advanceBy(2 * MINUTE_MS)
+        CountlyLifecycleDispatcher.screenStarted(null)
+        runCurrent()
+        assertEquals(2, settingsRequests().size)
+
+        clock.advanceBy(5 * HOUR_MS)
+        CountlyLifecycleDispatcher.screenStarted(null)
+        runCurrent()
+        assertEquals(2, settingsRequests().size, "a second started screen is not a first start")
+
+        CountlyLifecycleDispatcher.screenStopped(null)
+        CountlyLifecycleDispatcher.screenStopped(null)
+        countly.halt()
+    }
+
+    /** Networking turned off by the settings does not stop the settings requests, so the server can turn it on again. */
+    @Test
+    fun networkingDisabled_settingsAreStillFetched() = runCountlyTest {
+        store.setServerConfig(ServerConfigBuilder().networking(false).build())
+        answerSettings(ServerConfigBuilder().networking(true).build())
+
+        val countly = Countly().init(config())
+        assertFalse(countly.moduleConfiguration!!.getNetworkingEnabled())
+        runCurrent()
+
+        assertEquals(1, settingsRequests().size)
+        assertTrue(countly.moduleConfiguration!!.getNetworkingEnabled())
+        countly.halt()
+    }
+
+    /** In temporary device ID mode the server is not asked for the settings. */
+    @Test
+    fun temporaryDeviceId_settingsAreNotFetched() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+        //temporary device ID mode applies only when no device ID is given
+        val config = TestUtils.createBaseConfig(testScheduler, server(), deviceId = null).enableTemporaryDeviceIdMode()
+
+        val countly = Countly().init(config)
+        runCurrent()
+
+        assertTrue(countly.moduleDeviceId!!.isTemporaryIdEnabled())
+        assertTrue(settingsRequests().isEmpty())
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled())
+        countly.halt()
+    }
+
+    /** An answer to a request made before the app key changed is not applied or stored; the change's own request is. */
+    @Test
+    fun answerAfterAnAppKeyChange_isIgnored() = runCountlyTest {
+        assertAnswerRequestedBeforeTheChangeIsIgnored { it.requestQueue().changeAppKey("another_app_key") }
+        assertEquals("another_app_key", settingsRequests().last().params["app_key"])
+    }
+
+    /** An answer to a request made before the server URL changed is not applied or stored; the change's own request is. */
+    @Test
+    fun answerAfterAServerUrlChange_isIgnored() = runCountlyTest {
+        assertAnswerRequestedBeforeTheChangeIsIgnored { it.requestQueue().changeServerUrl("https://another.server") }
+        assertEquals("https://another.server", settingsRequests().last().server)
+    }
+
+    /**
+     * Holds the settings request init makes until [change] has made its own, which is answered with empty settings,
+     * then answers the held one with tracking off: tracking stays on and only the empty settings are stored.
+     */
+    private fun TestScope.assertAnswerRequestedBeforeTheChangeIsIgnored(change: (Countly) -> Unit) {
+        val release = CompletableDeferred<Unit>()
+        server().onRequest = {
+            if (it.params["method"] == "sc" && it.params["app_key"] == TestUtils.commonAppKey && it.server == TestUtils.commonURL) {
+                release.await()
+            }
+        }
+        answerSettings(ServerConfigBuilder().build())
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+        val countly = Countly().init(config())
+        runCurrent()
+
+        change(countly)
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, settingsRequests().size)
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled())
+        assertFalse(JSONObject(assertNotNull(store.getServerConfig())).getJSONObject("c").has(ModuleConfiguration.keyRTracking))
+        countly.halt()
+    }
+
+    /** Leaving temporary device ID mode asks the server for the settings under the device ID it was left with. */
+    @Test
+    fun exitingTemporaryIdMode_fetchesTheSettings() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+        val config = TestUtils.createBaseConfig(testScheduler, server(), deviceId = null).enableTemporaryDeviceIdMode()
+        val countly = Countly().init(config)
+        runCurrent()
+        assertTrue(settingsRequests().isEmpty())
+
+        countly.deviceId().changeWithoutMerge("real_device_id")
+        runCurrent()
+
+        assertEquals("real_device_id", settingsRequests().single().params["device_id"])
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        countly.halt()
+    }
+
+    /** With the settings requests disabled, neither leaving temporary ID mode nor an app key or URL change asks for them. */
+    @Test
+    fun settingsRequestsDisabled_changesDoNotFetchThem() = runCountlyTest {
+        val config = TestUtils.createBaseConfig(testScheduler, server(), deviceId = null).enableTemporaryDeviceIdMode()
+            .disableSDKBehaviorSettingsUpdates()
+        val countly = Countly().init(config)
+        runCurrent()
+
+        countly.deviceId().changeWithoutMerge("real_device_id")
+        countly.requestQueue().changeAppKey("another_app_key")
+        countly.requestQueue().changeServerUrl("https://another.server")
+        runCurrent()
+
+        assertTrue(settingsRequests().isEmpty())
+        countly.halt()
+    }
+
+    /** An answer that arrives after halt neither applies nor stores anything. */
+    @Test
+    fun answerAfterHalt_isDropped() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().tracking(false).build())
+        val countly = Countly().init(config())
+
+        countly.halt()
+        runCurrent()
+
+        assertNull(store.getServerConfig())
+    }
+
+    private companion object {
+        const val MINUTE_MS = 60_000L
+        const val HOUR_MS = 60 * MINUTE_MS
     }
 }
