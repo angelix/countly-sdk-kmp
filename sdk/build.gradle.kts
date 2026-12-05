@@ -61,6 +61,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.multiplatform.settings)
+            implementation(libs.okio)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.core)
         }
         androidMain.dependencies {
