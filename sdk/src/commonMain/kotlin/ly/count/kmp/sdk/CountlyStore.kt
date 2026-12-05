@@ -1,0 +1,460 @@
+// The SDK's persistent store: the request queue, the event queue and the values the SDK keeps between
+// runs (device ID, server config, remote config, ratings, health check state, schema version), all in
+// one key-value storage. In explicit storage mode the queues and the health check state are held in
+// memory until esWriteCacheToStorage writes them.
+package ly.count.kmp.sdk
+
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import ly.count.kmp.sdk.internal.json.JSONArray
+import ly.count.kmp.sdk.internal.json.JSONException
+import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.concurrent.Volatile
+import kotlin.math.min
+
+/** The version of the stored data's layout that this SDK writes. */
+internal const val DATA_SCHEMA_VERSIONS = 4
+
+/**
+ * Keeps the SDK's queues and stored values in [storage]. Writes reach storage in the background,
+ * except a request added with writeInSync and the explicit storage cache, which are flushed at once.
+ */
+internal class CountlyStore(
+    private val storage: KeyValueStorage,
+    private val L: ModuleLog,
+    private val explicitStorageModeEnabled: Boolean = false,
+) : StorageProvider, EventQueueProvider {
+    /** Guards the queues and the explicit storage cache. Reentrant: the locked methods call each other. */
+    private val lock = SynchronizedObject()
+
+    @Volatile
+    override var maxRequestQueueSize: Int = 1000
+
+    @Volatile
+    private var dropAgeHours: Int = 0
+
+    /**
+     * When true, a full request queue drops all overflowing requests at once (plus one slot), instead
+     * of at most [REQUEST_REMOVAL_LOOP_LIMIT] per added request.
+     */
+    @Volatile
+    private var disableGradualRequestCleaner: Boolean = false
+
+    /** In explicit storage mode, whether the cache holds queue changes not yet written to storage. */
+    private var esDirtyFlag = false
+
+    /**
+     * In explicit storage mode, the request queue, event queue and health check state by storage
+     * key. A key that is missing has not been read from storage yet.
+     */
+    private val esCache = HashMap<String, String>()
+
+    fun setLimits(maxRequestQueueSize: Int) {
+        this.maxRequestQueueSize = maxRequestQueueSize
+    }
+
+    /** Sets the age, in hours, past which queued requests are dropped when the queue is full. 0 or less keeps them all. */
+    fun setRequestAgeLimit(dropAgeHours: Int) {
+        this.dropAgeHours = dropAgeHours
+    }
+
+    fun setDisableGradualRequestCleaner(disable: Boolean) {
+        disableGradualRequestCleaner = disable
+    }
+
+    /** Reads [key], in explicit storage mode from the cache, which the first read fills from storage. */
+    private fun storageRead(key: String): String = synchronized(lock) {
+        if (explicitStorageModeEnabled) {
+            esCache.getOrPut(key) {
+                L.v("[CountlyStore] Reading initial [$key] from storage")
+                storage.getString(key) ?: ""
+            }
+        } else {
+            storage.getString(key) ?: ""
+        }
+    }
+
+    private fun storageReadRequestQueue(): String = storageRead(REQUEST_PREFERENCE)
+
+    private fun storageWriteRequestQueue(requestQueue: String, writeInSync: Boolean) {
+        synchronized(lock) {
+            if (explicitStorageModeEnabled) {
+                esCache[REQUEST_PREFERENCE] = requestQueue
+                esDirtyFlag = true
+                //a synchronous write is a fatal crash report, and nothing persists the cache once the process ends
+                if (writeInSync) {
+                    esWriteCacheToStorage(null)
+                }
+            } else {
+                storage.putString(REQUEST_PREFERENCE, requestQueue)
+                if (writeInSync) {
+                    storage.flush()
+                }
+            }
+        }
+    }
+
+    private fun storageReadEventQueue(): String = storageRead(EVENTS_PREFERENCE)
+
+    private fun storageWriteEventQueue(eventQueue: String) {
+        synchronized(lock) {
+            if (explicitStorageModeEnabled) {
+                L.v("[CountlyStore] Writing EQ to cache")
+                esCache[EVENTS_PREFERENCE] = eventQueue
+                esDirtyFlag = true
+            } else {
+                L.v("[CountlyStore] Writing EQ to preferences")
+                storage.putString(EVENTS_PREFERENCE, eventQueue)
+            }
+        }
+    }
+
+    override fun esWriteCacheToStorage(callback: ExplicitStorageCallback?) {
+        synchronized(lock) {
+            L.v("[CountlyStore] Trying to write ES cache to storage[$explicitStorageModeEnabled], is dirty flag:[$esDirtyFlag]")
+            if (!explicitStorageModeEnabled) {
+                return
+            }
+            var writePerformed = false //flag for indicating if anything will be written
+            if (esDirtyFlag) {
+                for ((key, cachedValue) in esCache) {
+                    //write only the values that differ from what is in persistent storage
+                    if (cachedValue != (storage.getString(key) ?: "")) {
+                        storage.putString(key, cachedValue)
+                        writePerformed = true
+                    }
+                }
+                if (writePerformed) {
+                    storage.flush()
+                }
+                esDirtyFlag = false
+            }
+            //signal the caller about the write that was potentially done
+            callback?.WriteToStorageFinished(writePerformed)
+        }
+    }
+
+    override fun setServerConfig(config: String) {
+        storage.putString(PREFERENCE_SERVER_CONFIG, config)
+    }
+
+    override fun getServerConfig(): String? = storage.getString(PREFERENCE_SERVER_CONFIG)
+
+    override fun setContentTriggerGaps(gaps: String) {
+        storage.putString(PREFERENCE_CONTENT_TRIGGER_GAPS, gaps)
+    }
+
+    override fun getContentTriggerGaps(): String = storage.getString(PREFERENCE_CONTENT_TRIGGER_GAPS) ?: ""
+
+    override fun getRequests(): Array<String> = storageReadRequestQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
+
+    override fun getEvents(): Array<String> = storageReadEventQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
+
+    override fun getEventList(): List<Event> = synchronized(lock) {
+        val events = ArrayList<Event>()
+        for (eventJson in getEvents()) {
+            try {
+                Event.fromJSON(JSONObject(eventJson), L)?.let { events.add(it) }
+            } catch (ignored: JSONException) {
+                // the stored text was written from JSON objects, so only damaged storage gets here
+            }
+        }
+        // order the events from least to most recent
+        events.sortBy { it.timestamp }
+        events
+    }
+
+    override fun getEventQueueSize(): Int = getEvents().size
+
+    override fun getEventsForRequestAndEmptyEventQueue(): String = synchronized(lock) {
+        val events = getEventList()
+        val eventArray = JSONArray()
+        for (e in events) {
+            eventArray.put(e.toJSON(L))
+        }
+        val result = eventArray.toString()
+        removeEvents(events)
+        UtilsNetworking.urlEncodeString(result)
+    }
+
+    override fun getRequestQueueRaw(): String = storageReadRequestQueue()
+
+    override fun addRequest(requestStr: String, writeInSync: Boolean) {
+        if (requestStr.isEmpty()) {
+            L.w("[CountlyStore] addRequest, providing null or empty request string")
+            return
+        }
+        synchronized(lock) {
+            val requests = getRequests().toMutableList()
+            L.v("[CountlyStore] addRequest, s:[$writeInSync] new q size:[${requests.size + 1}] r:[$requestStr]")
+            if (requests.size >= maxRequestQueueSize) {
+                checkAndRemoveTooOldRequests(requests) // remove too old requests
+                if (requests.size >= maxRequestQueueSize) { // remove oldest if nothing is too old
+                    deleteOldestRequests(requests)
+                }
+            }
+            requests.add(requestStr)
+            storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), writeInSync)
+        }
+    }
+
+    /**
+     * Removes the oldest requests from [requests] to make room for one more: all the overflow plus
+     * one when the gradual cleaner is disabled, otherwise at most [REQUEST_REMOVAL_LOOP_LIMIT] plus one.
+     */
+    internal fun deleteOldestRequests(requests: MutableList<String>) {
+        if (requests.size < maxRequestQueueSize) {
+            L.i("[CountlyStore] deleteOldestRequests, Request queue is already under the limit, no need to remove anything")
+            return
+        }
+        val overflow = requests.size - maxRequestQueueSize
+        val requestsToRemove: Int
+        if (disableGradualRequestCleaner) {
+            requestsToRemove = overflow + 1
+            L.w("[CountlyStore] deleteOldestRequests, the request queue is full, gradual cleaner disabled. Removing all overflow: $requestsToRemove request")
+        } else {
+            requestsToRemove = min(REQUEST_REMOVAL_LOOP_LIMIT, overflow) + 1 // +1 because it should open a new place for newcomer
+            L.w("[CountlyStore] deleteOldestRequests, the request queue is full, will remove the oldest $requestsToRemove request")
+        }
+        requests.subList(0, requestsToRemove).clear()
+        L.trackLogCode("w310", requestsToRemove)
+    }
+
+    /** Removes from [requestList] the requests older than the request age limit, if one is set. */
+    internal fun checkAndRemoveTooOldRequests(requestList: MutableList<String>) {
+        if (dropAgeHours <= 0) {
+            return
+        }
+        L.i("[CountlyStore] checkAndRemoveTooOldRequests, will remove outdated requests from the queue")
+        var removedRequests = 0
+        val iterator = requestList.iterator()
+        while (iterator.hasNext()) {
+            val request = iterator.next()
+            if (Utils.isRequestTooOld(request, dropAgeHours, "[CountlyStore]", L)) {
+                L.v("[CountlyStore] checkAndRemoveTooOldRequests, removing:$request")
+                iterator.remove()
+                removedRequests++
+            }
+        }
+        if (removedRequests > 0) {
+            L.w("[CountlyStore] checkAndRemoveTooOldRequests, removed $removedRequests outdated requests")
+            L.trackLogCode("w330", removedRequests)
+        }
+    }
+
+    override fun removeRequest(requestStr: String) {
+        if (requestStr.isEmpty()) {
+            return
+        }
+        synchronized(lock) {
+            val requests = getRequests().toMutableList()
+            if (requests.remove(requestStr)) {
+                storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), false)
+            }
+        }
+    }
+
+    override fun replaceRequests(newConns: Array<String>) {
+        replaceRequestList(newConns.asList())
+    }
+
+    override fun replaceRequestList(newConns: List<String>) {
+        storageWriteRequestQueue(Utils.joinCountlyStore(newConns, DELIMITER), false)
+    }
+
+    override fun recordEventToEventQueue(
+        key: String,
+        segmentation: MutableMap<String, Any>?,
+        count: Int,
+        sum: Double,
+        dur: Double,
+        timestamp: Long,
+        hour: Int,
+        dow: Int,
+        eventID: String?,
+        previousViewID: String?,
+        currentViewId: String?,
+        previousEventId: String?,
+    ) {
+        L.d("[CountlyStore] recordEventToEventQueue, key[$key], segmentation[$segmentation], count[$count], sum[$sum], dur[$dur], timestamp[$timestamp], hour[$hour], dow[$dow]")
+        L.d("[CountlyStore] recordEventToEventQueue, eventID[$eventID], previousViewId[$previousViewID], currentViewId[$currentViewId], previousEventId[$previousEventId]")
+
+        val event = Event()
+        event.key = key
+        event.segmentation = segmentation
+        event.timestamp = timestamp
+        event.hour = hour
+        event.dow = dow
+        event.count = count
+        event.sum = sum
+        event.dur = dur
+        event.id = eventID
+        event.pvid = previousViewID
+        event.cvid = currentViewId
+        event.peid = previousEventId
+
+        addEvent(event)
+    }
+
+    /** Adds [event] to the event queue, unless the queue already holds [MAX_EVENTS] events. */
+    internal fun addEvent(event: Event) {
+        synchronized(lock) {
+            val events = getEventList().toMutableList()
+            if (events.size < MAX_EVENTS) {
+                events.add(event)
+                writeEventDataToStorage(joinEvents(events, DELIMITER, L))
+            }
+        }
+    }
+
+    /** Replaces the stored event queue with [eventData]. */
+    internal fun writeEventDataToStorage(eventData: String) {
+        storageWriteEventQueue(eventData)
+    }
+
+    override fun setStarRatingPreferences(preferences: String) {
+        storage.putString(STAR_RATING_PREFERENCE, preferences)
+    }
+
+    override fun getStarRatingPreferences(): String = storage.getString(STAR_RATING_PREFERENCE) ?: ""
+
+    override fun setRemoteConfigValues(values: String) {
+        storage.putString(REMOTE_CONFIG_VALUES, values)
+    }
+
+    override fun getRemoteConfigValues(): String = storage.getString(REMOTE_CONFIG_VALUES) ?: ""
+
+    override fun setCachedAdvertisingId(advertisingId: String) {
+        storage.putString(CACHED_ADVERTISING_ID, advertisingId)
+    }
+
+    override fun getCachedAdvertisingId(): String = storage.getString(CACHED_ADVERTISING_ID) ?: ""
+
+    override fun removeEvents(eventsToRemove: List<Event>) {
+        if (eventsToRemove.isEmpty()) {
+            return
+        }
+        synchronized(lock) {
+            val events = getEventList().toMutableList()
+            if (events.removeAll(eventsToRemove)) {
+                storageWriteEventQueue(joinEvents(events, DELIMITER, L))
+            }
+        }
+    }
+
+    /** Removes every stored value and forgets the explicit storage cache. */
+    fun clear() {
+        synchronized(lock) {
+            storage.clear()
+            esDirtyFlag = false
+            esCache.clear()
+        }
+    }
+
+    override fun getDeviceID(): String? = storage.getString(PREFERENCE_KEY_ID_ID)
+
+    override fun getDeviceIDType(): String? = storage.getString(PREFERENCE_KEY_ID_TYPE)
+
+    override fun setDeviceID(id: String?) {
+        storage.putOrRemove(PREFERENCE_KEY_ID_ID, id)
+    }
+
+    override fun setDeviceIDType(type: String?) {
+        storage.putOrRemove(PREFERENCE_KEY_ID_TYPE, type)
+    }
+
+    private fun KeyValueStorage.putOrRemove(key: String, value: String?) {
+        if (value == null) {
+            remove(key)
+        } else {
+            putString(key, value)
+        }
+    }
+
+    override fun getDataSchemaVersion(): Int = storage.getString(STORAGE_SCHEMA_VERSION)?.toIntOrNull() ?: -1
+
+    override fun setDataSchemaVersion(version: Int) {
+        storage.putString(STORAGE_SCHEMA_VERSION, version.toString())
+    }
+
+    /**
+     * Check all used preferences to see if any one of the has set some data
+     * This would be an indicator that the SDK had been started before
+     */
+    override fun anythingSetInStorage(): Boolean = STORED_SINCE_FIRST_RUN_KEYS.any { storage.contains(it) }
+
+    override fun getHealthCheckCounterState(): String = storageRead(PREFERENCE_HEALTH_CHECK_STATE)
+
+    override fun setHealthCheckCounterState(counterState: String) {
+        synchronized(lock) {
+            if (explicitStorageModeEnabled) {
+                L.v("[CountlyStore] Writing health check state to cache")
+                esCache[PREFERENCE_HEALTH_CHECK_STATE] = counterState
+            } else {
+                L.v("[CountlyStore] Writing health check state to preferences")
+                storage.putString(PREFERENCE_HEALTH_CHECK_STATE, counterState)
+            }
+        }
+    }
+
+    /**
+     * Adds one automatically detected crash to the stored count. It is written to storage in the
+     * background: the synchronous save of the crash report that follows flushes it together with the
+     * report, also in explicit storage mode, so reporting a crash costs one write.
+     */
+    override fun incrementAutomaticCrashCount() {
+        synchronized(lock) {
+            storage.putString(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES, (readAutomaticCrashCount() + 1).toString())
+        }
+    }
+
+    override fun takeAutomaticCrashCount(): Int = synchronized(lock) {
+        val count = readAutomaticCrashCount()
+        if (count != 0) {
+            storage.remove(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES)
+        }
+        count
+    }
+
+    private fun readAutomaticCrashCount(): Int = storage.getString(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES)?.toIntOrNull() ?: 0
+
+    companion object {
+        const val DELIMITER = ":::"
+        private const val REQUEST_PREFERENCE = "CONNECTIONS"
+        private const val EVENTS_PREFERENCE = "EVENTS"
+        private const val STAR_RATING_PREFERENCE = "STAR_RATING"
+        private const val CACHED_ADVERTISING_ID = "ADVERTISING_ID"
+        private const val REMOTE_CONFIG_VALUES = "REMOTE_CONFIG"
+        private const val STORAGE_SCHEMA_VERSION = "SCHEMA_VERSION"
+        private const val PREFERENCE_KEY_ID_ID = "ly.count.android.api.DeviceId.id"
+        private const val PREFERENCE_KEY_ID_TYPE = "ly.count.android.api.DeviceId.type"
+        private const val PREFERENCE_SERVER_CONFIG = "SERVER_CONFIG"
+        private const val PREFERENCE_CONTENT_TRIGGER_GAPS = "CONTENT_TRIGGER_GAPS"
+        private const val PREFERENCE_HEALTH_CHECK_STATE = "HEALTH_CHECK"
+        private const val PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES = "HEALTH_CHECK_AUTOMATIC_CRASHES"
+
+        /** The keys whose presence shows that the SDK ran before. */
+        private val STORED_SINCE_FIRST_RUN_KEYS = listOf(
+            REQUEST_PREFERENCE,
+            EVENTS_PREFERENCE,
+            STAR_RATING_PREFERENCE,
+            CACHED_ADVERTISING_ID,
+            REMOTE_CONFIG_VALUES,
+            PREFERENCE_KEY_ID_ID,
+            PREFERENCE_KEY_ID_TYPE,
+            STORAGE_SCHEMA_VERSION,
+            PREFERENCE_SERVER_CONFIG,
+            PREFERENCE_HEALTH_CHECK_STATE,
+        )
+
+        /** The maximum amount of events that can be held in the event queue. */
+        private const val MAX_EVENTS = 1000
+
+        /** The most requests a full queue drops per added request while the gradual cleaner is on. */
+        private const val REQUEST_REMOVAL_LOOP_LIMIT = 100
+
+        /** Joins the JSON text of [collection] with [delimiter], which must not occur in that text. */
+        fun joinEvents(collection: List<Event>, delimiter: String, L: ModuleLog): String =
+            Utils.joinCountlyStore(collection.map { it.toJSON(L).toString() }, delimiter)
+    }
+}

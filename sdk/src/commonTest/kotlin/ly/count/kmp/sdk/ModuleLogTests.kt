@@ -154,6 +154,16 @@ class ModuleLogTests {
     }
 
     @Test
+    fun trackLogCodeAddsCount() {
+        val log = ModuleLog()
+        log.trackLogCode("w310", 101)
+        log.trackLogCode("w310", 2)
+        log.trackLogCode("w330")
+
+        assertEquals(mapOf("w310" to 103, "w330" to 1), log.pendingLogCodes())
+    }
+
+    @Test
     fun messagesFlowCollectorEnablesLogging() = runTest {
         val log = ModuleLog()
         val received = mutableListOf<LogMessage>()

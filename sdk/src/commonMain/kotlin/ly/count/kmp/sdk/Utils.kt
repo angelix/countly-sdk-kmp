@@ -118,8 +118,8 @@ internal object Utils {
         if (request.isNullOrEmpty()) {
             return params
         }
-        for (entry in request.splitDroppingTrailingEmpty('&')) {
-            val parts = entry.splitDroppingTrailingEmpty('=')
+        for (entry in request.splitDroppingTrailingEmpty("&")) {
+            val parts = entry.splitDroppingTrailingEmpty("=")
             if (parts.size != 2) {
                 L.w("splitIntoParams, Param entry can't be split: [$entry]")
                 continue
@@ -135,5 +135,5 @@ internal object Utils {
 }
 
 /** Splits as java.lang.String.split does: empty strings at the end are left out. */
-internal fun String.splitDroppingTrailingEmpty(delimiter: Char): List<String> =
+internal fun String.splitDroppingTrailingEmpty(delimiter: String): List<String> =
     split(delimiter).dropLastWhile { it.isEmpty() }

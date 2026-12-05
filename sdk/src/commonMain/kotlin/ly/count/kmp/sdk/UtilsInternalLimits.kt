@@ -329,7 +329,7 @@ internal object UtilsInternalLimits {
     fun applyInternalLimitsToStackTraces(stackTrace: String, maxStackTraceLineLength: Int, tag: String, L: ModuleLog): String {
         val sb = StringBuilder(stackTrace.length)
         var anyLineCut = false
-        val stackTraceLines = stackTrace.splitDroppingTrailingEmpty('\n')
+        val stackTraceLines = stackTrace.splitDroppingTrailingEmpty("\n")
 
         for (i in stackTraceLines.indices) {
             val truncatedLine = truncateString(stackTraceLines[i], maxStackTraceLineLength, L, tag, null)

@@ -98,12 +98,13 @@ public class ModuleLog {
         logListener != null || consoleLoggingEnabled || messageFlow.subscriptionCount.value > 0
 
     /**
-     * Records a health check log code. A code recorded before the health check exists, for example
-     * by a call made before init or by init itself, is kept until the health check takes it.
+     * Records that the condition behind a health check log code happened [count] times. A code
+     * recorded before the health check exists, for example by a call made before init or by init
+     * itself, is kept until the health check takes it.
      */
-    internal fun trackLogCode(code: String) {
+    internal fun trackLogCode(code: String, count: Int = 1) {
         synchronized(pendingLogCodesLock) {
-            pendingLogCodeCounts[code] = (pendingLogCodeCounts[code] ?: 0) + 1
+            pendingLogCodeCounts[code] = (pendingLogCodeCounts[code] ?: 0) + count
         }
     }
 
