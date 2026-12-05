@@ -2,4 +2,4 @@
 // comes from the app's metric provider or from the SDK's own defaults.
 package ly.count.kmp.sdk
 
-internal actual fun createPlatformMetricProvider(context: PlatformContext): MetricProvider = object : MetricProvider {}
+internal actual fun createPlatformMetricProvider(context: PlatformContext, L: ModuleLog): MetricProvider = object : MetricProvider {}
