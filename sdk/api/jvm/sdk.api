@@ -9,6 +9,19 @@ public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
 	public final fun setMaxValueSizePicture (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 }
 
+public final class ly/count/kmp/sdk/DiskMetric {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/DiskMetric;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/DiskMetric;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/DiskMetric;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTotalMb ()Ljava/lang/String;
+	public final fun getUsedMb ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ly/count/kmp/sdk/LogMessage {
 	public fun <init> (Lly/count/kmp/sdk/ModuleLog$LogLevel;Ljava/lang/String;)V
 	public final fun component1 ()Lly/count/kmp/sdk/ModuleLog$LogLevel;
@@ -20,6 +33,34 @@ public final class ly/count/kmp/sdk/LogMessage {
 	public final fun getMessage ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/MetricProvider {
+	public fun getAppVersion ()Ljava/lang/String;
+	public fun getBatteryLevel ()Ljava/lang/String;
+	public fun getCarrier ()Ljava/lang/String;
+	public fun getCpu ()Ljava/lang/String;
+	public fun getDensity ()Ljava/lang/String;
+	public fun getDevice ()Ljava/lang/String;
+	public fun getDeviceType ()Ljava/lang/String;
+	public fun getDiskSpaces ()Lly/count/kmp/sdk/DiskMetric;
+	public fun getLocale ()Ljava/lang/String;
+	public fun getManufacturer ()Ljava/lang/String;
+	public fun getOS ()Ljava/lang/String;
+	public fun getOSVersion ()Ljava/lang/String;
+	public fun getOpenGL ()Ljava/lang/String;
+	public fun getOrientation ()Ljava/lang/String;
+	public fun getRamCurrent ()Ljava/lang/String;
+	public fun getRamTotal ()Ljava/lang/String;
+	public fun getResolution ()Ljava/lang/String;
+	public fun getRunningTime ()Ljava/lang/String;
+	public fun getStore ()Ljava/lang/String;
+	public fun getTimezoneOffset ()Ljava/lang/String;
+	public fun getTotalRAM ()Ljava/lang/String;
+	public fun hasHinge ()Ljava/lang/String;
+	public fun isMuted ()Ljava/lang/String;
+	public fun isOnline ()Ljava/lang/String;
+	public fun isRooted ()Ljava/lang/String;
 }
 
 public final class ly/count/kmp/sdk/ModuleLog {

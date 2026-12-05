@@ -1,6 +1,7 @@
 // Build script for the Countly Kotlin Multiplatform SDK library: its Android, JVM and iOS targets,
 // source sets and dependencies, public ABI validation and API documentation.
 
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
@@ -24,9 +25,19 @@ kotlin {
         withHostTest {
             isReturnDefaultValues = true
         }
+
+        compilerOptions {
+            // Interface methods with a body compile to JVM default methods only; the library has
+            // no callers built against a Kotlin version that needs DefaultImpls classes.
+            jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
+        }
     }
 
-    jvm()
+    jvm {
+        compilerOptions {
+            jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
+        }
+    }
     iosArm64()
     iosSimulatorArm64()
 

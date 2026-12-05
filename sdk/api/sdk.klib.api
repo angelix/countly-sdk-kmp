@@ -10,6 +10,34 @@ abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/Sa
     abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
 }
 
+abstract interface ly.count.kmp.sdk/MetricProvider { // ly.count.kmp.sdk/MetricProvider|null[0]
+    open fun getAppVersion(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getAppVersion|getAppVersion(){}[0]
+    open fun getBatteryLevel(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getBatteryLevel|getBatteryLevel(){}[0]
+    open fun getCarrier(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getCarrier|getCarrier(){}[0]
+    open fun getCpu(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getCpu|getCpu(){}[0]
+    open fun getDensity(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getDensity|getDensity(){}[0]
+    open fun getDevice(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getDevice|getDevice(){}[0]
+    open fun getDeviceType(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getDeviceType|getDeviceType(){}[0]
+    open fun getDiskSpaces(): ly.count.kmp.sdk/DiskMetric? // ly.count.kmp.sdk/MetricProvider.getDiskSpaces|getDiskSpaces(){}[0]
+    open fun getLocale(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getLocale|getLocale(){}[0]
+    open fun getManufacturer(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getManufacturer|getManufacturer(){}[0]
+    open fun getOS(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getOS|getOS(){}[0]
+    open fun getOSVersion(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getOSVersion|getOSVersion(){}[0]
+    open fun getOpenGL(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getOpenGL|getOpenGL(){}[0]
+    open fun getOrientation(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getOrientation|getOrientation(){}[0]
+    open fun getRamCurrent(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getRamCurrent|getRamCurrent(){}[0]
+    open fun getRamTotal(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getRamTotal|getRamTotal(){}[0]
+    open fun getResolution(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getResolution|getResolution(){}[0]
+    open fun getRunningTime(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getRunningTime|getRunningTime(){}[0]
+    open fun getStore(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getStore|getStore(){}[0]
+    open fun getTimezoneOffset(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getTimezoneOffset|getTimezoneOffset(){}[0]
+    open fun getTotalRAM(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.getTotalRAM|getTotalRAM(){}[0]
+    open fun hasHinge(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.hasHinge|hasHinge(){}[0]
+    open fun isMuted(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.isMuted|isMuted(){}[0]
+    open fun isOnline(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.isOnline|isOnline(){}[0]
+    open fun isRooted(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.isRooted|isRooted(){}[0]
+}
+
 final class ly.count.kmp.sdk/ConfigSdkInternalLimits { // ly.count.kmp.sdk/ConfigSdkInternalLimits|null[0]
     constructor <init>() // ly.count.kmp.sdk/ConfigSdkInternalLimits.<init>|<init>(){}[0]
 
@@ -20,6 +48,22 @@ final class ly.count.kmp.sdk/ConfigSdkInternalLimits { // ly.count.kmp.sdk/Confi
     final fun setMaxStackTraceLinesPerThread(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxStackTraceLinesPerThread|setMaxStackTraceLinesPerThread(kotlin.Int){}[0]
     final fun setMaxValueSize(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxValueSize|setMaxValueSize(kotlin.Int){}[0]
     final fun setMaxValueSizePicture(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxValueSizePicture|setMaxValueSizePicture(kotlin.Int){}[0]
+}
+
+final class ly.count.kmp.sdk/DiskMetric { // ly.count.kmp.sdk/DiskMetric|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // ly.count.kmp.sdk/DiskMetric.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val totalMb // ly.count.kmp.sdk/DiskMetric.totalMb|{}totalMb[0]
+        final fun <get-totalMb>(): kotlin/String // ly.count.kmp.sdk/DiskMetric.totalMb.<get-totalMb>|<get-totalMb>(){}[0]
+    final val usedMb // ly.count.kmp.sdk/DiskMetric.usedMb|{}usedMb[0]
+        final fun <get-usedMb>(): kotlin/String // ly.count.kmp.sdk/DiskMetric.usedMb.<get-usedMb>|<get-usedMb>(){}[0]
+
+    final fun component1(): kotlin/String // ly.count.kmp.sdk/DiskMetric.component1|component1(){}[0]
+    final fun component2(): kotlin/String // ly.count.kmp.sdk/DiskMetric.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): ly.count.kmp.sdk/DiskMetric // ly.count.kmp.sdk/DiskMetric.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/DiskMetric.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/DiskMetric.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ly.count.kmp.sdk/DiskMetric.toString|toString(){}[0]
 }
 
 final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
