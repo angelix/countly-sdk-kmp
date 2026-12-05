@@ -20,6 +20,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public static final field DEFAULT_NAME Ljava/lang/String;
 	public final fun consent ()Lly/count/kmp/sdk/ModuleConsent$Consent;
 	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
+	public final fun events ()Lly/count/kmp/sdk/ModuleEvents$Events;
 	public final fun getCOUNTLY_SDK_NAME ()Ljava/lang/String;
 	public final fun getCOUNTLY_SDK_VERSION_STRING ()Ljava/lang/String;
 	public final fun getInitialized ()Lkotlinx/coroutines/flow/StateFlow;
@@ -231,6 +232,25 @@ public final class ly/count/kmp/sdk/ModuleDeviceId$DeviceId {
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getType ()Lly/count/kmp/sdk/DeviceIdType;
 	public final fun setID (Ljava/lang/String;)V
+}
+
+public final class ly/count/kmp/sdk/ModuleEvents : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleEvents$Events {
+	public final fun cancelEvent (Ljava/lang/String;)Z
+	public final fun endEvent (Ljava/lang/String;)Z
+	public final fun endEvent (Ljava/lang/String;Ljava/util/Map;ID)Z
+	public final fun recordEvent (Ljava/lang/String;)V
+	public final fun recordEvent (Ljava/lang/String;I)V
+	public final fun recordEvent (Ljava/lang/String;ID)V
+	public final fun recordEvent (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun recordEvent (Ljava/lang/String;Ljava/util/Map;I)V
+	public final fun recordEvent (Ljava/lang/String;Ljava/util/Map;ID)V
+	public final fun recordEvent (Ljava/lang/String;Ljava/util/Map;IDD)V
+	public final fun recordPastEvent (Ljava/lang/String;Ljava/util/Map;IDDJ)V
+	public final fun recordPastEvent (Ljava/lang/String;Ljava/util/Map;J)V
+	public final fun startEvent (Ljava/lang/String;)Z
 }
 
 public final class ly/count/kmp/sdk/ModuleLog {

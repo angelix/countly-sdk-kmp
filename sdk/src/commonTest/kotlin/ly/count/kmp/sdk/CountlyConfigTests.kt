@@ -276,6 +276,8 @@ class CountlyConfigTests {
         assertNull(config.locationIpAddress)
         assertNull(config.providedUserProperties)
         assertNull(config.storageProvider)
+        assertNull(config.eventQueueProvider)
+        assertNull(config.safeEventIDGenerator)
         assertNull(config.healthTracker)
         assertNull(config.deviceInfo)
         assertNull(config.pcc)

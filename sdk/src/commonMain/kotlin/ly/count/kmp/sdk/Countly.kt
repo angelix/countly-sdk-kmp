@@ -67,6 +67,9 @@ public class Countly internal constructor() {
     internal var moduleDeviceId: ModuleDeviceId? = null
 
     @Volatile
+    internal var moduleEvents: ModuleEvents? = null
+
+    @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
 
     @Volatile
@@ -311,11 +314,22 @@ public class Countly internal constructor() {
             L.d("[Init] Custom event storage provider was provided")
         }
 
+        if (config.eventQueueProvider == null) {
+            config.eventQueueProvider = store
+        } else {
+            L.d("[Init] Custom event queue provider was provided")
+        }
+
         val queue = createConnectionQueue(config)
         if (config.requestQueueProvider == null) {
             config.requestQueueProvider = queue
         } else {
             L.d("[Init] Custom request queue provider was provided")
+        }
+
+        if (config.safeEventIDGenerator == null) {
+            //if we didn't override this for a test
+            config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
         }
 
         if (config.immediateRequestGenerator == null) {
@@ -355,15 +369,26 @@ public class Countly internal constructor() {
         val requestQueueModule = ModuleRequestQueue(this, config)
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
+        val eventsModule = ModuleEvents(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
+        moduleEvents = eventsModule
         moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
-        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, connectionTestModule, healthCheckModule, config.testModuleListener)
+        modules = listOfNotNull(
+            configurationModule,
+            requestQueueModule,
+            consentModule,
+            deviceIdModule,
+            eventsModule,
+            connectionTestModule,
+            healthCheckModule,
+            config.testModuleListener,
+        )
 
         //add missing providers
         val consentProvider = config.consentProvider!!
@@ -379,6 +404,12 @@ public class Countly internal constructor() {
         //field is still unset; fill it in here
         configurationModule.baseInfoProvider = config.baseInfoProvider!!
         consentModule.deviceIdProvider = deviceIdProvider
+        //no views module gives the view IDs, so events carry those of no view: empty, as before the first view starts
+        eventsModule.viewIdProvider = config.viewIdProvider ?: object : ViewIdProvider {
+            override fun getCurrentViewId(): String = ""
+
+            override fun getPreviousViewId(): String = ""
+        }
 
         L.setHealthChecker(healthTracker)
         //the logger has been capturing the SDK's own log lines since the first one, hand it what it needs to act on
@@ -919,6 +950,7 @@ public class Countly internal constructor() {
 
         moduleConsent = null
         moduleDeviceId = null
+        moduleEvents = null
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
@@ -1054,6 +1086,21 @@ public class Countly internal constructor() {
         }
 
         return moduleConsent!!.consentInterface!!
+    }
+
+    /**
+     * The events: custom events, past events and timed events.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun events(): ModuleEvents.Events {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing events")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing events")
+        }
+
+        return moduleEvents!!.eventsInterface
     }
 
     /**

@@ -1,7 +1,7 @@
 // Tests for the health check an instance sends once per init: when it is sent and when not, what it carries, how its
 // answer changes the counters, and that the counters are stored when the app stops. Ported from the module cases of
 // the Countly Android SDK's ModuleHealthCheckTests; its counter cases are HealthCheckCounterTests', and the cases that
-// count the calls of the session, event, view and crash features come with those modules.
+// count the calls of the session, view and crash features come with those modules.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,6 +33,10 @@ class ModuleHealthCheckTests {
     /** How many times the health check module's own counters counted the log code [code]. */
     private fun healthCode(countly: Countly, code: String): Int =
         countly.moduleHealthCheck!!.hCounter!!.snapshot().getJSONObject(HealthCheckCounter.requestKeyLogCodes).optInt(code)
+
+    /** How many times the health check module's own counters counted the [method] call of [area]. */
+    private fun usage(countly: Countly, area: String, method: String): Int =
+        countly.moduleHealthCheck!!.hCounter!!.snapshot().getJSONObject(HealthCheckCounter.requestKeyMethodUsage).optJSONObject(area)?.optInt(method) ?: 0
 
     /** Stores the counters a previous run left: 3 errors and 4 warnings. */
     private fun storePreviousCounters(config: CountlyConfig) {
@@ -70,6 +74,31 @@ class ModuleHealthCheckTests {
 
         countly.requestQueue().changeServerUrl(null)
         assertEquals(1, healthCode(countly, "e102"))
+        countly.events().recordEvent("counted_while_disabled")
+        assertEquals(1, usage(countly, "events", "record"))
+        countly.halt()
+    }
+
+    /**
+     * While an automatic crash is reported, the module's counters count nothing: no warning, error or log code, and
+     * no call of a feature.
+     */
+    @Test
+    fun stopRecordingForCrash_ignoresEveryCount() = runCountlyTest {
+        val countly = Countly().init(config())
+        val counter = countly.moduleHealthCheck!!.hCounter!!
+        counter.clearValues()
+
+        counter.stopRecordingForCrash()
+        counter.logWarning()
+        counter.logError()
+        counter.recordLogCode("w700")
+        countly.events().recordEvent("during_crash")
+
+        assertEquals(0L, counter.countLogWarning)
+        assertEquals(0L, counter.countLogError)
+        assertEquals(0, healthCode(countly, "w700"))
+        assertEquals(0, usage(countly, "events", "record"))
         countly.halt()
     }
 

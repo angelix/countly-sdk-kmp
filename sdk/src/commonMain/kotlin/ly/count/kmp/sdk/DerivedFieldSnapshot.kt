@@ -10,6 +10,7 @@ package ly.count.kmp.sdk
 internal class DerivedFieldSnapshot(config: CountlyConfig) {
     private val countlyStore = config.countlyStore
     private val storageProvider = config.storageProvider
+    private val eventQueueProvider = config.eventQueueProvider
     private val requestQueueProvider = config.requestQueueProvider
     private val eventProvider = config.eventProvider
     private val consentProvider = config.consentProvider
@@ -20,6 +21,7 @@ internal class DerivedFieldSnapshot(config: CountlyConfig) {
     private val healthTracker = config.healthTracker
     private val deviceInfo = config.deviceInfo
     private val immediateRequestGenerator = config.immediateRequestGenerator
+    private val safeEventIDGenerator = config.safeEventIDGenerator
 
     /** The device ID the developer set; the developer's later change between inits becomes the new one. */
     private var originalDeviceId: String? = config.deviceID
@@ -47,6 +49,7 @@ internal class DerivedFieldSnapshot(config: CountlyConfig) {
         }
         config.countlyStore = countlyStore
         config.storageProvider = storageProvider
+        config.eventQueueProvider = eventQueueProvider
         config.requestQueueProvider = requestQueueProvider
         config.eventProvider = eventProvider
         config.consentProvider = consentProvider
@@ -57,5 +60,6 @@ internal class DerivedFieldSnapshot(config: CountlyConfig) {
         config.healthTracker = healthTracker
         config.deviceInfo = deviceInfo
         config.immediateRequestGenerator = immediateRequestGenerator
+        config.safeEventIDGenerator = safeEventIDGenerator
     }
 }

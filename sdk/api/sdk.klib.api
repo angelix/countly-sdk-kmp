@@ -104,6 +104,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
 
     final fun consent(): ly.count.kmp.sdk/ModuleConsent.Consent // ly.count.kmp.sdk/Countly.consent|consent(){}[0]
     final fun deviceId(): ly.count.kmp.sdk/ModuleDeviceId.DeviceId // ly.count.kmp.sdk/Countly.deviceId|deviceId(){}[0]
+    final fun events(): ly.count.kmp.sdk/ModuleEvents.Events // ly.count.kmp.sdk/Countly.events|events(){}[0]
     final fun halt() // ly.count.kmp.sdk/Countly.halt|halt(){}[0]
     final fun hasBeenCalledOnStart(): kotlin/Boolean // ly.count.kmp.sdk/Countly.hasBeenCalledOnStart|hasBeenCalledOnStart(){}[0]
     final fun init(ly.count.kmp.sdk/CountlyConfig): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/Countly.init|init(ly.count.kmp.sdk.CountlyConfig){}[0]
@@ -237,6 +238,24 @@ final class ly.count.kmp.sdk/ModuleDeviceId : ly.count.kmp.sdk/ModuleBase { // l
         final fun getID(): kotlin/String // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.getID|getID(){}[0]
         final fun getType(): ly.count.kmp.sdk/DeviceIdType // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.getType|getType(){}[0]
         final fun setID(kotlin/String?) // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.setID|setID(kotlin.String?){}[0]
+    }
+}
+
+final class ly.count.kmp.sdk/ModuleEvents : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleEvents|null[0]
+    final inner class Events { // ly.count.kmp.sdk/ModuleEvents.Events|null[0]
+        final fun cancelEvent(kotlin/String): kotlin/Boolean // ly.count.kmp.sdk/ModuleEvents.Events.cancelEvent|cancelEvent(kotlin.String){}[0]
+        final fun endEvent(kotlin/String): kotlin/Boolean // ly.count.kmp.sdk/ModuleEvents.Events.endEvent|endEvent(kotlin.String){}[0]
+        final fun endEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int, kotlin/Double): kotlin/Boolean // ly.count.kmp.sdk/ModuleEvents.Events.endEvent|endEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int;kotlin.Double){}[0]
+        final fun recordEvent(kotlin/String) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String){}[0]
+        final fun recordEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+        final fun recordEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int){}[0]
+        final fun recordEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int, kotlin/Double) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int;kotlin.Double){}[0]
+        final fun recordEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int, kotlin/Double, kotlin/Double) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int;kotlin.Double;kotlin.Double){}[0]
+        final fun recordEvent(kotlin/String, kotlin/Int) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.Int){}[0]
+        final fun recordEvent(kotlin/String, kotlin/Int, kotlin/Double) // ly.count.kmp.sdk/ModuleEvents.Events.recordEvent|recordEvent(kotlin.String;kotlin.Int;kotlin.Double){}[0]
+        final fun recordPastEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int, kotlin/Double, kotlin/Double, kotlin/Long) // ly.count.kmp.sdk/ModuleEvents.Events.recordPastEvent|recordPastEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int;kotlin.Double;kotlin.Double;kotlin.Long){}[0]
+        final fun recordPastEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Long) // ly.count.kmp.sdk/ModuleEvents.Events.recordPastEvent|recordPastEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Long){}[0]
+        final fun startEvent(kotlin/String): kotlin/Boolean // ly.count.kmp.sdk/ModuleEvents.Events.startEvent|startEvent(kotlin.String){}[0]
     }
 }
 

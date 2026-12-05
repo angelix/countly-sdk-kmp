@@ -1,7 +1,8 @@
 // Tests for explicit storage mode, where the store keeps the request queue, event queue and health
 // check state in memory until it is told to write them to storage. Each test pairs a regular store
-// with an explicit-mode store over the same storage, so the regular one shows what was written.
-// Ported from the Countly Android SDK's CountlyStoreExplicitModeTests, on in-memory storage.
+// with an explicit-mode store over the same storage, so the regular one shows what was written; the
+// last one runs an instance in explicit mode over that storage. Ported from the Countly Android SDK's
+// CountlyStoreExplicitModeTests, on in-memory storage.
 package ly.count.kmp.sdk
 
 import kotlin.test.AfterTest
@@ -194,5 +195,61 @@ class CountlyStoreExplicitModeTests {
         assertContentEquals(arrayOf(), emStore.getEvents())
         assertEquals("", emStore.getHealthCheckCounterState())
         esWriteCacheToStorageValidateWrite(emStore, false)
+    }
+
+    /** Writes [countly]'s caches and checks whether it reported a write. The callback must be called. */
+    private fun esWriteCachesToPersistenceValidateWrite(countly: Countly, valueWritten: Boolean) {
+        var reported: Boolean? = null
+        countly.requestQueue().esWriteCachesToPersistence { writeWasPerformed -> reported = writeWasPerformed }
+        assertEquals(valueWritten, reported)
+    }
+
+    /**
+     * An instance in explicit mode keeps its recorded events, and the request made of them, in memory until its
+     * caches are written; a write with nothing new performs none.
+     */
+    @Test
+    fun basicFlow() = runCountlyTest {
+        assertEquals(0, store.getEvents().size)
+        assertEquals(0, store.getRequests().size)
+
+        val config = TestUtils.createBaseConfig(testScheduler).enableExplicitStorageMode()
+        config.storageOverride = storage
+        val countly = Countly().init(config)
+
+        esWriteCachesToPersistenceValidateWrite(countly, false) //this should perform no write
+
+        countly.events().recordEvent("aa")
+        countly.events().recordEvent("aabb")
+        countly.events().recordEvent("aabbcc")
+
+        assertEquals(0, store.getEvents().size)
+        assertEquals(0, store.getRequests().size)
+
+        countly.requestQueue().attemptToSendStoredRequests()
+
+        countly.events().recordEvent("2aabb")
+        countly.events().recordEvent("3aabbcc")
+
+        assertEquals(0, store.getEvents().size)
+        assertEquals(0, store.getRequests().size)
+
+        esWriteCachesToPersistenceValidateWrite(countly, true)
+        esWriteCachesToPersistenceValidateWrite(countly, false) //this should perform no write
+
+        assertEquals(2, store.getEvents().size)
+        assertEquals(1, store.getRequests().size)
+
+        countly.requestQueue().attemptToSendStoredRequests()
+
+        assertEquals(2, store.getEvents().size)
+        assertEquals(1, store.getRequests().size)
+
+        esWriteCachesToPersistenceValidateWrite(countly, true)
+        esWriteCachesToPersistenceValidateWrite(countly, false) //this should perform no write
+
+        assertEquals(0, store.getEvents().size)
+        assertEquals(2, store.getRequests().size)
+        countly.halt()
     }
 }

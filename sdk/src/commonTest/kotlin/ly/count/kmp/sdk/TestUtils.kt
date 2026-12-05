@@ -1,4 +1,4 @@
-// Values and helpers shared by many tests: event keys, request strings, requests too old to send, the
+// Values and helpers shared by many tests: event keys and event IDs, request strings, requests too old to send, the
 // decoding of a request's parameters, the config tests initialise the SDK with, and checks of the
 // queued requests.
 package ly.count.kmp.sdk
@@ -17,6 +17,7 @@ internal object TestUtils {
     const val commonDeviceId = "1234"
 
     val eKeys = arrayOf("eventKey1", "eventKey2", "eventKey3", "eventKey4", "eventKey5", "eventKey6", "eventKey7")
+    val eventIDVals = arrayOf("ide1", "ide2", "ide3", "ide4", "ide5", "ide6", "ide7", "ide8", "ide9", "ide10")
     val requestEntries = arrayOf("blah", "blah1", "blah2", "123", "456", "678", "890")
 
     /** Requests whose timestamps lie in September 2022. */

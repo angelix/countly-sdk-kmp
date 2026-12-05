@@ -1,8 +1,8 @@
 // Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
 // the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
 // the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
-// ModuleConfigurationTests; the cases that need the events, sessions, views, crashes, user profile or location
-// modules come with those modules, and the content cases with content.
+// ModuleConfigurationTests; the cases that need the sessions, views, crashes, user profile or location modules
+// come with those modules, and the content cases with content.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -1089,6 +1089,424 @@ class ModuleConfigurationTests {
         runCurrent()
 
         assertNull(store.getServerConfig())
+    }
+
+    // ================ Events ================
+
+    /** Initialises an instance with sessions left to the test, with the server's [settings] in use. */
+    private fun TestScope.initWithSettings(settings: ServerConfigBuilder): Countly {
+        answerSettings(settings.build())
+        val countly = Countly().init(config().enableManualSessionControl())
+        runCurrent()
+        return countly
+    }
+
+    private fun validateEventInRQ(countly: Countly, eventName: String, segmentation: Map<String, Any?>, idx: Int, rqCount: Int, eventIdx: Int, eventCount: Int) {
+        ModuleEventsTests.validateEventInRQ(countly, eventName, segmentation, idx = idx, rqCount = rqCount, eventIdx = eventIdx, eventCount = eventCount)
+    }
+
+    /** Order-independent variant: asserts the event is in the request's batch, whatever slot it occupies. */
+    private fun validateEventInRQByKey(countly: Countly, eventName: String, segmentation: Map<String, Any?>, idx: Int, rqCount: Int, eventCount: Int) {
+        ModuleEventsTests.validateEventInRQByKey(countly, eventName, segmentation, idx = idx, rqCount = rqCount, eventCount = eventCount)
+    }
+
+    /**
+     * Tests that the event queue size limit is properly enforced.
+     * Verifies that:
+     * 1. Events are queued until the size limit is reached
+     * 2. When limit is reached, events sent in a batch
+     * 3. New events queued after the batch sent
+     */
+    @Test
+    fun eventQueueSize() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().eventQueueSize(3))
+        TestUtils.assertQueueSizes(0, 0, countly)
+
+        countly.events().recordEvent("test_event")
+        TestUtils.assertQueueSizes(0, 1, countly)
+
+        countly.events().recordEvent("test_event_1")
+        TestUtils.assertQueueSizes(0, 2, countly)
+
+        countly.events().recordEvent("test_event_2")
+        TestUtils.assertQueueSizes(1, 0, countly)
+
+        countly.events().recordEvent("test_event_3")
+        TestUtils.assertQueueSizes(1, 1, countly)
+
+        validateEventInRQByKey(countly, "test_event", TestUtils.map(), 0, 1, 3)
+        validateEventInRQByKey(countly, "test_event_1", TestUtils.map(), 0, 1, 3)
+        validateEventInRQByKey(countly, "test_event_2", TestUtils.map(), 0, 1, 3)
+        countly.halt()
+    }
+
+    /**
+     * Tests that event blacklist properly blocks filtered events.
+     * Events in the blacklist should not be recorded.
+     */
+    @Test
+    fun eventFilter_blacklist_blocksFilteredEvents() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(setOf("blocked_event", "another_blocked"), false))
+
+        // Record a blocked event - should not be recorded
+        countly.events().recordEvent("blocked_event")
+        assertEquals(0, store.getEventQueueSize())
+
+        // Record another blocked event - should not be recorded
+        countly.events().recordEvent("another_blocked")
+        assertEquals(0, store.getEventQueueSize())
+
+        // Record an allowed event - should be recorded
+        countly.events().recordEvent("allowed_event")
+        assertEquals(1, store.getEventQueueSize())
+        assertTrue(store.getEvents()[0].contains("allowed_event"))
+
+        // Verify the filter state
+        assertFalse(countly.moduleConfiguration!!.getEventFilterList().isWhitelist)
+        assertTrue(countly.moduleConfiguration!!.getEventFilterList().filterList.contains("blocked_event"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that event whitelist only allows specified events.
+     * Only events in the whitelist should be recorded.
+     */
+    @Test
+    fun eventFilter_whitelist_onlyAllowsSpecifiedEvents() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(setOf("allowed_event", "another_allowed"), true))
+
+        // Record an allowed event - should be recorded
+        countly.events().recordEvent("allowed_event")
+        assertEquals(1, store.getEventQueueSize())
+
+        // Record another allowed event - should be recorded
+        countly.events().recordEvent("another_allowed")
+        assertEquals(2, store.getEventQueueSize())
+
+        // Record an event not in whitelist - should not be recorded
+        countly.events().recordEvent("not_in_whitelist")
+        assertEquals(2, store.getEventQueueSize())
+
+        assertFalse(store.getEvents()[0].contains("not_in_whitelist"))
+        assertFalse(store.getEvents()[1].contains("not_in_whitelist"))
+
+        // Verify the filter state
+        assertTrue(countly.moduleConfiguration!!.getEventFilterList().isWhitelist)
+        assertTrue(countly.moduleConfiguration!!.getEventFilterList().filterList.contains("allowed_event"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that an empty event filter allows all events.
+     * When no filter rules are defined, all events should pass through.
+     */
+    @Test
+    fun eventFilter_emptyFilter_allowsAllEvents() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(emptySet(), false))
+
+        // All events should be recorded with empty filter
+        countly.events().recordEvent("event_1")
+        assertEquals(1, store.getEventQueueSize())
+
+        countly.events().recordEvent("event_2")
+        assertEquals(2, store.getEventQueueSize())
+
+        countly.events().recordEvent("any_event")
+        assertEquals(3, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /**
+     * Tests that internal events bypass event filters.
+     * Internal SDK events like views should not be affected by event filters.
+     */
+    @Test
+    fun eventFilter_internalEventsNotAffected() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(setOf("[CLY]_view", "test_blocked"), false))
+
+        val initialQueueSize = store.getEventQueueSize()
+
+        // View events should still be recorded (internal events bypass filters)
+        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view", "visit", 1))
+        assertEquals(initialQueueSize + 1, store.getEventQueueSize())
+
+        // Custom blocked event should be blocked
+        countly.events().recordEvent("test_blocked")
+        assertEquals(initialQueueSize + 1, store.getEventQueueSize()) // Still same, blocked
+
+        assertTrue(store.getEvents()[initialQueueSize].contains("[CLY]_view"))
+        countly.halt()
+    }
+
+    /** Tests that segmentation blacklist removes filtered keys from event segmentation. */
+    @Test
+    fun segmentationFilter_blacklist_removesFilteredKeys() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().segmentationFilterList(setOf("blocked_key", "another_blocked"), false).eventQueueSize(1))
+
+        countly.events().recordEvent("test_event", TestUtils.map("blocked_key", "value1", "another_blocked", "value2", "allowed_key", "value3"))
+
+        // Verify only allowed_key is in the recorded event
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "test_event", TestUtils.map("allowed_key", "value3"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that segmentation whitelist only keeps specified keys. */
+    @Test
+    fun segmentationFilter_whitelist_onlyKeepsSpecifiedKeys() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().segmentationFilterList(setOf("allowed_key"), true).eventQueueSize(1))
+
+        countly.events().recordEvent("test_event", TestUtils.map("allowed_key", "value1", "not_allowed_1", "value2", "not_allowed_2", "value3"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "test_event", TestUtils.map("allowed_key", "value1"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that empty segmentation filter allows all keys. */
+    @Test
+    fun segmentationFilter_emptyFilter_allowsAllKeys() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().segmentationFilterList(emptySet(), false).eventQueueSize(1))
+
+        countly.events().recordEvent("test_event", TestUtils.map("key1", "value1", "key2", "value2"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "test_event", TestUtils.map("key1", "value1", "key2", "value2"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that event-specific segmentation blacklist only affects specified events. */
+    @Test
+    fun eventSegmentationFilter_blacklist_affectsSpecificEvents() = runCountlyTest {
+        val filterMap = mapOf("event1" to setOf("blocked_for_event1"))
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventSegmentationFilterMap(filterMap, false).eventQueueSize(1))
+
+        // For event1, blocked_for_event1 should be removed
+        countly.events().recordEvent("event1", TestUtils.map("blocked_for_event1", "value1", "allowed_key", "value2"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event1", TestUtils.map("allowed_key", "value2"), 0, 1, 0, 1)
+
+        // For event2, blocked_for_event1 should NOT be removed (filter only applies to event1)
+        countly.events().recordEvent("event2", TestUtils.map("blocked_for_event1", "value1", "other_key", "value2"))
+
+        assertEquals(2, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event2", TestUtils.map("blocked_for_event1", "value1", "other_key", "value2"), 1, 2, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that event-specific segmentation whitelist only keeps specified keys for that event. */
+    @Test
+    fun eventSegmentationFilter_whitelist_onlyKeepsSpecifiedKeysForEvent() = runCountlyTest {
+        val filterMap = mapOf("event1" to setOf("allowed_for_event1"))
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventSegmentationFilterMap(filterMap, true).eventQueueSize(1))
+
+        // For event1, only allowed_for_event1 should remain
+        countly.events().recordEvent("event1", TestUtils.map("allowed_for_event1", "value1", "not_allowed", "value2"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event1", TestUtils.map("allowed_for_event1", "value1"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that events without specific rules pass all segmentation. */
+    @Test
+    fun eventSegmentationFilter_noRulesForEvent_allowsAllSegmentation() = runCountlyTest {
+        val filterMap = mapOf("event1" to setOf("some_key"))
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventSegmentationFilterMap(filterMap, false).eventQueueSize(1))
+
+        // event2 has no rules, so all segmentation should pass
+        countly.events().recordEvent("event2", TestUtils.map("any_key", "value1", "any_other_key", "value2"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event2", TestUtils.map("any_key", "value1", "any_other_key", "value2"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests that both general segmentation filter and event-specific filter are applied. */
+    @Test
+    fun segmentationFilters_combined_bothFiltersApplied() = runCountlyTest {
+        val countly = initWithSettings(
+            ServerConfigBuilder().defaults()
+                .segmentationFilterList(setOf("general_blocked"), false)
+                .eventSegmentationFilterMap(mapOf("test_event" to setOf("event_specific_blocked")), false)
+                .eventQueueSize(1),
+        )
+
+        countly.events().recordEvent("test_event", TestUtils.map("general_blocked", "value1", "event_specific_blocked", "value2", "allowed_key", "value3"))
+
+        // Both general and event-specific blocked keys should be removed
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "test_event", TestUtils.map("allowed_key", "value3"), 0, 1, 0, 1)
+        countly.halt()
+    }
+
+    /** Tests filter behavior with special characters in event names. */
+    @Test
+    fun edgeCase_specialCharactersInEventName() = runCountlyTest {
+        val countly = initWithSettings(
+            ServerConfigBuilder().defaults().eventFilterList(setOf("event with spaces", "event-with-dashes", "event_with_underscores"), false),
+        )
+
+        // All should be blocked
+        countly.events().recordEvent("event with spaces")
+        assertEquals(0, store.getEventQueueSize())
+
+        countly.events().recordEvent("event-with-dashes")
+        assertEquals(0, store.getEventQueueSize())
+
+        countly.events().recordEvent("event_with_underscores")
+        assertEquals(0, store.getEventQueueSize())
+
+        // This should pass
+        countly.events().recordEvent("normal_event")
+        assertEquals(1, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /** Tests filter behavior with empty segmentation map. */
+    @Test
+    fun edgeCase_emptySegmentationMap() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().segmentationFilterList(setOf("some_key"), false).eventQueueSize(1))
+
+        // Record event with empty segmentation - should work fine
+        countly.events().recordEvent("test_event", TestUtils.map())
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        countly.halt()
+    }
+
+    /** Tests filter behavior with null segmentation. */
+    @Test
+    fun edgeCase_nullSegmentation() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().segmentationFilterList(setOf("some_key"), false).eventQueueSize(1))
+
+        // Record event with null segmentation - should work fine
+        countly.events().recordEvent("test_event")
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        countly.halt()
+    }
+
+    /** Tests that filter configuration update works during runtime. */
+    @Test
+    fun edgeCase_filterConfigurationRuntimeUpdate() = runCountlyTest {
+        // Start with no filters
+        var countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(emptySet(), false))
+
+        // Events should be allowed
+        countly.events().recordEvent("test_event")
+        assertEquals(1, store.getEventQueueSize())
+
+        // Reinitialize with filter
+        countly.halt()
+        store.clear() // Clear storage for fresh start
+
+        countly = initWithSettings(ServerConfigBuilder().defaults().eventFilterList(setOf("test_event"), false))
+
+        // Now event should be blocked
+        countly.events().recordEvent("test_event")
+        assertEquals(0, store.getEventQueueSize()) // 0 because blocked
+
+        // Different event should pass
+        countly.events().recordEvent("other_event")
+        assertEquals(1, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /** Tests multiple events with different filter rules applied correctly. */
+    @Test
+    fun edgeCase_multipleEventsWithDifferentFilters() = runCountlyTest {
+        val filterMap = mapOf("event1" to setOf("key_a"), "event2" to setOf("key_b"))
+        val countly = initWithSettings(ServerConfigBuilder().defaults().eventSegmentationFilterMap(filterMap, false).eventQueueSize(1))
+
+        // event1: key_a should be blocked, key_b allowed
+        countly.events().recordEvent("event1", TestUtils.map("key_a", "value", "key_b", "value"))
+
+        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event1", TestUtils.map("key_b", "value"), 0, 1, 0, 1)
+
+        // event2: key_b should be blocked, key_a allowed
+        countly.events().recordEvent("event2", TestUtils.map("key_a", "value", "key_b", "value"))
+
+        assertEquals(2, TestUtils.getCurrentRQ(countly).size)
+        validateEventInRQ(countly, "event2", TestUtils.map("key_a", "value"), 1, 2, 0, 1)
+        countly.halt()
+    }
+
+    /** A filter the server stops sending is turned off, instead of filtering with the last list. */
+    @Test
+    fun removedFilter_isTurnedOff() = runCountlyTest {
+        val config = config().enableManualSessionControl()
+        answerSettings(ServerConfigBuilder().eventFilterList(setOf("blocked_event"), false).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        countly.events().recordEvent("blocked_event")
+        assertEquals(0, store.getEventQueueSize())
+
+        answerSettings(ServerConfigBuilder().tracking(true).build())
+        fetchSettings(countly, config)
+        countly.events().recordEvent("blocked_event")
+        assertEquals(1, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /**
+     * Test a complete scenario where custom events are enabled first but disabled later. Internal events, a view
+     * event here, are not custom events and are recorded either way.
+     */
+    @Test
+    fun scenario_customEventTrackingDisabled() = runCountlyTest {
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithSettings(settings)
+
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getCustomEventTrackingEnabled())
+
+        // Record some events to verify tracking
+        countly.events().recordEvent("test_event")
+        assertEquals(1, store.getEventQueueSize())
+
+        // A view event is not blocked by custom event tracking
+        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view", "visit", 1))
+        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 view
+
+        // Update configuration to disable custom event tracking; stopping keeps the stored events for the next init
+        countly.stop()
+        countly = initWithSettings(settings.customEventTracking(false))
+
+        // Verify custom event tracking is disabled
+        assertFalse(countly.moduleConfiguration!!.getCustomEventTrackingEnabled())
+
+        // Try to record events - should be blocked
+        countly.events().recordEvent("blocked_event")
+        assertEquals(2, store.getEventQueueSize()) // 1 event + 1 view, no new events
+
+        countly.events().recordEvent(InternalEvents.viewEventKey, TestUtils.map("name", "test_view_1", "visit", 1))
+        assertEquals(3, store.getEventQueueSize())
+        countly.halt()
+    }
+
+    /** With tracking disabled, the store takes no event in, and counts w505. */
+    @Test
+    fun scenario_trackingDisabled() = runCountlyTest {
+        // Initial setup with all features enabled
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithSettings(settings)
+
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getTrackingEnabled())
+        countly.events().recordEvent("test_event")
+        assertEquals(1, store.getEventQueueSize())
+
+        // Properly cleanup before reinitializing with different config
+        countly.halt()
+        store.clear()
+
+        countly = initWithSettings(settings.tracking(false))
+        assertFalse(countly.moduleConfiguration!!.getTrackingEnabled())
+        countly.events().recordEvent("test_event")
+        assertEquals(0, store.getEventQueueSize()) // assert that no event is added when tracking disabled
+        assertEquals(1, TestUtils.logCode(countly, "w505"))
+        countly.halt()
     }
 
     private companion object {

@@ -40,6 +40,12 @@ public open class CountlyConfig() {
      */
     internal var storageProvider: StorageProvider? = null
 
+    /** The event queue recorded events join; the instance's store unless a test gives its own. */
+    internal var eventQueueProvider: EventQueueProvider? = null
+
+    /** Generates the ID of each recorded event; [Utils.safeRandomVal] unless a test gives its own. */
+    internal var safeEventIDGenerator: SafeIDGenerator? = null
+
     internal var eventProvider: EventProvider? = null
     internal var deviceIdProvider: DeviceIdProvider? = null
     internal var viewIdProvider: ViewIdProvider? = null
