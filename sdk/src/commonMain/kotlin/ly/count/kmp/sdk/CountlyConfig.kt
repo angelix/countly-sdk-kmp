@@ -62,6 +62,9 @@ public open class CountlyConfig() {
     /** What the SDK needs from the platform: the app's Context on Android, the storage directory on the JVM. */
     internal var platformContext: PlatformContext? = defaultPlatformContext()
 
+    /** The screen already in front when the app initialises the SDK; init hands it to the modules and clears it. */
+    internal var initialScreen: InitialScreen? = null
+
     /** Storage used in place of the platform's own, for tests. */
     internal var storageOverride: KeyValueStorage? = null
 

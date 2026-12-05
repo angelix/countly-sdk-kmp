@@ -23,6 +23,14 @@ internal actual fun createKeyValueStorage(context: PlatformContext, namespace: S
     }
 }
 
+/** Returns once every storage opened in this process has written every change so far to its file. */
+internal fun flushOpenStorages() {
+    val storages = synchronized(openStoragesLock) { openStorages.values.toList() }
+    for (storage in storages) {
+        storage.flush()
+    }
+}
+
 /** The file that keeps [namespace]'s state: `default.properties` for the default instance, `<namespace>.properties` otherwise. */
 internal fun storageFile(context: PlatformContext, namespace: String): File =
     File(context.storageDirectory, namespace.ifEmpty { "default" } + ".properties")

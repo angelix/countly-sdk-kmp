@@ -161,6 +161,12 @@ internal class CountlyStore(
         }
     }
 
+    /** Writes the explicit storage cache, then returns once storage holds every change made so far. */
+    fun flush() {
+        esWriteCacheToStorage(null)
+        storage.flush()
+    }
+
     override fun setServerConfig(config: String) {
         storage.putString(PREFERENCE_SERVER_CONFIG, config)
     }

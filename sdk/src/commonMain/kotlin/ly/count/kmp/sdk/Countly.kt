@@ -3,6 +3,7 @@
 // which the app reaches each feature. Init state and log lines are also offered as flows.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
@@ -39,7 +40,12 @@ public class Countly internal constructor() {
 
     internal var config: CountlyConfig? = null
     internal var connectionQueue: ConnectionQueue? = null
+
+    @Volatile
     internal var countlyStore: CountlyStore? = null
+
+    /** The device information this instance's init built; it notes whether the app is in the foreground. */
+    private var deviceInfo: DeviceInfo? = null
 
     /** Releases what the request queue sends through, once its processor has ended. */
     private var connectionQueueRelease: (() -> Unit)? = null
@@ -96,6 +102,13 @@ public class Countly internal constructor() {
     private var enableLogging = false
     private var loggingForcedOffForProduction = false
     private var calledAtLeastOnceOnStart = false
+
+    /** How many of the app's screens are started, as this instance counted them. */
+    private val activityCount = atomic(0)
+
+    /** Whether the platform reports the app's lifecycle to this instance by itself; the app's own calls are then ignored. */
+    @Volatile
+    private var lifecycleObservedAutomatically = false
 
     /** The dispatcher the instance's background work runs on, unless the config sets one. */
     private val ownBackgroundDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -308,6 +321,7 @@ public class Countly internal constructor() {
         }
         val deviceInfo = DeviceInfo(config.metricProviderOverride, createPlatformMetricProvider(context!!, L))
         config.deviceInfo = deviceInfo
+        this.deviceInfo = deviceInfo
 
         if (config.tamperingProtectionSalt != null) {
             L.d("[Init] Parameter tampering protection salt set")
@@ -406,6 +420,16 @@ public class Countly internal constructor() {
         sdkIsInitialised = true
         //AFTER THIS POINT THE SDK IS COUNTED AS INITIALISED
         initializedState.value = true
+
+        joinLifecycle(context!!, deviceInfo)
+
+        //the screen already in front when the SDK starts, for the modules that work with it
+        takeInitialScreen(config)?.let { screen ->
+            L.d("[Countly] Seeding modules with initial activity: [${screen.shortName}]")
+            for (module in modules) {
+                module.onInitialActivitySeeded(screen)
+            }
+        }
 
         L.i("[Init] About to call module 'initFinished'")
 
@@ -527,6 +551,201 @@ public class Countly internal constructor() {
     /** Whether the app's first activity start reached the instance. */
     public fun hasBeenCalledOnStart(): Boolean = calledAtLeastOnceOnStart
 
+    /**
+     * Joins the platform's lifecycle and starts the screen count: from the dispatcher's count when it is exact, else
+     * from whether the platform knows the app to be in the foreground.
+     */
+    private fun joinLifecycle(context: PlatformContext, deviceInfo: DeviceInfo) {
+        lifecycleObservedAutomatically = startPlatformLifecycle(context, L)
+        //taken in the same step as joining: this instance hears exactly the reports after the count
+        val exactStartedScreenCount = if (lifecycleObservedAutomatically) CountlyLifecycleDispatcher.register(this) else -1
+
+        if (exactStartedScreenCount >= 0) {
+            L.d("[Countly] Seeding the activity counter from the lifecycle dispatcher: [$exactStartedScreenCount] activities are started.")
+            //the dispatcher added the count to the counter while this instance joined
+            if (activityCount.value > 0) {
+                deviceInfo.inForeground()
+            }
+        } else if (appAtLeastStarted()) {
+            L.d("[Countly] SDK detects that the app is in the foreground. Increasing the activity counter and setting the foreground state.")
+            activityCount.incrementAndGet()
+            deviceInfo.inForeground()
+        }
+    }
+
+    /** How many of the app's screens are started, as this instance counted them. */
+    internal fun getActivityCount(): Int = activityCount.value
+
+    /** Adds the screens already started when this instance joined the lifecycle dispatcher. */
+    internal fun seedActivityCount(startedScreens: Int) {
+        activityCount.addAndGet(startedScreens)
+    }
+
+    /*
+     * The lifecycle reports the dispatcher passes on. Each one runs under the instance's lock and only while the
+     * instance is initialised, so a report never reaches an instance in the middle of its teardown or after it.
+     */
+
+    internal fun dispatchScreenStarted(screen: AppScreen?) = synchronized(lock) {
+        if (!sdkIsInitialised) {
+            return@synchronized
+        }
+        if (L.logEnabled()) {
+            L.d("[Countly] onActivityStarted, ${screen?.shortName}")
+        }
+        onStartInternal(screen)
+    }
+
+    internal fun dispatchScreenResumed(screen: AppScreen) = synchronized(lock) {
+        if (!sdkIsInitialised) {
+            return@synchronized
+        }
+        if (L.logEnabled()) {
+            L.d("[Countly] onActivityResumed, ${screen.shortName}")
+        }
+        for (module in modules) {
+            module.callbackOnActivityResumed(screen)
+        }
+    }
+
+    internal fun dispatchScreenStopped(screen: AppScreen?) = synchronized(lock) {
+        if (!sdkIsInitialised) {
+            return@synchronized
+        }
+        if (L.logEnabled()) {
+            L.d("[Countly] onActivityStopped, ${screen?.shortName}")
+        }
+        onStopInternal()
+        //a platform that names no screens reports only the count
+        if (screen != null) {
+            for (module in modules) {
+                module.callbackOnActivityStopped(screen)
+            }
+        }
+    }
+
+    internal fun dispatchScreenDestroyed(screen: AppScreen) = synchronized(lock) {
+        if (!sdkIsInitialised) {
+            return@synchronized
+        }
+        if (L.logEnabled()) {
+            L.d("[Countly] onActivityDestroyed, ${screen.shortName}")
+        }
+        for (module in modules) {
+            module.onActivityDestroyed(screen)
+        }
+    }
+
+    internal fun dispatchOrientationChanged(orientation: Int) = synchronized(lock) {
+        if (!sdkIsInitialised) {
+            return@synchronized
+        }
+        L.d("[Countly] ComponentCallbacks, onConfigurationChanged")
+        onConfigurationChangedInternal(orientation)
+    }
+
+    /** The app's own report that [screen] started, taken while the platform does not report the lifecycle. */
+    internal fun onStartFromApp(screen: AppScreen?) = synchronized(lock) {
+        if (acceptsLifecycleCallFromApp("onStart")) {
+            onStartInternal(screen)
+        }
+    }
+
+    /** The app's own report that a screen stopped, taken while the platform does not report the lifecycle. */
+    internal fun onStopFromApp() = synchronized(lock) {
+        if (acceptsLifecycleCallFromApp("onStop")) {
+            onStopInternal()
+        }
+    }
+
+    /** The app's own report that the orientation changed, taken while the platform does not report the lifecycle. */
+    internal fun onConfigurationChangedFromApp(orientation: Int) = synchronized(lock) {
+        if (acceptsLifecycleCallFromApp("onConfigurationChanged")) {
+            onConfigurationChangedInternal(orientation)
+        }
+    }
+
+    /** Whether the app's own lifecycle call [caller] is taken: after init, and only when the platform reports none. */
+    private fun acceptsLifecycleCallFromApp(caller: String): Boolean {
+        if (!isInitialized()) {
+            L.w("init must be called before $caller")
+            L.trackLogCode("w101")
+            return false
+        }
+
+        if (lifecycleObservedAutomatically) {
+            L.w("Manual calls to '$caller' will be ignored since the application class ir provided. SDK will handle these callbacks automatically")
+            L.trackLogCode("w740")
+            return false
+        }
+        return true
+    }
+
+    /** Counts the start of [screen] and tells every module, with the count after it. Called under [lock]. */
+    private fun onStartInternal(screen: AppScreen?) {
+        if (L.logEnabled()) {
+            val screenName = screen?.shortName ?: "NULL ACTIVITY PROVIDED"
+            L.d("Countly onStartInternal called, name:[$screenName], [${activityCount.value}] -> [${activityCount.value + 1}] activities now open")
+        }
+
+        val startedCount = activityCount.incrementAndGet()
+
+        deviceInfo?.inForeground()
+
+        for (module in modules) {
+            module.onActivityStarted(screen, startedCount)
+        }
+
+        calledAtLeastOnceOnStart = true
+    }
+
+    /** Counts a stop and tells every module, with the count after it; a stop with nothing started is ignored. Called under [lock]. */
+    private fun onStopInternal() {
+        L.d("Countly onStopInternal called, [${activityCount.value}] -> [${activityCount.value - 1}] activities now open")
+
+        val startedCount = activityCount.decrementAndGet()
+        if (startedCount < 0) {
+            activityCount.incrementAndGet()
+            L.e("must call onStart before onStop")
+            return
+        }
+
+        //a screen stops only after the one replacing it started, so the app leaves the foreground with the last one
+        if (startedCount == 0) {
+            deviceInfo?.inBackground()
+        }
+
+        for (module in modules) {
+            module.onActivityStopped(startedCount)
+        }
+    }
+
+    /** Tells every module that the orientation changed to [orientation]. Called under [lock]. */
+    private fun onConfigurationChangedInternal(orientation: Int) {
+        L.i("Calling [onConfigurationChangedInternal]")
+
+        for (module in modules) {
+            module.onConfigurationChanged(orientation)
+        }
+    }
+
+    /**
+     * Writes what this instance holds only in memory to its storage, as the process ends. Sends nothing, and takes no
+     * lock of the instance: the thread ending the process may hold it.
+     */
+    internal fun saveForExit() {
+        val store = countlyStore
+        if (store == null || !isInitialized()) {
+            return
+        }
+
+        try {
+            store.flush()
+        } catch (t: Throwable) {
+            L.w("[Countly] saveForExit, failed to write the state to storage, [$t]")
+        }
+    }
+
     /** Applies settings that changed in the behavior settings to the instance and tells every module. */
     internal fun onSdkConfigurationChanged(config: CountlyConfig) = synchronized(lock) {
         L.i("[Countly] onSdkConfigurationChanged")
@@ -615,6 +834,9 @@ public class Countly internal constructor() {
     }
 
     private fun tearDown(clearStoredData: Boolean) = synchronized(lock) {
+        //lifecycle reports from now on no longer reach this instance, and the dispatcher no longer holds it
+        CountlyLifecycleDispatcher.deregister(this)
+
         L.i("Halting Countly!" + if (clearStoredData) " Stored data will be cleared." else " Stored data is kept.")
 
         if (!clearStoredData) {
@@ -645,6 +867,7 @@ public class Countly internal constructor() {
         connectionQueue = null
         connectionQueueRelease = null
 
+        activityCount.value = 0
         calledAtLeastOnceOnStart = false
 
         for (module in modules) {
@@ -882,6 +1105,14 @@ public class Countly internal constructor() {
 
         /** The names of the registered instances. */
         public fun listInstances(): List<String> = synchronized(registryLock) { instances.keys.toList() }
+
+        /** Writes what every initialised instance holds only in memory to its storage, as the process ends. */
+        internal fun saveAllForExit() {
+            val all = synchronized(registryLock) { instances.values.toList() }
+            for (instance in all) {
+                instance.saveForExit()
+            }
+        }
 
         /** Halts every registered instance, erasing what each stored. */
         public fun haltAllInstances() {

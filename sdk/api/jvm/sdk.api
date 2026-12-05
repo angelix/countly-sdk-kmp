@@ -116,6 +116,11 @@ public final class ly/count/kmp/sdk/CountlyConfig_jvmKt {
 	public static final fun setStorageDirectory (Lly/count/kmp/sdk/CountlyConfig;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 }
 
+public final class ly/count/kmp/sdk/Countly_jvmKt {
+	public static final fun onStart (Lly/count/kmp/sdk/Countly;)V
+	public static final fun onStop (Lly/count/kmp/sdk/Countly;)V
+}
+
 public final class ly/count/kmp/sdk/DeviceIdState {
 	public fun <init> (Ljava/lang/String;Lly/count/kmp/sdk/DeviceIdType;)V
 	public final fun component1 ()Ljava/lang/String;

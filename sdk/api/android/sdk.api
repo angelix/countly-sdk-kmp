@@ -116,6 +116,14 @@ public final class ly/count/kmp/sdk/CountlyConfig_androidKt {
 	public static final fun CountlyConfig (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun setApplication (Lly/count/kmp/sdk/CountlyConfig;Landroid/app/Application;)Lly/count/kmp/sdk/CountlyConfig;
 	public static final fun setContext (Lly/count/kmp/sdk/CountlyConfig;Landroid/content/Context;)Lly/count/kmp/sdk/CountlyConfig;
+	public static final fun setInitialActivity (Lly/count/kmp/sdk/CountlyConfig;Landroid/app/Activity;)Lly/count/kmp/sdk/CountlyConfig;
+}
+
+public final class ly/count/kmp/sdk/Countly_androidKt {
+	public static final fun applicationOnCreate (Lly/count/kmp/sdk/Countly$Companion;)V
+	public static final fun onConfigurationChanged (Lly/count/kmp/sdk/Countly;Landroid/content/res/Configuration;)V
+	public static final fun onStart (Lly/count/kmp/sdk/Countly;Landroid/app/Activity;)V
+	public static final fun onStop (Lly/count/kmp/sdk/Countly;)V
 }
 
 public final class ly/count/kmp/sdk/DeviceIdState {

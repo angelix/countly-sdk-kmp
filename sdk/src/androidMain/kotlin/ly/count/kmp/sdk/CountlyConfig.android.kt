@@ -1,7 +1,8 @@
 // Android settings of the SDK's config: the constructors and setters that give the SDK the app's
-// Context or its Application.
+// Context, its Application, or the activity already started when the SDK is initialised.
 package ly.count.kmp.sdk
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 
@@ -45,5 +46,19 @@ public fun CountlyConfig.setContext(context: Context): CountlyConfig {
  */
 public fun CountlyConfig.setApplication(application: Application): CountlyConfig {
     platformContext = PlatformContext(platformContext?.explicitContext, application)
+    return this
+}
+
+/**
+ * Set the initial activity reference for SDK initialization.
+ * This is needed for frameworks like Flutter and React Native where the host activity
+ * is already started before the SDK registers its lifecycle callbacks.
+ * Init hands it to the modules unless it is finishing, and clears it from the config.
+ *
+ * @param activity the current foreground activity
+ * @return Returns the same config object for convenient linking
+ */
+public fun CountlyConfig.setInitialActivity(activity: Activity): CountlyConfig {
+    initialScreen = InitialScreen(activity)
     return this
 }
