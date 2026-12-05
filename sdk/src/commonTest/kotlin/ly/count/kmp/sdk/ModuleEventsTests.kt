@@ -1,9 +1,10 @@
 // Tests for recording events: each overload of the public calls, timed events, the consent each event needs, which
 // internal events send the event queue at once, the internal limits and the supported segmentation values, visibility
-// tracking, the view IDs events carry and the previous event's name. Ported from the Countly Android SDK's ModuleEventsTests: where upstream verified calls on a mocked
-// event provider or event queue, these read the events the store holds and the requests it queues. Upstream's two
-// scenarios of view and event names start views and come with the views module. The companion's checks of a
-// recorded event are shared with the tests of the modules that record events of their own.
+// tracking, the view IDs events carry and the previous event's name. Ported from the Countly Android SDK's
+// ModuleEventsTests: where upstream verified calls on a mocked event provider or event queue, these read the events the
+// store holds and the requests it queues. Upstream's two scenarios of view and event names start views and come with
+// the views module. The companion's checks of a recorded event are shared with the tests of the modules that record
+// events of their own.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher

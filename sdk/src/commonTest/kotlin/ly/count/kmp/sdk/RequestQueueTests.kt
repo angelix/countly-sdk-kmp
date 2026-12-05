@@ -1,6 +1,6 @@
-// Tests for the request queue module: replacing and dropping requests by app key, flushing the queues, direct
-// requests and their restricted keys, and the metrics request. Ported from the Countly Android SDK's
-// RequestQueueTests; the event and timed event cases come with the events module.
+// Tests for the request queue module: replacing and dropping requests by app key, flushing the queues and what a
+// flush leaves, direct requests and their restricted keys, and the metrics request. Ported from the Countly Android
+// SDK's RequestQueueTests.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.TestScope
@@ -94,13 +94,27 @@ class RequestQueueTests {
     fun testFlushQueues_clearsRequestAndEventQueues() = runCountlyTest {
         val countly = initCountly()
         countly.requestQueue().addDirectRequest(mapOf("flush_marker" to "before_flush"))
-        val instant = UtilsTime.getCurrentInstant()
-        countly.countlyStore!!.recordEventToEventQueue("event_before_flush", null, 1, 0.0, 0.0, instant.timestampMs, instant.hour, instant.dow, null, null, null, null)
+        countly.events().recordEvent("event_before_flush")
         TestUtils.assertQueueSizes(1, 1, countly)
 
         countly.requestQueue().flushQueues()
 
         TestUtils.assertQueueSizes(0, 0, countly)
+        countly.halt()
+    }
+
+    /** flushQueues leaves started timed events alone, so a timed event started before the flush is recorded when it ends. */
+    @Test
+    fun testFlushQueues_keepsStartedTimedEvents() = runCountlyTest {
+        val countly = initCountly()
+        countly.events().startEvent("timed_event")
+
+        countly.requestQueue().flushQueues()
+        countly.events().endEvent("timed_event")
+
+        val events = countly.countlyStore!!.getEventList()
+        assertEquals(1, events.size)
+        assertEquals("timed_event", events[0].key)
         countly.halt()
     }
 
