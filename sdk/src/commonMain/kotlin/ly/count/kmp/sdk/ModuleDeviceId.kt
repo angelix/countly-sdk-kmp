@@ -171,12 +171,19 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         //follow-up work a missing module owned is dropped.
         val requestQueueModule = _cly.moduleRequestQueue
         val consentModule = _cly.moduleConsent
+        val configurationModule = _cly.moduleConfiguration
 
         //force flush events so that they are associated correctly
         if (requestQueueModule != null) {
             requestQueueModule.sendEventsIfNeeded(true)
         } else {
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the request queue module is gone, not flushing events")
+        }
+
+        if (configurationModule != null) {
+            configurationModule.stopLogGatheringForDeviceIdChange()
+        } else {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the configuration module is gone, not stopping log gathering")
         }
 
         //remove all consent

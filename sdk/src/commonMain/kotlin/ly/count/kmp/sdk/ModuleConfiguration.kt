@@ -3,7 +3,8 @@
 // else the ones given at init through setSDKBehaviorSettings. The settings are fetched at init, every update interval,
 // and on the first screen start once the interval has passed. They are validated, their supported part is stored,
 // each value is resolved onto this instance (never onto the shared config), and the instance hears when a value
-// changes. The settings answer also says whether the server reads compressed request bodies.
+// changes. The settings answer also says whether the server reads compressed request bodies, and its log gathering
+// directive whether this device gathers the SDK's own log lines for the server; only a live answer decides that.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -61,6 +62,12 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     var currentVDropAgeHours: Int = config.dropAgeHours
     var currentVRequiresConsent: Boolean = config.shouldRequireConsent
 
+    // LOG GATHERING ('lg', read from the top level object of a live answer, never from the inner 'c')
+    var currentVLogGatheringState: LogGatheringState = LogGatheringState.UNDECIDED
+    var currentVLogGatheringId: String? = null
+    var currentVLogGatheringLevels: String = logGatheringAllLevels
+    var currentVLogGatheringBatchSize: Int = logGatheringDefaultBatchSize
+
     // SERVER CONFIGURATION PARAMS
     var serverConfigUpdateInterval: Int = serverConfigUpdateIntervalDefault // in hours
 
@@ -106,7 +113,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         loadConfigFromStorage(config.sdkBehaviorSettings)
 
         //update the config variables according to the new state
-        updateConfigVariables(config)
+        updateConfigVariables(config, null, true)
     }
 
     override fun initFinished(config: CountlyConfig) {
@@ -225,9 +232,20 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     private fun extractInt(key: String, sb: StringBuilder, currentValue: Int?, fallbackValue: Int, validator: ConfigurationValueValidator<Int>): Int =
         extractValue(key, sb, currentValue, fallbackValue, { it as? Int }, validator)
 
-    /** Resolves every setting from the settings in use and tells the instance when any of them changed. */
-    private fun updateConfigVariables(clyConfig: CountlyConfig) {
-        L.v("[ModuleConfiguration] updateConfigVariables")
+    /**
+     * Resolves every setting from the settings in use and tells the instance when any of them changed. Only a live
+     * answer decides the log gathering directive: [serverResponse] is that answer, null when the settings were restored
+     * from storage or given at init, and [decidesLogGathering] is false for an answer requested for another device ID,
+     * which decides nothing about gathering.
+     */
+    private fun updateConfigVariables(clyConfig: CountlyConfig, serverResponse: JSONObject?, decidesLogGathering: Boolean) {
+        L.v("[ModuleConfiguration] updateConfigVariables, from server response:[${serverResponse != null}]")
+
+        //the directive is a top level key read off the live answer itself, so it applies even when the inner 'c'
+        //object was rejected and nothing was stored
+        if (decidesLogGathering) {
+            updateLogGatheringDirective(serverResponse)
+        }
 
         val configuration = latestRetrievedConfiguration ?: return
 
@@ -517,7 +535,8 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
      * "networking":false,
      * "rqs":1001
      * },
-     * "gzip":true
+     * "gzip":true,
+     * "lg":{"e":true,"i":"gatherId","l":"ewidv","b":100}
      * }
      */
     fun fetchConfigFromServer(config: CountlyConfig) {
@@ -530,6 +549,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         if (deviceIdProvider.isTemporaryIdEnabled()) {
             //temporary id mode enabled, abort
             L.d("[ModuleConfiguration] fetchConfigFromServer, fetch config from the server is aborted, temporary device ID mode is set")
+            decideLogGatheringOffIfUndecided("temporary device ID mode, no server response this run")
             return
         }
 
@@ -538,16 +558,27 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         val cp = requestQueueProvider.createConnectionProcessor()
         val requestedForAppKey = baseInfoProvider.getAppKey()
         val requestedFromServerUrl = baseInfoProvider.getServerURL()
+        val requestedForDeviceId = deviceIdProvider.getDeviceId()
 
         immediateRequestGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, true, { checkResponse ->
-            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl)
+            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId)
         }, L)
     }
 
-    /** Applies and stores the settings [checkResponse] answers a request asked with [requestedForAppKey] and [requestedFromServerUrl]. */
-    private fun onServerConfigAnswer(checkResponse: JSONObject?, config: CountlyConfig, requestedForAppKey: String, requestedFromServerUrl: String) {
+    /**
+     * Applies and stores the settings [checkResponse] answers a request asked with [requestedForAppKey] and
+     * [requestedFromServerUrl], for the device ID [requestedForDeviceId].
+     */
+    private fun onServerConfigAnswer(
+        checkResponse: JSONObject?,
+        config: CountlyConfig,
+        requestedForAppKey: String,
+        requestedFromServerUrl: String,
+        requestedForDeviceId: String,
+    ) {
         if (checkResponse == null) {
             L.d("[ModuleConfiguration] Not possible to retrieve configuration data. Probably due to lack of connection to the server")
+            decideLogGatheringOffIfUndecided("server config fetch failed")
             return
         }
 
@@ -568,8 +599,144 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             L.d("[ModuleConfiguration] fetchConfigFromServer, the server " + (if (gzipAccepted) "reads" else "does not say it reads") + " compressed request bodies")
         }
 
+        //a gather is armed for the device the request was made for, not for whoever the device ID is by now
+        val sameDevice = requestedForDeviceId == deviceIdProvider.getDeviceId()
+        if (!sameDevice) {
+            L.d("[ModuleConfiguration] fetchConfigFromServer, the device ID changed since the request, its log gathering directive is ignored")
+        }
+
         saveAndStoreDownloadedConfig(checkResponse)
-        updateConfigVariables(config)
+        updateConfigVariables(config, checkResponse, sameDevice)
+
+        if (!sameDevice && currentVLogGatheringState == LogGatheringState.UNDECIDED) {
+            L.d("[ModuleConfiguration] fetchConfigFromServer, log gathering is still undecided, fetching again for the current device ID")
+            fetchConfigFromServer(config)
+        }
+    }
+
+    // LOG GATHERING
+
+    /**
+     * Applies the top level 'lg' directive of a live answer, shaped {"e":false} or {"e":true,"i":id,"l":"ewidv","b":100}.
+     * Only a live answer decides: a stored directive leaves the SDK undecided, while an answer without a usable 'lg'
+     * and disabled settings requests decide gathering off. [serverResponse] is null on the storage and init path.
+     */
+    private fun updateLogGatheringDirective(serverResponse: JSONObject?) {
+        readLogGatheringDirective(serverResponse)
+        L.applyLogGatheringDirective(if (serverResponse == null) "init" else "server response")
+    }
+
+    /** Decides the log gathering state, see [updateLogGatheringDirective] for the rules. */
+    private fun readLogGatheringDirective(serverResponse: JSONObject?) {
+        if (serverConfigRequestsDisabled) {
+            //without settings requests no directive can ever arrive or be renewed, so nothing can ever be gathered.
+            //That is a decision, and it spares the logger a buffer that would never be adopted
+            L.d("[ModuleConfiguration] readLogGatheringDirective, SDK behaviour settings requests are disabled, log gathering can never be armed")
+            setLogGatheringOff()
+            return
+        }
+
+        if (serverResponse == null) {
+            //a stored directive decides nothing, a run only ever uploads the lines it gathered itself
+            L.d("[ModuleConfiguration] readLogGatheringDirective, not a server response, log gathering stays undecided")
+            return
+        }
+
+        val directive = serverResponse.optJSONObject(keyRLogGathering)
+        if (directive == null) {
+            //the server has spoken and it sent no usable directive, that decides gathering off
+            L.d("[ModuleConfiguration] readLogGatheringDirective, server response had no usable '$keyRLogGathering', log gathering is off")
+            setLogGatheringOff()
+            return
+        }
+
+        if (directive.opt(keyLGEnabled) != true) {
+            L.d("[ModuleConfiguration] readLogGatheringDirective, directive says log gathering is off")
+            setLogGatheringOff()
+            return
+        }
+
+        val gatherId = (directive.opt(keyLGId) as? String)?.trim().orEmpty()
+        if (gatherId.isEmpty()) {
+            //without the id the server would reject every uploaded batch, so this is not a usable directive
+            L.d("[ModuleConfiguration] readLogGatheringDirective, directive enables log gathering but carries no usable '$keyLGId', log gathering is off")
+            setLogGatheringOff()
+            return
+        }
+
+        currentVLogGatheringState = LogGatheringState.GATHERING
+        currentVLogGatheringId = gatherId
+        currentVLogGatheringLevels = sanitizeLogGatheringLevels(directive.opt(keyLGLevels))
+        currentVLogGatheringBatchSize = sanitizeLogGatheringBatchSize(directive.opt(keyLGBatchSize))
+        L.d("[ModuleConfiguration] readLogGatheringDirective, log gathering is on, id:[$currentVLogGatheringId], levels:[$currentVLogGatheringLevels], batch size:[$currentVLogGatheringBatchSize]")
+    }
+
+    /**
+     * A gather belongs to the user it was armed for, so a device ID change without merge ends it: what is gathered goes
+     * out under the current device ID, the rest is dropped, and only a later server answer can arm the next user.
+     * Lines captured while still undecided are dropped as well, a directive arriving later must not adopt them.
+     */
+    fun stopLogGatheringForDeviceIdChange() {
+        if (currentVLogGatheringState == LogGatheringState.NOT_GATHERING) {
+            return
+        }
+
+        L.flushGatheredLogsBeforeDeviceIdChange()
+        setLogGatheringOff()
+        L.applyLogGatheringDirective("device ID changed without merge")
+    }
+
+    /** No answer can arrive this run (a failed fetch, temporary device ID mode), which decides against gathering. */
+    private fun decideLogGatheringOffIfUndecided(reason: String) {
+        if (currentVLogGatheringState == LogGatheringState.UNDECIDED) {
+            L.d("[ModuleConfiguration] decideLogGatheringOffIfUndecided, $reason, log gathering is off")
+            setLogGatheringOff()
+            L.applyLogGatheringDirective(reason)
+        }
+    }
+
+    private fun setLogGatheringOff() {
+        currentVLogGatheringState = LogGatheringState.NOT_GATHERING
+        currentVLogGatheringId = null
+        currentVLogGatheringLevels = logGatheringAllLevels
+        currentVLogGatheringBatchSize = logGatheringDefaultBatchSize
+    }
+
+    /**
+     * Keeps only the level characters this SDK knows, in the order the server sent them, without duplicates. Falls
+     * back to every level when the value is missing, not a string, or has nothing usable left after filtering.
+     */
+    private fun sanitizeLogGatheringLevels(levelsRaw: Any?): String {
+        if (levelsRaw !is String) {
+            return logGatheringAllLevels
+        }
+
+        val filtered = StringBuilder()
+        for (character in levelsRaw) {
+            val level = character.lowercaseChar()
+            if (level in logGatheringAllLevels && level !in filtered) {
+                filtered.append(level)
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            L.d("[ModuleConfiguration] sanitizeLogGatheringLevels, no usable level in [$levelsRaw], falling back to [$logGatheringAllLevels]")
+            return logGatheringAllLevels
+        }
+
+        return filtered.toString()
+    }
+
+    /**
+     * Clamps the batch size into [logGatheringMinBatchSize, logGatheringMaxBufferedLines], falling back to
+     * [logGatheringDefaultBatchSize] when the value is missing or not a number.
+     */
+    private fun sanitizeLogGatheringBatchSize(batchSizeRaw: Any?): Int {
+        if (batchSizeRaw !is Number) {
+            return logGatheringDefaultBatchSize
+        }
+
+        return batchSizeRaw.toInt().coerceIn(logGatheringMinBatchSize, logGatheringMaxBufferedLines)
     }
 
     /** Fetches the settings when the update interval has passed since the last fetch; nothing before the first fetch. */
@@ -646,6 +813,28 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
 
     override fun getEventSegmentationFilterList(): ConfigurationProvider.FilterList<Map<String, Set<String>>> = currentVEventSegmentationFilterList
 
+    override fun getLogGatheringState(): LogGatheringState = currentVLogGatheringState
+
+    override fun getLogGatheringId(): String? = currentVLogGatheringId
+
+    override fun getLogGatheringLevels(): String = currentVLogGatheringLevels
+
+    override fun getLogGatheringBatchSize(): Int = currentVLogGatheringBatchSize
+
+    /**
+     * Whether this device gathers the SDK's log lines, as the top level 'lg' directive decides.
+     * UNDECIDED: no directive has been seen yet, so it is not known whether this device should gather logs. Only
+     * stored (or developer provided) settings leave the SDK here.
+     * GATHERING: a directive with 'e' true and a usable gather id was received.
+     * NOT_GATHERING: a server answer decided against gathering: it carried no 'lg', an unusable one, or one with 'e'
+     * false. Disabled settings requests land here too, because then no answer can ever arrive.
+     */
+    enum class LogGatheringState {
+        UNDECIDED,
+        GATHERING,
+        NOT_GATHERING,
+    }
+
     companion object {
         //config keys
         const val keyRTracking = "tracking"
@@ -702,6 +891,20 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
 
         /** The top level keys of the settings that this SDK supports. Anything else next to them is ignored. */
         val supportedTopLevelKeys: Set<String> = setOf(keyRVersion, keyRTimestamp, keyRConfig, keyRLogGathering, keyRContentTriggers)
+
+        //keys inside the 'lg' log gathering directive
+        const val keyLGEnabled = "e"
+        const val keyLGId = "i"
+        const val keyLGLevels = "l"
+        const val keyLGBatchSize = "b"
+
+        //log gathering bounds and defaults
+        const val logGatheringAllLevels = "ewidv"
+        const val logGatheringDefaultBatchSize = 100
+        const val logGatheringMinBatchSize = 10
+
+        //buffer ceiling, and so the largest batch the server may ask for: a bigger batch would never fill
+        const val logGatheringMaxBufferedLines = 500
 
         //defaults of the settings that no CountlyConfig option sets, a setting the server does not send goes back to these
         const val bomAcceptedTimeoutSecondsDefault = 10

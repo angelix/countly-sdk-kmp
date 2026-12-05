@@ -1,7 +1,7 @@
 // Builds SDK behavior settings the way the Countly server sends them, for tests: the version, the timestamp and the
 // inner settings object 'c', with any top level keys next to it. It also checks an instance against the settings it
 // built. Ported from the Countly Android SDK's ServerConfigBuilder; the content keys can be built, so that a test can
-// send them, but the content settings are not checked, and the log gathering directive comes with log gathering.
+// send them, but the content settings are not checked. The log gathering directive 'lg' is built next to 'c'.
 package ly.count.kmp.sdk
 
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRAutomaticCrashReporting
@@ -27,8 +27,13 @@ import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLimitKeyLength
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLimitSegValues
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLimitTraceLength
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLimitTraceLine
+import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyLGBatchSize
+import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyLGEnabled
+import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyLGId
+import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyLGLevels
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLimitValueSize
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLocationTracking
+import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLogGathering
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRLogging
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRNetworking
 import ly.count.kmp.sdk.ModuleConfiguration.Companion.keyRRefreshContentZone
@@ -157,6 +162,28 @@ internal class ServerConfigBuilder {
      * this SDK does not support, to build an answer the SDK has to tolerate.
      */
     fun topLevelKey(key: String, value: Any) = apply { topLevelKeys[key] = value }
+
+    /** The top level 'lg' directive that tells this device not to gather its SDK logs: {"e":false} */
+    fun logGatheringOff() = logGatheringDirective(false, null, null, null)
+
+    /** The top level 'lg' directive that tells this device to gather its SDK logs, with every field filled in. */
+    fun logGatheringOn(gatherId: String, levels: String, batchSize: Int) = logGatheringDirective(true, gatherId, levels, batchSize)
+
+    /**
+     * The top level 'lg' directive from raw values, so that the malformed shapes the server should never send can be
+     * built too. A value given as null is left out of the directive rather than written as JSON null.
+     */
+    fun logGatheringDirective(enabled: Any?, gatherId: Any?, levels: Any?, batchSize: Any?) = apply {
+        val directive = JSONObject()
+        enabled?.let { directive.put(keyLGEnabled, it) }
+        gatherId?.let { directive.put(keyLGId, it) }
+        levels?.let { directive.put(keyLGLevels, it) }
+        batchSize?.let { directive.put(keyLGBatchSize, it) }
+        topLevelKeys[keyRLogGathering] = directive
+    }
+
+    /** Leaves the 'lg' directive out of the answer, which differs from a directive that says no. */
+    fun withoutLogGathering() = apply { topLevelKeys.remove(keyRLogGathering) }
 
     /** Every setting at the value the SDK uses when nothing sets it. */
     fun defaults() = apply {

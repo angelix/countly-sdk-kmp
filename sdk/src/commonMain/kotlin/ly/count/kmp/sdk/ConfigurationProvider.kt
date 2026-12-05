@@ -1,5 +1,5 @@
 // The SDK behavior settings as the SDK's internals read them: which features may run, the backoff
-// mechanism, the request timeout, the listing filters and request compression.
+// mechanism, the request timeout, the listing filters, request compression and the log gathering directive.
 package ly.count.kmp.sdk
 
 /** Gives the SDK behavior settings in use, from the developer's config and the server. */
@@ -63,6 +63,23 @@ internal interface ConfigurationProvider {
      * request without accepting it
      */
     fun blockRequestCompression() {}
+
+    // PER USER LOG GATHERING
+
+    // The defaults below are the "no directive seen yet" state, so a provider that does not deal with log
+    // gathering (test fakes included) does not have to spell them out.
+
+    /** @return whether a log gathering directive has been seen at all and, if it has, what it decided */
+    fun getLogGatheringState(): ModuleConfiguration.LogGatheringState = ModuleConfiguration.LogGatheringState.UNDECIDED
+
+    /** @return the gather id that every uploaded batch has to carry, null while log gathering is not on */
+    fun getLogGatheringId(): String? = null
+
+    /** @return the level characters to gather, a subset of "ewidv" (e=Error w=Warning i=Info d=Debug v=Verbose), never empty */
+    fun getLogGatheringLevels(): String = ModuleConfiguration.logGatheringAllLevels
+
+    /** @return how many lines to buffer before uploading a batch, always within [10, 500] */
+    fun getLogGatheringBatchSize(): Int = ModuleConfiguration.logGatheringDefaultBatchSize
 
     /** A listing filter: the names in [filterList] are the only ones allowed when [isWhitelist], otherwise the ones blocked. */
     class FilterList<T>(var filterList: T, var isWhitelist: Boolean)

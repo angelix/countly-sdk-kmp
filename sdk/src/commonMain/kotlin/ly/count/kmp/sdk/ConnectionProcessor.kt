@@ -238,6 +238,7 @@ internal class ConnectionProcessor(
     suspend fun run() {
         val wholeQueueStart = UtilsTime.getNanoTime()
         while (true) {
+            L.setOwnTransportWork(false)
             val pccTsStartWholeQueue = UtilsTime.getNanoTime()
 
             if (stopRequested?.invoke() == true) {
@@ -272,6 +273,10 @@ internal class ConnectionProcessor(
             // get first request in a separate variable to modify and keep the original intact
             val originalRequest = storedRequests[0]
             var requestData = originalRequest
+
+            //lines logged while sending a log batch are not gathered, or every tick would upload a batch about the last one
+            val ownTransport = originalRequest.contains("&" + ModuleLog.transportMarker)
+            L.setOwnTransportWork(ownTransport)
             pcc?.TrackCounterTimeNs("ConnectionProcessorRun_01_GetRequest", UtilsTime.getNanoTime() - pccTsStartWholeQueue)
 
             //------------------------
@@ -335,7 +340,10 @@ internal class ConnectionProcessor(
                     pcc?.TrackCounterTimeNs("ConnectionProcessorRun_07_SetupServerRequest", setupServerRequestTime)
 
                     val pccTsStartOnlyInternet = UtilsTime.getNanoTime()
+                    //the mark belongs to this thread, and the coroutine may resume on another one after the send
+                    L.setOwnTransportWork(false)
                     val response = send(request.builder)
+                    L.setOwnTransportWork(ownTransport)
                     val responseTime = UtilsTime.getNanoTime() - pccTsStartOnlyInternet
                     pcc?.TrackCounterTimeNs("ConnectionProcessorRun_08_NetworkOnlyInternet", responseTime)
 
@@ -372,6 +380,7 @@ internal class ConnectionProcessor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
+                    L.setOwnTransportWork(ownTransport)
                     L.d("[ConnectionProcessor] Got exception while trying to submit request data: [$requestData] [$e]")
                     if (requestCallback != null) {
                         requestCallback.onRequestCompleted(e.message, false)
@@ -407,6 +416,7 @@ internal class ConnectionProcessor(
 
             pcc?.TrackCounterTimeNs("ConnectionProcessorRun_10_NetworkWholeQueue", UtilsTime.getNanoTime() - pccTsStartWholeQueue)
         }
+        L.setOwnTransportWork(false)
 
         val wholeQueueTime = UtilsTime.getNanoTime() - wholeQueueStart
         L.v("[ConnectionProcessor] run, TIMING Whole queue took:[${wholeQueueTime / 1000000.0}] ms")

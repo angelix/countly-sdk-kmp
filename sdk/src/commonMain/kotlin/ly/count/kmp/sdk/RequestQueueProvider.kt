@@ -66,6 +66,17 @@ internal interface RequestQueueProvider {
 
     fun exitForKeys(keys: Array<String>)
 
+    /**
+     * Queues one 'sdk_logs' batch of gathered log lines. Consent is checked by the caller, which holds the lines back
+     * until it is given.
+     *
+     * @return false when the queue did not take it, as while tracking is disabled, so the caller can keep the lines
+     */
+    fun sendSdkLogs(logBatch: String): Boolean
+
+    /** Whether a batch of gathered log lines still waits in the queue. */
+    fun queueContainsSdkLogs(): Boolean
+
     fun queueContainsTemporaryIdItems(): Boolean
 
     fun tick()

@@ -804,6 +804,36 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
     }
 
+    override fun sendSdkLogs(logBatch: String): Boolean = queueSingleParamRequest("sendSdkLogs", ModuleLog.keySdkLogs, logBatch)
+
+    /**
+     * Queues a request carrying the single parameter [key] with [rawValue], which is URL-encoded here. [caller] is for
+     * the log line only.
+     *
+     * @return false when the queue can not take requests or tracking is disabled, so the caller can keep what it was
+     * about to send
+     */
+    private fun queueSingleParamRequest(caller: String, key: String, rawValue: String): Boolean {
+        if (!checkInternalState()) {
+            return false
+        }
+        if (!configProvider.getTrackingEnabled()) {
+            //the store would drop it anyway, tell the caller so it can keep what it was about to send
+            L.d("[ConnectionQueue] $caller, tracking is disabled, request not queued")
+            return false
+        }
+        L.d("[ConnectionQueue] $caller")
+
+        addRequestToQueue(prepareCommonRequestData() + "&" + key + "=" + UtilsNetworking.urlEncodeString(rawValue), false, null)
+        tick()
+        return true
+    }
+
+    override fun queueContainsSdkLogs(): Boolean {
+        val sdkLogsTag = "&" + ModuleLog.transportMarker
+        return storageProvider.getRequests().any { it.contains(sdkLogsTag) }
+    }
+
     override fun queueContainsTemporaryIdItems(): Boolean {
         val temporaryIdTag = "&device_id=" + DeviceId.temporaryCountlyDeviceId
         return storageProvider.getRequests().any { it.contains(temporaryIdTag) }

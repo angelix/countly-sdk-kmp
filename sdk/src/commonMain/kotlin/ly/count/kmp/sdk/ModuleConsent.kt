@@ -178,6 +178,10 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         featureConsentValues.putAll(consentUpdateMap)
         publishConsentState()
 
+        if (isConsentGiven && consentThatWillChange.isNotEmpty()) {
+            L.releaseConsentedLogLines()
+        }
+
         for (module in _cly.modules) {
             module.onConsentChanged(consentThatWillChange, isConsentGiven, changeSource)
         }

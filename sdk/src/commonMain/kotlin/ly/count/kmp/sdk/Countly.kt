@@ -376,6 +376,9 @@ public class Countly internal constructor() {
         consentModule.deviceIdProvider = deviceIdProvider
 
         L.setHealthChecker(healthTracker)
+        //the logger has been capturing the SDK's own log lines since the first one, hand it what it needs to act on
+        //the log gathering directive that the configuration module has read by now
+        L.setLogGatheringProviders(config.configProvider!!, consentProvider, config.requestQueueProvider!!, scope)
 
         L.i("[Init] Finished initialising modules")
 
@@ -450,6 +453,7 @@ public class Countly internal constructor() {
         //Record what the SDK ended up writing onto the config: a later init resets a value only if it still holds
         //this, so the SDK's own write-backs are undone while anything the developer changed in between is honoured
         config.derivedFieldSnapshot!!.captureApplied(config)
+        L.onSdkInitFinished()
 
         L.i("[Init] Finished initialising SDK")
     }
@@ -732,6 +736,11 @@ public class Countly internal constructor() {
         for (module in modules) {
             module.onActivityStopped(startedCount)
         }
+
+        if (startedCount == 0) {
+            //the app itself is in the background now, not just moving between screens
+            L.onAppEnteredBackground()
+        }
     }
 
     /** Tells every module that the orientation changed to [orientation]. Called under [lock]. */
@@ -800,6 +809,9 @@ public class Countly internal constructor() {
         for (module in modules) {
             module.onSdkConfigurationChanged(config)
         }
+
+        //after the modules, so the consent module has applied a changed consent requirement
+        L.releaseConsentedLogLines()
     }
 
     /**
@@ -898,6 +910,8 @@ public class Countly internal constructor() {
             store.clear()
         }
 
+        L.haltLogGathering()
+
         moduleConsent = null
         moduleDeviceId = null
         moduleRequestQueue = null
@@ -934,7 +948,7 @@ public class Countly internal constructor() {
         timerJob = scope.launchFixedDelay(timerPeriodMs, timerPeriodMs, L, "[Countly] onTimer, a tick failed, the timer goes on") { onTimer() }
     }
 
-    /** The global timer's tick: sends the queued events and the stored requests. */
+    /** The global timer's tick: sends the queued events, the gathered log lines while in the foreground, and the stored requests. */
     internal fun onTimer() = synchronized(lock) {
         L.v("[onTimer] Calling heartbeat")
 
@@ -943,6 +957,11 @@ public class Countly internal constructor() {
             moduleRequestQueue?.sendEventsIfNeeded(true)
 
             config?.healthTracker?.saveState()
+
+            //partial batches go out on foreground ticks; the platform's lifecycle covers screens the SDK does not see
+            if (activityCount.value > 0 || appAtLeastStarted()) {
+                L.flushGatheredLogs()
+            }
 
             config?.requestQueueProvider?.tick()
         }
