@@ -66,6 +66,9 @@ public class Countly internal constructor() {
     @Volatile
     internal var moduleDeviceId: ModuleDeviceId? = null
 
+    @Volatile
+    internal var moduleHealthCheck: ModuleHealthCheck? = null
+
     /** The global timer: it sends the queued events and requests every [timerPeriodMs]. */
     internal var timerJob: Job? = null
     internal var timerPeriodMs: Long = 0
@@ -343,26 +346,30 @@ public class Countly internal constructor() {
         }
 
         //initialise modules
-        val healthTracker = HealthCheckCounter(storageProvider, L)
-        config.healthTracker = healthTracker
+        val healthCheckModule = ModuleHealthCheck(this, config)
+        val healthTracker = config.healthTracker!!
         val configurationModule = ModuleConfiguration(this, config)
         val requestQueueModule = ModuleRequestQueue(this, config)
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
+        moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
 
-        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, config.testModuleListener)
+        //the health check is set at the end to detect any health issues with other modules before sending the report
+        modules = listOfNotNull(configurationModule, requestQueueModule, consentModule, deviceIdModule, healthCheckModule, config.testModuleListener)
 
         //add missing providers
         val consentProvider = config.consentProvider!!
         val deviceIdProvider = config.deviceIdProvider!!
         configurationModule.consentProvider = consentProvider
         requestQueueModule.consentProvider = consentProvider
-        healthTracker.consentProvider = consentProvider
+        healthCheckModule.setConsentProvider(consentProvider)
         requestQueueModule.deviceIdProvider = deviceIdProvider
+        //these two are constructed before ModuleDeviceId exists, so their own field is still unset; fill it in here
         configurationModule.deviceIdProvider = deviceIdProvider
+        healthCheckModule.deviceIdProvider = deviceIdProvider
         //the configuration module is built before the request queue module makes the base info provider, so its own
         //field is still unset; fill it in here
         configurationModule.baseInfoProvider = config.baseInfoProvider!!
@@ -895,6 +902,7 @@ public class Countly internal constructor() {
         moduleDeviceId = null
         moduleRequestQueue = null
         moduleConfiguration = null
+        moduleHealthCheck = null
 
         scope.cancel()
 

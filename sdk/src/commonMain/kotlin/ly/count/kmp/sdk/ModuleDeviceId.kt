@@ -107,8 +107,9 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             throw IllegalStateException("init must be called before exitTemporaryIdMode")
         }
 
-        //teardown nulls the module field, so it is read once
+        //teardown nulls the module fields, so each is read once
         val configurationModule = _cly.moduleConfiguration
+        val healthCheckModule = _cly.moduleHealthCheck
         val config = _cly.config
 
         //start by changing stored ID
@@ -126,6 +127,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         replaceTempIDWithRealIDinRQ(deviceId)
 
         _cly.requestQueue().attemptToSendStoredRequests()
+
+        // trigger sending if the temp id given on init
+        if (healthCheckModule != null) {
+            healthCheckModule.sendHealthCheck()
+        } else {
+            L.w("[ModuleDeviceId] exitTemporaryIdMode, the health check module is gone, not sending a health check")
+        }
     }
 
     /**

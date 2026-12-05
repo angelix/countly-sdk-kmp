@@ -15,7 +15,7 @@ class ModuleBaseTests {
         val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
 
         assertEquals(
-            listOf(countly.moduleConfiguration, countly.moduleRequestQueue, countly.moduleConsent, countly.moduleDeviceId),
+            listOf(countly.moduleConfiguration, countly.moduleRequestQueue, countly.moduleConsent, countly.moduleDeviceId, countly.moduleHealthCheck),
             countly.modules,
         )
         countly.halt()
@@ -31,7 +31,8 @@ class ModuleBaseTests {
 
         countly.init(config)
         assertSame(recording, countly.modules.last())
-        assertEquals(5, countly.modules.size)
+        assertSame<ModuleBase?>(countly.moduleHealthCheck, countly.modules[countly.modules.size - 2])
+        assertEquals(6, countly.modules.size)
         assertEquals(listOf("initFinished"), recording.calls)
 
         countly.halt()

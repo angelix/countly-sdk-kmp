@@ -78,8 +78,8 @@ class ChangeServerUrlAndAppKeyTests {
         firstGate.complete(Unit)
         runCurrent()
 
-        //the queue's requests, without the behavior settings request init makes
-        assertEquals(listOf(TestUtils.commonURL, serverB), server.received.filter { it.path == "/i" }.map { it.server })
+        //the queue's requests, without the behavior settings and health check requests init makes
+        assertEquals(listOf(TestUtils.commonURL, serverB), server.received.filter { it.params.containsKey("marker") }.map { it.server })
         assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
 
         val inFlightGate = CompletableDeferred<Unit>()

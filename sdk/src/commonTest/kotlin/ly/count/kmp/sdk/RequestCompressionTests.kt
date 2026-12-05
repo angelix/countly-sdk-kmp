@@ -289,11 +289,12 @@ class RequestCompressionTests {
     fun compressedRequestRefused_nextGzipAnswerTurnsCompressionOnAgain() = runCountlyTest {
         val server = schedulerServer()
         server.answerSettings(readsGzip = true)
-        server.respond("/i", status = 400, body = """{"result":"Missing parameter \"app_key\" or \"device_id\""}""")
-        server.respond("/i")
         val config = countlyConfig(server).enableRequestCompression()
         val countly = Countly().init(config)
         runCurrent()
+        //queued once init's health check was answered, so the refusal reaches the queue's request
+        server.respond("/i", status = 400, body = """{"result":"Missing parameter \"app_key\" or \"device_id\""}""")
+        server.respond("/i")
         val configuration = countly.moduleConfiguration!!
         assertTrue(configuration.getRequestCompressionEnabled())
 
