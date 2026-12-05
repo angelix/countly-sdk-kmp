@@ -38,3 +38,7 @@ public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
 	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
 }
 
+public abstract interface class ly/count/kmp/sdk/SafeIDGenerator {
+	public abstract fun GenerateValue ()Ljava/lang/String;
+}
+

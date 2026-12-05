@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <countly-sdk-kmp:sdk>
+abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/SafeIDGenerator|null[0]
+    abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
+}
+
 final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
     constructor <init>(ly.count.kmp.sdk/ModuleLog.LogLevel, kotlin/String) // ly.count.kmp.sdk/LogMessage.<init>|<init>(ly.count.kmp.sdk.ModuleLog.LogLevel;kotlin.String){}[0]
 
