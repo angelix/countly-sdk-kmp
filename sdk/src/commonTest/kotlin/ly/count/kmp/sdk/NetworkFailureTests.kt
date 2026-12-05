@@ -19,13 +19,13 @@ class NetworkFailureTests {
     private val log = ModuleLog()
     private val store = CountlyStore(InMemoryKeyValueStorage(), log)
     private val results = mutableListOf<Pair<String?, Boolean>>()
-    private val callbacks = mutableMapOf<String, InternalRequestCallback>(
-        "first" to object : InternalRequestCallback {
+    private val callbacks = RequestCallbacks().apply {
+        this["first"] = object : InternalRequestCallback {
             override fun onRequestCompleted(response: String?, success: Boolean) {
                 results += response to success
             }
-        },
-    )
+        }
+    }
 
     private fun processor(): ConnectionProcessor =
         ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), DefaultsConfigurationProvider(), FixedRequestInfoProvider(), httpClient, null, log, HealthCheckCounter(store, log), {}, callbacks)

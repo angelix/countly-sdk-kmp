@@ -16,6 +16,36 @@ internal class FixedConsentProvider(var allGiven: Boolean = true) : ConsentProvi
     override fun anyConsentGiven(): Boolean = allGiven || given.isNotEmpty()
 }
 
+/** The app key and server URL, each of which can be changed. */
+internal class FixedBaseInfoProvider(@JvmField var appKey: String, @JvmField var serverURL: String) : BaseInfoProvider {
+    override fun getAppKey(): String = appKey
+
+    override fun getServerURL(): String = serverURL
+}
+
+/**
+ * The state of an SDK instance as its request queue sees it, each part of which can be changed:
+ * initialized, with this SDK's name and version, until a test says otherwise.
+ */
+internal class FixedInstanceStateProvider(
+    @JvmField var sdkName: String = SDK_NAME,
+    @JvmField var sdkVersion: String = SDK_VERSION,
+    var initialized: Boolean = true,
+) : InstanceStateProvider {
+    /** Whether the queue reported a queued begin_session request. */
+    var beginSessionSent: Boolean = false
+
+    override fun getSdkName(): String = sdkName
+
+    override fun getSdkVersion(): String = sdkVersion
+
+    override fun isInitialized(): Boolean = initialized
+
+    override fun setBeginSessionSent() {
+        beginSessionSent = true
+    }
+}
+
 /** The device ID [id], in temporary ID mode when [id] is the temporary ID. */
 internal class FixedDeviceIdProvider(var id: String) : DeviceIdProvider {
     override fun getDeviceId(): String = id

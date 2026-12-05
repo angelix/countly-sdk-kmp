@@ -23,7 +23,7 @@ class RequestCompressionTests {
     private val requestInfo = FixedRequestInfoProvider(httpPostForced = true)
 
     private fun processor(): ConnectionProcessor =
-        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), configProvider, requestInfo, httpClient, null, log, HealthCheckCounter(store, log), {}, mutableMapOf())
+        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), configProvider, requestInfo, httpClient, null, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
 
     @AfterTest
     fun tearDown() {

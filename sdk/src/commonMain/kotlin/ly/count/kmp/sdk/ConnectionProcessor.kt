@@ -40,7 +40,7 @@ internal class ConnectionProcessor(
     private val L: ModuleLog,
     internal var healthTracker: HealthTracker,
     private val backoffCallback: () -> Unit,
-    private val internalRequestCallbacks: MutableMap<String, InternalRequestCallback>,
+    private val internalRequestCallbacks: RequestCallbacks,
 ) {
     /** Collects how long each step of the queue takes, when set. */
     @Volatile

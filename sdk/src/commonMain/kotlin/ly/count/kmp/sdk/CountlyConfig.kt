@@ -44,6 +44,7 @@ public open class CountlyConfig() {
     internal var baseInfoProvider: BaseInfoProvider? = null
     internal var configProvider: ConfigurationProvider? = null
     internal var immediateRequestGenerator: ImmediateRequestGenerator? = null
+    internal var requestQueueProvider: RequestQueueProvider? = null
     internal var healthTracker: HealthTracker? = null
     internal var metricProviderOverride: MetricProvider? = null
     internal var deviceInfo: DeviceInfo? = null

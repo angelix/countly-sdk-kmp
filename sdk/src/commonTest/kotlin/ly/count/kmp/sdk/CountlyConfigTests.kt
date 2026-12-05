@@ -289,5 +289,6 @@ class CountlyConfigTests {
         assertNull(config.viewIdProvider)
         assertNull(config.configProvider)
         assertNull(config.immediateRequestGenerator)
+        assertNull(config.requestQueueProvider)
     }
 }

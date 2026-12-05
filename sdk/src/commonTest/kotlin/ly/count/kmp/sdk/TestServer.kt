@@ -1,8 +1,10 @@
 // A stand-in for the Countly server in tests: a Ktor MockEngine that records each request it receives,
 // decoded the way the server reads it, and answers with the responses or failures queued per endpoint.
+// Given a test dispatcher, it answers on it, so a test scheduler runs the whole exchange.
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
@@ -12,13 +14,15 @@ import io.ktor.http.headersOf
 import io.ktor.http.parseQueryString
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineDispatcher
 
 /**
  * Answers every request with `{"result":"Success"}` unless a response or failure was queued for an
  * endpoint its path starts with. Each [respond] or [fail] call queues one answer for its path
  * prefix; answers are used in order and the last one keeps answering until another is queued.
+ * Requests are answered on [dispatcher], or on Ktor's IO dispatcher when it is null.
  */
-class TestServer {
+class TestServer(dispatcher: CoroutineDispatcher? = null) {
     private val lock = SynchronizedObject()
     private val receivedRequests = mutableListOf<ReceivedRequest>()
     private val answers = LinkedHashMap<String, MutableList<Answer>>()
@@ -26,15 +30,20 @@ class TestServer {
     /** Runs as each request arrives, before it is answered; a test can hold the answer back here. */
     var onRequest: suspend (ReceivedRequest) -> Unit = {}
 
-    val engine: MockEngine = MockEngine { request ->
-        val received = decode(request)
-        synchronized(lock) { receivedRequests += received }
-        onRequest(received)
-        when (val answer = nextAnswer(received.path)) {
-            is Answer.Response -> respond(answer.body, HttpStatusCode.fromValue(answer.status), headersOf(*answer.headers.map { (name, value) -> name to listOf(value) }.toTypedArray()))
-            is Answer.Failure -> throw answer.error
-        }
-    }
+    val engine: MockEngine = MockEngine(
+        MockEngineConfig().apply {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                val received = decode(request)
+                synchronized(lock) { receivedRequests += received }
+                onRequest(received)
+                when (val answer = nextAnswer(received.path)) {
+                    is Answer.Response -> respond(answer.body, HttpStatusCode.fromValue(answer.status), headersOf(*answer.headers.map { (name, value) -> name to listOf(value) }.toTypedArray()))
+                    is Answer.Failure -> throw answer.error
+                }
+            }
+        },
+    )
 
     /** The requests received so far, in the order they arrived. */
     val received: List<ReceivedRequest>

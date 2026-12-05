@@ -30,7 +30,7 @@ class ImmediateRequestMakerTests {
     private val requestInfo = FixedRequestInfoProvider(requestSalt = "salt")
 
     private fun processor(headers: Map<String, String>? = null): ConnectionProcessor =
-        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), DefaultsConfigurationProvider(), requestInfo, httpClient, headers, log, HealthCheckCounter(store, log), {}, mutableMapOf())
+        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), DefaultsConfigurationProvider(), requestInfo, httpClient, headers, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
 
     @AfterTest
     fun tearDown() {

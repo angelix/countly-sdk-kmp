@@ -17,6 +17,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -30,7 +31,7 @@ class ConnectionProcessorTests {
     private val configProvider = DefaultsConfigurationProvider()
     private val requestInfo = FixedRequestInfoProvider(requestSalt = TEST_SALT)
     private val healthTracker = HealthCheckCounter(store, log)
-    private val callbacks = mutableMapOf<String, InternalRequestCallback>()
+    private val callbacks = RequestCallbacks()
     private var backoffCalls = 0
 
     private fun processor(serverURL: String = "http://server", headers: Map<String, String>? = null): ConnectionProcessor =
@@ -341,19 +342,21 @@ class ConnectionProcessorTests {
 
         assertEquals(listOf<Pair<String?, Boolean>>(null to true, "down" to false), results)
         assertEquals("a=1&rr=1", server.received[0].query.substringBefore("&checksum256="))
-        assertTrue(callbacks.isEmpty())
+        assertNull(callbacks["ok"])
+        assertNull(callbacks["failed"])
     }
 
     /** Requests older than the drop age are removed unsent, as are all requests of an app crawler that is ignored. */
     @Test
     fun oldRequestsAndCrawlerRequests_areDropped() = runTest {
         val results = mutableListOf<Pair<String?, Boolean>>()
-        callbacks["old"] = object : InternalRequestCallback {
+        val recordResult = object : InternalRequestCallback {
             override fun onRequestCompleted(response: String?, success: Boolean) {
                 results += response to success
             }
         }
-        callbacks["crawler"] = callbacks.getValue("old")
+        callbacks["old"] = recordResult
+        callbacks["crawler"] = recordResult
         requestInfo.requestDropAgeHours = 10
         store.addRequest("a=1" + TestUtils.tooOldRequestEntries[0] + "&callback_id=old", false)
         processor().run()
