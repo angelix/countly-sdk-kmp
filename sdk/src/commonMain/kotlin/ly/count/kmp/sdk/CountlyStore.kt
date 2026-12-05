@@ -40,6 +40,10 @@ internal class CountlyStore(
     @Volatile
     private var disableGradualRequestCleaner: Boolean = false
 
+    /** Collects how long the store's operations take, when set. */
+    @Volatile
+    internal var pcc: PerformanceCounterCollector? = null
+
     /** In explicit storage mode, whether the cache holds queue changes not yet written to storage. */
     private var esDirtyFlag = false
 
@@ -74,9 +78,18 @@ internal class CountlyStore(
         }
     }
 
-    private fun storageReadRequestQueue(): String = storageRead(REQUEST_PREFERENCE)
+    /** Runs [block] and, when [pcc] is set, adds its duration to the counter [counterName]. */
+    private inline fun <T> timed(counterName: String, block: () -> T): T {
+        val collector = pcc ?: return block()
+        val tsStart = UtilsTime.getNanoTime()
+        val result = block()
+        collector.TrackCounterTimeNs(counterName, UtilsTime.getNanoTime() - tsStart)
+        return result
+    }
 
-    private fun storageWriteRequestQueue(requestQueue: String, writeInSync: Boolean) {
+    private fun storageReadRequestQueue(): String = timed("CountlyStore_storageReadRequestQueue") { storageRead(REQUEST_PREFERENCE) }
+
+    private fun storageWriteRequestQueue(requestQueue: String, writeInSync: Boolean) = timed("CountlyStore_storageWriteRequestQueue") {
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
                 esCache[REQUEST_PREFERENCE] = requestQueue
@@ -94,9 +107,9 @@ internal class CountlyStore(
         }
     }
 
-    private fun storageReadEventQueue(): String = storageRead(EVENTS_PREFERENCE)
+    private fun storageReadEventQueue(): String = timed("CountlyStore_storageReadEventQueue") { storageRead(EVENTS_PREFERENCE) }
 
-    private fun storageWriteEventQueue(eventQueue: String) {
+    private fun storageWriteEventQueue(eventQueue: String) = timed("CountlyStore_storageWriteEventQueue") {
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
                 L.v("[CountlyStore] Writing EQ to cache")
@@ -146,35 +159,43 @@ internal class CountlyStore(
 
     override fun getContentTriggerGaps(): String = storage.getString(PREFERENCE_CONTENT_TRIGGER_GAPS) ?: ""
 
-    override fun getRequests(): Array<String> = storageReadRequestQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
-
-    override fun getEvents(): Array<String> = storageReadEventQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
-
-    override fun getEventList(): List<Event> = synchronized(lock) {
-        val events = ArrayList<Event>()
-        for (eventJson in getEvents()) {
-            try {
-                Event.fromJSON(JSONObject(eventJson), L)?.let { events.add(it) }
-            } catch (ignored: JSONException) {
-                // the stored text was written from JSON objects, so only damaged storage gets here
-            }
-        }
-        // order the events from least to most recent
-        events.sortBy { it.timestamp }
-        events
+    override fun getRequests(): Array<String> = timed("CountlyStore_getRequests") {
+        storageReadRequestQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
     }
 
-    override fun getEventQueueSize(): Int = getEvents().size
+    override fun getEvents(): Array<String> = timed("CountlyStore_getEvents") {
+        storageReadEventQueue().splitDroppingTrailingEmpty(DELIMITER).toTypedArray()
+    }
 
-    override fun getEventsForRequestAndEmptyEventQueue(): String = synchronized(lock) {
-        val events = getEventList()
-        val eventArray = JSONArray()
-        for (e in events) {
-            eventArray.put(e.toJSON(L))
+    override fun getEventList(): List<Event> = timed("CountlyStore_getEventList") {
+        synchronized(lock) {
+            val events = ArrayList<Event>()
+            for (eventJson in getEvents()) {
+                try {
+                    Event.fromJSON(JSONObject(eventJson), L)?.let { events.add(it) }
+                } catch (ignored: JSONException) {
+                    // the stored text was written from JSON objects, so only damaged storage gets here
+                }
+            }
+            // order the events from least to most recent
+            events.sortBy { it.timestamp }
+            events
         }
-        val result = eventArray.toString()
-        removeEvents(events)
-        UtilsNetworking.urlEncodeString(result)
+    }
+
+    override fun getEventQueueSize(): Int = timed("CountlyStore_getEventQueueSize") { getEvents().size }
+
+    override fun getEventsForRequestAndEmptyEventQueue(): String = timed("CountlyStore_getEventsForRequestAndEmptyEventQueue") {
+        synchronized(lock) {
+            val events = getEventList()
+            val eventArray = JSONArray()
+            for (e in events) {
+                eventArray.put(e.toJSON(L))
+            }
+            val result = eventArray.toString()
+            removeEvents(events)
+            UtilsNetworking.urlEncodeString(result)
+        }
     }
 
     override fun getRequestQueueRaw(): String = storageReadRequestQueue()
@@ -184,17 +205,19 @@ internal class CountlyStore(
             L.w("[CountlyStore] addRequest, providing null or empty request string")
             return
         }
-        synchronized(lock) {
-            val requests = getRequests().toMutableList()
-            L.v("[CountlyStore] addRequest, s:[$writeInSync] new q size:[${requests.size + 1}] r:[$requestStr]")
-            if (requests.size >= maxRequestQueueSize) {
-                checkAndRemoveTooOldRequests(requests) // remove too old requests
-                if (requests.size >= maxRequestQueueSize) { // remove oldest if nothing is too old
-                    deleteOldestRequests(requests)
+        timed("CountlyStore_addRequest") {
+            synchronized(lock) {
+                val requests = getRequests().toMutableList()
+                L.v("[CountlyStore] addRequest, s:[$writeInSync] new q size:[${requests.size + 1}] r:[$requestStr]")
+                if (requests.size >= maxRequestQueueSize) {
+                    checkAndRemoveTooOldRequests(requests) // remove too old requests
+                    if (requests.size >= maxRequestQueueSize) { // remove oldest if nothing is too old
+                        deleteOldestRequests(requests)
+                    }
                 }
+                requests.add(requestStr)
+                storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), writeInSync)
             }
-            requests.add(requestStr)
-            storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), writeInSync)
         }
     }
 
@@ -202,10 +225,10 @@ internal class CountlyStore(
      * Removes the oldest requests from [requests] to make room for one more: all the overflow plus
      * one when the gradual cleaner is disabled, otherwise at most [REQUEST_REMOVAL_LOOP_LIMIT] plus one.
      */
-    internal fun deleteOldestRequests(requests: MutableList<String>) {
+    internal fun deleteOldestRequests(requests: MutableList<String>) = timed("CountlyStore_deleteOldestRequest") {
         if (requests.size < maxRequestQueueSize) {
             L.i("[CountlyStore] deleteOldestRequests, Request queue is already under the limit, no need to remove anything")
-            return
+            return@timed
         }
         val overflow = requests.size - maxRequestQueueSize
         val requestsToRemove: Int
@@ -221,9 +244,9 @@ internal class CountlyStore(
     }
 
     /** Removes from [requestList] the requests older than the request age limit, if one is set. */
-    internal fun checkAndRemoveTooOldRequests(requestList: MutableList<String>) {
+    internal fun checkAndRemoveTooOldRequests(requestList: MutableList<String>) = timed("CountlyStore_checkAndRemoveTooOldRequests") {
         if (dropAgeHours <= 0) {
-            return
+            return@timed
         }
         L.i("[CountlyStore] checkAndRemoveTooOldRequests, will remove outdated requests from the queue")
         var removedRequests = 0
@@ -246,19 +269,21 @@ internal class CountlyStore(
         if (requestStr.isEmpty()) {
             return
         }
-        synchronized(lock) {
-            val requests = getRequests().toMutableList()
-            if (requests.remove(requestStr)) {
-                storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), false)
+        timed("CountlyStore_removeRequest") {
+            synchronized(lock) {
+                val requests = getRequests().toMutableList()
+                if (requests.remove(requestStr)) {
+                    storageWriteRequestQueue(Utils.joinCountlyStore(requests, DELIMITER), false)
+                }
             }
         }
     }
 
-    override fun replaceRequests(newConns: Array<String>) {
+    override fun replaceRequests(newConns: Array<String>) = timed("CountlyStore_replaceRequests") {
         replaceRequestList(newConns.asList())
     }
 
-    override fun replaceRequestList(newConns: List<String>) {
+    override fun replaceRequestList(newConns: List<String>) = timed("CountlyStore_replaceRequestList") {
         storageWriteRequestQueue(Utils.joinCountlyStore(newConns, DELIMITER), false)
     }
 
@@ -293,16 +318,16 @@ internal class CountlyStore(
         event.cvid = currentViewId
         event.peid = previousEventId
 
-        addEvent(event)
+        timed("CountlyStore_recordEventToEventQueue") { addEvent(event) }
     }
 
     /** Adds [event] to the event queue, unless the queue already holds [MAX_EVENTS] events. */
-    internal fun addEvent(event: Event) {
+    internal fun addEvent(event: Event) = timed("CountlyStore_addEvent") {
         synchronized(lock) {
             val events = getEventList().toMutableList()
             if (events.size < MAX_EVENTS) {
                 events.add(event)
-                writeEventDataToStorage(joinEvents(events, DELIMITER, L))
+                writeEventDataToStorage(joinEvents(events))
             }
         }
     }
@@ -334,12 +359,19 @@ internal class CountlyStore(
         if (eventsToRemove.isEmpty()) {
             return
         }
-        synchronized(lock) {
-            val events = getEventList().toMutableList()
-            if (events.removeAll(eventsToRemove)) {
-                storageWriteEventQueue(joinEvents(events, DELIMITER, L))
+        timed("CountlyStore_removeEvents") {
+            synchronized(lock) {
+                val events = getEventList().toMutableList()
+                if (events.removeAll(eventsToRemove)) {
+                    storageWriteEventQueue(joinEvents(events))
+                }
             }
         }
+    }
+
+    /** Joins the JSON text of [collection] with [DELIMITER], which never occurs in that text. */
+    private fun joinEvents(collection: List<Event>): String = timed("CountlyStore_joinEvents") {
+        Utils.joinCountlyStore(collection.map { it.toJSON(L).toString() }, DELIMITER)
     }
 
     /** Removes every stored value and forgets the explicit storage cache. */
@@ -452,9 +484,5 @@ internal class CountlyStore(
 
         /** The most requests a full queue drops per added request while the gradual cleaner is on. */
         private const val REQUEST_REMOVAL_LOOP_LIMIT = 100
-
-        /** Joins the JSON text of [collection] with [delimiter], which must not occur in that text. */
-        fun joinEvents(collection: List<Event>, delimiter: String, L: ModuleLog): String =
-            Utils.joinCountlyStore(collection.map { it.toJSON(L).toString() }, delimiter)
     }
 }

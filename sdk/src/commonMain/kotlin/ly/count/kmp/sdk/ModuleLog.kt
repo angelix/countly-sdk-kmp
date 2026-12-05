@@ -44,8 +44,18 @@ public class ModuleLog {
 
     private val pendingLogCodesLock = SynchronizedObject()
 
-    /** Health check log codes recorded so far, with how often each was recorded. */
+    /** Receives warnings, errors and log codes once the health check exists. */
+    @Volatile
+    private var healthTracker: HealthTracker? = null
+
+    /** Health check log codes recorded before the health check exists, with how often each was recorded. */
     private val pendingLogCodeCounts = LinkedHashMap<String, Int>()
+
+    /** Warnings logged before the health check exists. */
+    private var pendingWarnings = 0
+
+    /** Errors logged before the health check exists. */
+    private var pendingErrors = 0
 
     internal fun SetListener(logListener: LogCallback?) {
         this.logListener = logListener
@@ -76,15 +86,23 @@ public class ModuleLog {
         informListener(msg, null, LogLevel.Info)
     }
 
-    /** Logs [msg] at [LogLevel.Warning]. The throwable [t] is accepted but not written. */
+    /**
+     * Logs [msg] at [LogLevel.Warning] and counts it for the health check, also when nothing receives
+     * log lines. The throwable [t] is accepted but not written.
+     */
     public fun w(msg: String, t: Throwable? = null) {
+        trackWarning()
         if (!logEnabled()) return
         if (consoleLoggingEnabled) PlatformLog.write(tag, LogLevel.Warning, msg, null)
         informListener(msg, null, LogLevel.Warning)
     }
 
-    /** Logs [msg] at [LogLevel.Error], followed by the stack trace of [t] when there is one. */
+    /**
+     * Logs [msg] at [LogLevel.Error], followed by the stack trace of [t] when there is one, and counts
+     * it for the health check, also when nothing receives log lines.
+     */
     public fun e(msg: String, t: Throwable? = null) {
+        trackError()
         if (!logEnabled()) return
         if (consoleLoggingEnabled) PlatformLog.write(tag, LogLevel.Error, msg, t)
         informListener(msg, t, LogLevel.Error)
@@ -100,16 +118,57 @@ public class ModuleLog {
     /**
      * Records that the condition behind a health check log code happened [count] times. A code
      * recorded before the health check exists, for example by a call made before init or by init
-     * itself, is kept until the health check takes it.
+     * itself, is kept and handed over by [setHealthChecker].
      */
     internal fun trackLogCode(code: String, count: Int = 1) {
-        synchronized(pendingLogCodesLock) {
-            pendingLogCodeCounts[code] = (pendingLogCodeCounts[code] ?: 0) + count
-        }
+        trackerOrHold { pendingLogCodeCounts[code] = (pendingLogCodeCounts[code] ?: 0) + count }?.recordLogCode(code, count)
+    }
+
+    private fun trackWarning() {
+        trackerOrHold { pendingWarnings++ }?.logWarning()
+    }
+
+    private fun trackError() {
+        trackerOrHold { pendingErrors++ }?.logError()
+    }
+
+    /** Returns the health tracker, or runs [hold] to keep a count for it when there is none yet. */
+    private inline fun trackerOrHold(hold: () -> Unit): HealthTracker? = synchronized(pendingLogCodesLock) {
+        healthTracker.also { if (it == null) hold() }
     }
 
     /** The log codes recorded and not yet taken by the health check, with how often each was recorded. */
     internal fun pendingLogCodes(): Map<String, Int> = synchronized(pendingLogCodesLock) { pendingLogCodeCounts.toMap() }
+
+    /**
+     * Sends warnings, errors and log codes to [healthTracker] from now on, and hands it those counted
+     * before. With null, counts are kept again until a tracker is set.
+     */
+    internal fun setHealthChecker(healthTracker: HealthTracker?) {
+        var warnings = 0
+        var errors = 0
+        var codes = emptyMap<String, Int>()
+        synchronized(pendingLogCodesLock) {
+            this.healthTracker = healthTracker
+            if (healthTracker != null) {
+                warnings = pendingWarnings
+                errors = pendingErrors
+                codes = pendingLogCodeCounts.toMap()
+                pendingWarnings = 0
+                pendingErrors = 0
+                pendingLogCodeCounts.clear()
+            }
+        }
+        v("[ModuleLog] Setting healthTracker W:$warnings E:$errors")
+        if (healthTracker == null) {
+            return
+        }
+        repeat(errors) { healthTracker.logError() }
+        repeat(warnings) { healthTracker.logWarning() }
+        for ((code, count) in codes) {
+            healthTracker.recordLogCode(code, count)
+        }
+    }
 
     private fun informListener(msg: String, t: Throwable?, level: LogLevel) {
         try {

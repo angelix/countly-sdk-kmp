@@ -699,6 +699,37 @@ class CountlyStoreTests {
     }
 
     /**
+     * With a performance counter collector set, the store's operations add their durations to it
+     */
+    @Test
+    fun performanceCountersTrackStoreOperations() {
+        val pcc = PerformanceCounterCollector()
+        store.pcc = pcc
+        store.addRequest(requestEntries[0], false)
+        store.removeRequest(requestEntries[0])
+        RecordEvent(eKeys[0], store)
+        sp.getEventsForRequestAndEmptyEventQueue()
+
+        val counters = pcc.ReturnResults().lines().filter { it.isNotEmpty() }.map { it.substringBefore(" - ") }
+        assertTrue(counters.containsAll(listOf(
+            "CountlyStore_addRequest",
+            "CountlyStore_removeRequest",
+            "CountlyStore_getRequests",
+            "CountlyStore_storageReadRequestQueue",
+            "CountlyStore_storageWriteRequestQueue",
+            "CountlyStore_recordEventToEventQueue",
+            "CountlyStore_addEvent",
+            "CountlyStore_getEventList",
+            "CountlyStore_getEvents",
+            "CountlyStore_joinEvents",
+            "CountlyStore_storageReadEventQueue",
+            "CountlyStore_storageWriteEventQueue",
+            "CountlyStore_getEventsForRequestAndEmptyEventQueue",
+            "CountlyStore_removeEvents",
+        )), "counters: $counters")
+    }
+
+    /**
      * The automatic crash count grows by one per crash and is reset when taken
      */
     @Test

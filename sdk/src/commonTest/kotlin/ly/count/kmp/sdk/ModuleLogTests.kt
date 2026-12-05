@@ -154,6 +154,29 @@ class ModuleLogTests {
     }
 
     @Test
+    fun warningsErrorsAndCodesReachTheHealthTracker() {
+        val log = ModuleLog()
+        log.w("first warning")
+        log.e("first error")
+        log.e("second error")
+        log.trackLogCode("w701", 2)
+        val counter = HealthCheckCounter(CountlyStore(InMemoryKeyValueStorage(), ModuleLog()), ModuleLog())
+
+        log.setHealthChecker(counter)
+
+        assertEquals(1L, counter.countLogWarning)
+        assertEquals(2L, counter.countLogError)
+        assertEquals(2, counter.snapshot().getJSONObject("lc").getInt("w701"))
+        assertEquals(emptyMap<String, Int>(), log.pendingLogCodes())
+
+        log.w("second warning")
+        log.trackLogCode("w702")
+        assertEquals(2L, counter.countLogWarning)
+        assertEquals(1, counter.snapshot().getJSONObject("lc").getInt("w702"))
+        assertEquals(emptyMap<String, Int>(), log.pendingLogCodes())
+    }
+
+    @Test
     fun trackLogCodeAddsCount() {
         val log = ModuleLog()
         log.trackLogCode("w310", 101)
