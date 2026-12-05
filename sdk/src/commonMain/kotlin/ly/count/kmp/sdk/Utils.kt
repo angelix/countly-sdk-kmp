@@ -132,8 +132,8 @@ internal object Utils {
     /** Joins [params] into a request string, the reverse of [splitIntoParams]. */
     fun combineParamsIntoRequest(params: Map<String, String>): String =
         params.entries.joinToString("&") { it.key + "=" + it.value }
-
-    /** Splits as java.lang.String.split does: empty strings at the end are left out. */
-    private fun String.splitDroppingTrailingEmpty(delimiter: Char): List<String> =
-        split(delimiter).dropLastWhile { it.isEmpty() }
 }
+
+/** Splits as java.lang.String.split does: empty strings at the end are left out. */
+internal fun String.splitDroppingTrailingEmpty(delimiter: Char): List<String> =
+    split(delimiter).dropLastWhile { it.isEmpty() }

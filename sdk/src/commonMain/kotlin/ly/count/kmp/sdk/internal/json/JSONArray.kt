@@ -121,4 +121,9 @@ internal class JSONArray() {
      * infinite, which only values copied in through the collection or array constructors can contain.
      */
     override fun toString(): String = JsonTextWriter.write(this) ?: "null"
+
+    /** Arrays are equal when they hold equal values in the same order, as in Android's org.json. */
+    override fun equals(other: Any?): Boolean = other is JSONArray && other.values == values
+
+    override fun hashCode(): Int = values.hashCode()
 }

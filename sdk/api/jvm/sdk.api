@@ -1,3 +1,14 @@
+public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
+	public fun <init> ()V
+	public final fun setMaxBreadcrumbCount (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxKeyLength (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxSegmentationValues (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxStackTraceLineLength (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxStackTraceLinesPerThread (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxValueSize (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun setMaxValueSizePicture (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+}
+
 public final class ly/count/kmp/sdk/LogMessage {
 	public fun <init> (Lly/count/kmp/sdk/ModuleLog$LogLevel;Ljava/lang/String;)V
 	public final fun component1 ()Lly/count/kmp/sdk/ModuleLog$LogLevel;

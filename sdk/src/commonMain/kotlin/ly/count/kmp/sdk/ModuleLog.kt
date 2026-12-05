@@ -2,6 +2,8 @@
 // developer's log listener when one is set, and to the flow of log messages for its collectors.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -39,6 +41,11 @@ public class ModuleLog {
 
     /** Every line the SDK logs, for as long as it is collected. */
     internal val messages: SharedFlow<LogMessage> = messageFlow.asSharedFlow()
+
+    private val pendingLogCodesLock = SynchronizedObject()
+
+    /** Health check log codes recorded so far, with how often each was recorded. */
+    private val pendingLogCodeCounts = LinkedHashMap<String, Int>()
 
     internal fun SetListener(logListener: LogCallback?) {
         this.logListener = logListener
@@ -89,6 +96,19 @@ public class ModuleLog {
      */
     public fun logEnabled(): Boolean =
         logListener != null || consoleLoggingEnabled || messageFlow.subscriptionCount.value > 0
+
+    /**
+     * Records a health check log code. A code recorded before the health check exists, for example
+     * by a call made before init or by init itself, is kept until the health check takes it.
+     */
+    internal fun trackLogCode(code: String) {
+        synchronized(pendingLogCodesLock) {
+            pendingLogCodeCounts[code] = (pendingLogCodeCounts[code] ?: 0) + 1
+        }
+    }
+
+    /** The log codes recorded and not yet taken by the health check, with how often each was recorded. */
+    internal fun pendingLogCodes(): Map<String, Int> = synchronized(pendingLogCodesLock) { pendingLogCodeCounts.toMap() }
 
     private fun informListener(msg: String, t: Throwable?, level: LogLevel) {
         try {

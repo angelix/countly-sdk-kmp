@@ -5,6 +5,7 @@ package ly.count.kmp.sdk.internal.json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -100,6 +101,16 @@ class JSONArrayTest {
         assertTrue(array.isNull(0))
         assertTrue(array.isNull(1))
         assertTrue(array.isNull(5))
+    }
+
+    /** Arrays are equal when their values are, as in Android's org.json. */
+    @Test
+    fun equalityFollowsValues() {
+        assertEquals(JSONArray(), JSONArray())
+        assertEquals(JSONArray().put(1).put("a"), JSONArray(listOf(1, "a")))
+        assertEquals(JSONArray().put(1).put("a").hashCode(), JSONArray(listOf(1, "a")).hashCode())
+        assertNotEquals(JSONArray().put(1), JSONArray().put(2))
+        assertNotEquals(JSONArray().put(1), JSONArray().put(1).put(1))
     }
 
     @Test

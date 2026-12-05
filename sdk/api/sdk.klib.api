@@ -10,6 +10,18 @@ abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/Sa
     abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
 }
 
+final class ly.count.kmp.sdk/ConfigSdkInternalLimits { // ly.count.kmp.sdk/ConfigSdkInternalLimits|null[0]
+    constructor <init>() // ly.count.kmp.sdk/ConfigSdkInternalLimits.<init>|<init>(){}[0]
+
+    final fun setMaxBreadcrumbCount(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxBreadcrumbCount|setMaxBreadcrumbCount(kotlin.Int){}[0]
+    final fun setMaxKeyLength(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxKeyLength|setMaxKeyLength(kotlin.Int){}[0]
+    final fun setMaxSegmentationValues(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxSegmentationValues|setMaxSegmentationValues(kotlin.Int){}[0]
+    final fun setMaxStackTraceLineLength(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxStackTraceLineLength|setMaxStackTraceLineLength(kotlin.Int){}[0]
+    final fun setMaxStackTraceLinesPerThread(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxStackTraceLinesPerThread|setMaxStackTraceLinesPerThread(kotlin.Int){}[0]
+    final fun setMaxValueSize(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxValueSize|setMaxValueSize(kotlin.Int){}[0]
+    final fun setMaxValueSizePicture(kotlin/Int): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/ConfigSdkInternalLimits.setMaxValueSizePicture|setMaxValueSizePicture(kotlin.Int){}[0]
+}
+
 final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
     constructor <init>(ly.count.kmp.sdk/ModuleLog.LogLevel, kotlin/String) // ly.count.kmp.sdk/LogMessage.<init>|<init>(ly.count.kmp.sdk.ModuleLog.LogLevel;kotlin.String){}[0]
 

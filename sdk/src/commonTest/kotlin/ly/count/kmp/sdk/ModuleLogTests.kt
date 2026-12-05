@@ -140,6 +140,19 @@ class ModuleLogTests {
         assertEquals(listOf(LogMessage(ModuleLog.LogLevel.Info, "x")), received)
     }
 
+    /** Log codes are kept, with how often each was recorded, until the health check takes them. */
+    @Test
+    fun trackLogCodeHoldsCodes() {
+        val log = ModuleLog()
+        assertEquals(emptyMap<String, Int>(), log.pendingLogCodes())
+
+        log.trackLogCode("w201")
+        log.trackLogCode("w203")
+        log.trackLogCode("w201")
+
+        assertEquals(mapOf("w201" to 2, "w203" to 1), log.pendingLogCodes())
+    }
+
     @Test
     fun messagesFlowCollectorEnablesLogging() = runTest {
         val log = ModuleLog()
