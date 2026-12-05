@@ -1,5 +1,6 @@
-// Creates the provider of device metrics on this platform. It measures none of them, so each metric
-// comes from the app's metric provider or from the SDK's own defaults.
+// Creates the provider of device metrics on the JVM, which reads them from the JVM's system
+// properties, the operating system and the file systems, with the app version the app gives.
 package ly.count.kmp.sdk
 
-internal actual fun createPlatformMetricProvider(context: PlatformContext, L: ModuleLog): MetricProvider = object : MetricProvider {}
+internal actual fun createPlatformMetricProvider(context: PlatformContext, L: ModuleLog): MetricProvider =
+    JvmMetricProvider(context.applicationVersion)

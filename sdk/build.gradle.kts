@@ -97,3 +97,8 @@ kotlin {
         }
     }
 }
+
+// JVM tests run without a display, as on a server, so they never open the desktop's graphics.
+tasks.named<Test>("jvmTest") {
+    systemProperty("java.awt.headless", "true")
+}
