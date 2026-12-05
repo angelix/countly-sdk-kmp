@@ -1,9 +1,9 @@
 // Tests for the lifecycle on Android: the Application's activity and configuration callbacks reach every module of
 // every instance through one process-wide registration, a halted instance hears nothing more, an instance that joins
-// while activities are started counts them when the init provider registered first, the initial or current activity
-// seeds the modules at init, and the app's own onStart and onStop calls are ignored while the Application reports
-// the lifecycle. Ported from the Countly Android SDK's ModuleLifecycleDispatchTests, with Robolectric activities in
-// place of mocked ones.
+// while activities are started counts them when the init provider registered first and begins a session, the initial or
+// current activity seeds the modules at init, and the app's own onStart and onStop calls are ignored while the
+// Application reports the lifecycle. Ported from the Countly Android SDK's ModuleLifecycleDispatchTests, with
+// Robolectric activities in place of mocked ones.
 package ly.count.kmp.sdk
 
 import android.app.Activity
@@ -179,6 +179,25 @@ class ModuleLifecycleDispatchTests {
 
         assertEquals(1, countly.getActivityCount())
         late.stop().destroy()
+        countly.halt()
+    }
+
+    /**
+     * With automatic session tracking, an init while an activity is started begins a session at once, and the stop of
+     * the last activity ends it.
+     */
+    @Test
+    fun initInTheForegroundBeginsASession() = runCountlyTest {
+        runInitProvider()
+        val activity = createdActivity().start()
+
+        val countly = initInstance(applicationConfig())
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals("1", TestUtils.getCurrentRQ(countly).single()["begin_session"])
+
+        activity.stop().destroy()
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals("1", TestUtils.getCurrentRQ(countly).last()["end_session"])
         countly.halt()
     }
 

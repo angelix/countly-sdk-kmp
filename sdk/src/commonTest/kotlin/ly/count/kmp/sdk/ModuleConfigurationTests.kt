@@ -1,8 +1,8 @@
 // Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
 // the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
 // the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
-// ModuleConfigurationTests; the cases that need the sessions, views, crashes, user profile or location modules
-// come with those modules, and the content cases with content.
+// ModuleConfigurationTests; the cases that need the views, crashes, user profile or location modules come with those
+// modules, and the content cases with content.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +23,7 @@ class ModuleConfigurationTests {
     private val storage = InMemoryKeyValueStorage()
     private val store = CountlyStore(storage, ModuleLog())
     private var testServer: TestServer? = null
+    private val screen = AppScreen("ly.count.kmp.sdk.Activity2", "Activity2")
 
     @AfterTest
     fun restoreTime() {
@@ -1506,6 +1507,266 @@ class ModuleConfigurationTests {
         countly.events().recordEvent("test_event")
         assertEquals(0, store.getEventQueueSize()) // assert that no event is added when tracking disabled
         assertEquals(1, TestUtils.logCode(countly, "w505"))
+        countly.halt()
+    }
+
+    // ================ Sessions ================
+
+    /** The session requests of [countly], those the server received and then those still queued, in order. */
+    private fun TestScope.sessionRequests(countly: Countly): List<Map<String, String>> =
+        (server().received.map { it.params } + TestUtils.getCurrentRQ(countly))
+            .filter { it.containsKey("begin_session") || it.containsKey("end_session") || it.containsKey("session_duration") }
+
+    /** Initialises an instance with automatic session tracking, with the server's [settings] in use. */
+    private fun TestScope.initWithAutomaticSessions(settings: ServerConfigBuilder): Countly {
+        answerSettings(settings.build())
+        val countly = Countly().init(config())
+        runCurrent()
+        return countly
+    }
+
+    /**
+     * Test that session tracking is properly disabled when configured
+     * When session tracking is disabled, no new session requests should be generated
+     */
+    @Test
+    fun scenario_sessionTrackingDisabled() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        // Initial setup with all features enabled
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithAutomaticSessions(settings)
+        countly.dispatchScreenStarted(screen)
+
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+        clock.advanceBy(1000)
+
+        assertEquals(1, store.getRequests().size) // begin session request
+        ModuleSessionsTests.validateSessionBeginRequest(countly, 0)
+
+        countly.dispatchScreenStopped(screen)
+        assertEquals(2, store.getRequests().size) //first begin + first end session
+
+        // stopping keeps the stored requests for the next init
+        countly.stop()
+        countly = initWithAutomaticSessions(settings.sessionTracking(false))
+        countly.dispatchScreenStarted(screen)
+        clock.advanceBy(1000)
+        assertFalse(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+
+        assertEquals(2, store.getRequests().size) // same request count because no session request generated
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
+     * Test that session tracking is properly disabled when configured with manual session control
+     * Manual session control allows explicit session management
+     */
+    @Test
+    fun scenario_sessionTrackingDisabled_manualSessions() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        // Initial setup with all features enabled
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithSettings(settings)
+        countly.dispatchScreenStarted(screen)
+
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+        settings.validateAgainst(countly)
+        assertEquals(0, store.getRequests().size) // no session request
+
+        countly.sessions().beginSession()
+        assertEquals(1, store.getRequests().size) // begin session request
+        ModuleSessionsTests.validateSessionBeginRequest(countly, 0)
+
+        clock.advanceBy(1000)
+        countly.sessions().endSession()
+        assertEquals(2, store.getRequests().size) // begin session request + end session request
+
+        ModuleSessionsTests.validateSessionEndRequest(countly, 1, 1)
+
+        countly.dispatchScreenStopped(screen)
+        assertEquals(2, store.getRequests().size) // same request count
+
+        countly.stop()
+        countly = initWithSettings(settings.sessionTracking(false))
+        countly.dispatchScreenStarted(screen)
+        clock.advanceBy(1000)
+        assertFalse(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+        settings.validateAgainst(countly)
+
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        countly.sessions().beginSession()
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+
+        clock.advanceBy(1000)
+        countly.sessions().updateSession()
+
+        clock.advanceBy(1000)
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        countly.sessions().endSession()
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+
+        assertEquals(2, store.getRequests().size) // same request count
+        //nothing can be tracked, so the calls are not out of order either
+        assertEquals(0, TestUtils.logCode(countly, "w760"))
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
+     * Tests the precedence "Server SBS > Developer config" for sessions: the developer enables manual
+     * session control, but the server sends ast=true. The SDK resolves to automatic session tracking -
+     * the manual session API is ignored and the lifecycle starts a session.
+     */
+    @Test
+    fun automaticSessionTracking_serverOverridesManualSessionControl() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults().automaticSessionTracking(true))
+
+        // server precedence: automatic session tracking is active despite the local manual session control
+        assertTrue(countly.moduleSessions!!.automaticSessionTrackingEnabled())
+
+        // the manual session API is ignored while automatic tracking is active
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        countly.sessions().beginSession()
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+
+        // the automatic lifecycle path starts a session
+        countly.dispatchScreenStarted(screen)
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
+     * The server can turn on automatic session tracking while a session the app began runs: the app's next start
+     * keeps that session instead of beginning a second one.
+     */
+    @Test
+    fun automaticSessionTracking_turnedOnByTheServer_keepsTheRunningSession() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        answerSettings(ServerConfigBuilder().defaults().automaticSessionTracking(true).build())
+        val countly = Countly().init(config().enableManualSessionControl())
+        countly.sessions().beginSession()
+        runCurrent()
+        assertTrue(countly.moduleSessions!!.automaticSessionTrackingEnabled())
+
+        //in the background the timer leaves the session alone, as it does every automatic session
+        clock.advanceBy(60_000)
+        countly.onTimer()
+        countly.dispatchScreenStarted(screen)
+
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals("1", sessionRequests(countly).single()["begin_session"], sessionRequests(countly).toString())
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
+     * The server can turn on automatic session tracking while the app is in the foreground without a session: no
+     * session begins until the next start, so the timer, a device ID merge and the stop send no session request.
+     */
+    @Test
+    fun automaticSessionTracking_turnedOnByTheServerInTheForeground_waitsForTheNextStart() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        answerSettings(ServerConfigBuilder().defaults().automaticSessionTracking(true).build())
+        val countly = Countly().init(config().enableManualSessionControl())
+        countly.dispatchScreenStarted(screen)
+        runCurrent()
+        assertTrue(countly.moduleSessions!!.automaticSessionTrackingEnabled())
+
+        clock.advanceBy(60_000)
+        countly.onTimer()
+        countly.deviceId().changeWithMerge("newID")
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+        assertEquals(emptyList(), sessionRequests(countly))
+
+        countly.dispatchScreenStarted(screen)
+        assertEquals("1", sessionRequests(countly).single()["begin_session"])
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
+     * Removing the sessions consent while session tracking is off leaves the session unended; once tracking is back
+     * the end still needs the consent, so nothing goes out without it.
+     */
+    @Test
+    fun sessionsConsentRemovedWhileTrackingIsOff_noEndGoesOutWithoutConsent() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        val countly = Countly().init(config().setRequiresConsent(true).setConsentEnabled(arrayOf("sessions")))
+        runCurrent()
+        countly.dispatchScreenStarted(screen)
+
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).sessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        countly.consent().removeConsent(arrayOf("sessions"))
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        fetchSettings(countly, countly.config!!)
+        assertTrue(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+        assertEquals(1, sessionRequests(countly).size, sessionRequests(countly).toString())
+        assertEquals("1", sessionRequests(countly).single()["begin_session"])
+        countly.halt()
+    }
+
+    /**
+     * With session tracking turned off by the server while the app's session runs, the app's calls are ignored without
+     * the w760 an out of order call counts, as nothing can be tracked.
+     */
+    @Test
+    fun sessionTrackingDisabled_whileAManualSessionRuns_countsNoW760() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().defaults())
+        countly.sessions().beginSession()
+
+        answerSettings(ServerConfigBuilder().defaults().sessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        countly.sessions().beginSession()
+
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals(0, TestUtils.logCode(countly, "w760"))
+        countly.halt()
+    }
+
+    /** Session tracking turned off by the server while a session runs: no update or end goes out after it. */
+    @Test
+    fun sessionTrackingDisabled_whileASessionRuns_sendsNoMoreSessionRequests() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults())
+        countly.dispatchScreenStarted(screen)
+
+        answerSettings(ServerConfigBuilder().defaults().sessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        assertFalse(countly.moduleConfiguration!!.getSessionTrackingEnabled())
+        clock.advanceBy(60_000)
+        countly.onTimer()
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+
+        assertEquals(1, sessionRequests(countly).size, sessionRequests(countly).toString())
+        assertEquals("1", sessionRequests(countly).single()["begin_session"])
+        countly.halt()
+    }
+
+    /**
+     * Tests that the server can disable automatic session tracking the developer relied on:
+     * with ast=false the lifecycle does not start a session.
+     */
+    @Test
+    fun automaticSessionTracking_serverDisablesAutomaticSessions() = runCountlyTest {
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults().automaticSessionTracking(false))
+
+        assertFalse(countly.moduleSessions!!.automaticSessionTrackingEnabled())
+
+        countly.dispatchScreenStarted(screen)
+
+        // server disabled automatic session tracking -> the lifecycle does not begin a session
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        countly.dispatchScreenStopped(screen)
         countly.halt()
     }
 

@@ -1,13 +1,14 @@
 // Tests for changing the server URL and the app key while the SDK runs: where queued, running and retried
 // requests go, which values are refused, the catch up a change starts, the queue helpers for requests of
 // another app key, and stale handles. Ported from the Countly Android SDK's ChangeServerUrlAndAppKeyTests,
-// with direct requests standing in for the sessions and events of modules that come later.
+// with direct requests standing in for the requests of modules that come later.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import ly.count.kmp.sdk.internal.json.JSONArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,6 +28,20 @@ class ChangeServerUrlAndAppKeyTests {
 
     /** The behavior settings requests this server received. */
     private fun TestServer.settingsRequests(): List<ReceivedRequest> = received.filter { it.params["method"] == "sc" }
+
+    /** Checks that [request] carries [appKey], the device ID of the base config, and the parameter [param]. */
+    private fun assertRequest(request: Map<String, String>, appKey: String, param: String) {
+        assertEquals(appKey, request["app_key"])
+        assertEquals(TestUtils.commonDeviceId, request["device_id"])
+        assertTrue(request.containsKey(param), "missing $param in $request")
+    }
+
+    /** Checks an events request as [assertRequest] does, and the keys of its events in the order they were recorded. */
+    private fun assertEvents(request: Map<String, String>, appKey: String, vararg eventKeys: String) {
+        assertRequest(request, appKey, "events")
+        val events = JSONArray(request.getValue("events"))
+        assertEquals(eventKeys.toList(), (0 until events.length()).map { events.getJSONObject(it).getString("key") })
+    }
 
     /** True when this request carries [marker]. */
     private fun ReceivedRequest.isMarker(marker: String): Boolean = params["marker"] == marker
@@ -143,6 +158,49 @@ class ChangeServerUrlAndAppKeyTests {
         //init's request is sent after the change too, so it also reaches the new server
         assertEquals(2, server.settingsRequests().size)
         assertEquals("https://new.count.ly", server.settingsRequests().last().server)
+        countly.halt()
+    }
+
+    /**
+     * The events recorded before the change, and the end of the session, go with the old key; the new session and the
+     * events recorded after it go with the new key. The device ID stays. The view and user profile steps of the change
+     * come with those modules.
+     */
+    @Test
+    fun changeAppKey_closesTheOldAppAndBeginsTheNewOne() = runCountlyTest {
+        val server = server()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl())
+        countly.sessions().beginSession()
+        countly.events().recordEvent("before_change")
+
+        countly.requestQueue().changeAppKey(newAppKey)
+        assertEquals(newAppKey, countly.moduleRequestQueue!!.getAppKey())
+
+        countly.events().recordEvent("after_change")
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(true)
+
+        val rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(5, rq.size, rq.toString())
+        assertRequest(rq[0], TestUtils.commonAppKey, "begin_session")
+        assertEvents(rq[1], TestUtils.commonAppKey, "before_change")
+        assertRequest(rq[2], TestUtils.commonAppKey, "end_session")
+        assertRequest(rq[3], newAppKey, "begin_session")
+        assertEvents(rq[4], newAppKey, "after_change")
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        runCurrent()
+        assertEquals(1, server.settingsRequests().count { it.params["app_key"] == newAppKey })
+        countly.halt()
+    }
+
+    /** With no session running, changing the app key begins none. */
+    @Test
+    fun changeAppKey_withoutASession_beginsNone() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).enableManualSessionControl())
+
+        countly.requestQueue().changeAppKey(newAppKey)
+
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        assertTrue(TestUtils.getCurrentRQ(countly, "begin_session").isEmpty())
         countly.halt()
     }
 

@@ -83,12 +83,6 @@ class ModuleEventsTests {
         assertEquals(timedEvent.dow, event.dow)
     }
 
-    /** How many times [countly]'s health check counted the [method] call of [area]. */
-    private fun usage(countly: Countly, area: String, method: String): Int {
-        val counter = countly.config!!.healthTracker as HealthCheckCounter
-        return counter.snapshot().getJSONObject(HealthCheckCounter.requestKeyMethodUsage).optJSONObject(area)?.optInt(method) ?: 0
-    }
-
     @Test
     fun recordEvent_1() = runCountlyTest {
         val countly = initCountly()
@@ -452,10 +446,10 @@ class ModuleEventsTests {
         events.startEvent("b")
         events.cancelEvent("b")
 
-        assertEquals(3, usage(countly, "events", "record"))
-        assertEquals(2, usage(countly, "events", "start"))
-        assertEquals(1, usage(countly, "events", "end"))
-        assertEquals(1, usage(countly, "events", "cancel"))
+        assertEquals(3, TestUtils.usage(countly, "events", "record"))
+        assertEquals(2, TestUtils.usage(countly, "events", "start"))
+        assertEquals(1, TestUtils.usage(countly, "events", "end"))
+        assertEquals(1, TestUtils.usage(countly, "events", "cancel"))
         countly.halt()
     }
 

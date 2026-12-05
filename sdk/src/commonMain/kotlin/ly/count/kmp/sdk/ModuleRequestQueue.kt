@@ -334,11 +334,24 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             return
         }
 
+        //read once into a local: a teardown on another thread nulls the module fields
+        val sessionsModule = _cly.moduleSessions
+        val sessionWasRunning = sessionsModule != null && sessionsModule.sessionIsRunning()
+
         //the events recorded so far belong to the app of the current key
         sendEventsIfNeeded(true)
 
+        //the running session belongs to the app of the current key: it ends there and begins again under the new key
+        if (sessionWasRunning) {
+            sessionsModule.endSessionInternal()
+        }
+
         appKey = newAppKey
         L.i("[ModuleRequestQueue] changeAppKey, new requests carry the new app key from now on")
+
+        if (sessionWasRunning) {
+            sessionsModule.beginSessionInternal()
+        }
 
         catchUpAfterChange()
     }

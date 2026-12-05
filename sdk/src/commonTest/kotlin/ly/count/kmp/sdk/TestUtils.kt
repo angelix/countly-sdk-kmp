@@ -108,6 +108,12 @@ internal object TestUtils {
         return counter.snapshot().getJSONObject(HealthCheckCounter.requestKeyLogCodes).optInt(code)
     }
 
+    /** How many times [countly]'s health check counted the [method] call of [area]. */
+    fun usage(countly: Countly, area: String, method: String): Int {
+        val counter = countly.config!!.healthTracker as HealthCheckCounter
+        return counter.snapshot().getJSONObject(HealthCheckCounter.requestKeyMethodUsage).optJSONObject(area)?.optInt(method) ?: 0
+    }
+
     /** The consent state a consent request carries, by feature name. */
     fun consentOf(request: Map<String, String>): Map<String, Boolean> {
         val consent = JSONObject(request.getValue("consent"))

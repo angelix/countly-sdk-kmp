@@ -70,6 +70,9 @@ public class Countly internal constructor() {
     internal var moduleEvents: ModuleEvents? = null
 
     @Volatile
+    internal var moduleSessions: ModuleSessions? = null
+
+    @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
 
     @Volatile
@@ -370,12 +373,14 @@ public class Countly internal constructor() {
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
         val eventsModule = ModuleEvents(this, config)
+        val sessionsModule = ModuleSessions(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
         moduleEvents = eventsModule
+        moduleSessions = sessionsModule
         moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
@@ -385,6 +390,7 @@ public class Countly internal constructor() {
             consentModule,
             deviceIdModule,
             eventsModule,
+            sessionsModule,
             connectionTestModule,
             healthCheckModule,
             config.testModuleListener,
@@ -623,6 +629,12 @@ public class Countly internal constructor() {
         }
     }
 
+    /**
+     * Whether the app is in the foreground: a screen this instance counted is started, or the platform's lifecycle
+     * reports the app started, which covers screens the instance does not see.
+     */
+    internal fun lifecycleAtLeastStarted(): Boolean = activityCount.value > 0 || appAtLeastStarted()
+
     /** How many of the app's screens are started, as this instance counted them. */
     internal fun getActivityCount(): Int = activityCount.value
 
@@ -742,6 +754,13 @@ public class Countly internal constructor() {
         if (startedCount == 1) {
             //the first screen to start fetches the behavior settings when they are due
             moduleConfiguration?.fetchIfTimeIsUpForFetchingServerConfig()
+
+            //read once into a local: a teardown on another thread nulls the module fields
+            val sessionsModule = moduleSessions
+            //the app comes to the foreground, so with automatic session tracking a session begins
+            if (sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {
+                sessionsModule.beginSessionInternal()
+            }
         }
 
         deviceInfo?.inForeground()
@@ -762,6 +781,13 @@ public class Countly internal constructor() {
             activityCount.incrementAndGet()
             L.e("must call onStart before onStop")
             return
+        }
+
+        //read once into a local: a teardown on another thread nulls the module fields
+        val sessionsModule = moduleSessions
+        if (startedCount == 0 && sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {
+            //the last screen stopped, so with automatic session tracking the session ends, sending the queued events
+            sessionsModule.endSessionInternal()
         }
 
         //a screen stops only after the one replacing it started, so the app leaves the foreground with the last one
@@ -881,10 +907,25 @@ public class Countly internal constructor() {
         return false
     }
 
-    /** Writes the explicit storage mode caches before a teardown that keeps the stored data. */
+    /**
+     * Ends the running session, then writes the explicit storage mode caches, before a teardown that keeps the stored
+     * data.
+     */
     private fun flushInFlightStateBeforeTeardown() {
         try {
-            //nothing can ask for the caches to be written after this teardown, as the accessors need init
+            val sessionsModule = moduleSessions
+            if (sessionsModule != null && sessionsModule.sessionIsRunning()) {
+                L.d("[Countly] tearDown, ending the open session so it is not left open")
+                //the consent-checking variant, so a teardown never sends what the app did not agree to
+                sessionsModule.endSessionInternal()
+            }
+        } catch (t: Throwable) {
+            L.w("[Countly] tearDown, failed to end the open session, [$t]")
+        }
+
+        try {
+            //nothing can ask for the caches to be written after this teardown, as the accessors need init; this runs
+            //last so the caches hold everything queued above
             val store = countlyStore
             if (store != null && config?.explicitStorageModeEnabled == true) {
                 L.d("[Countly] tearDown, writing the explicit-storage-mode caches to persistence")
@@ -951,6 +992,7 @@ public class Countly internal constructor() {
         moduleConsent = null
         moduleDeviceId = null
         moduleEvents = null
+        moduleSessions = null
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
@@ -991,13 +1033,24 @@ public class Countly internal constructor() {
         L.v("[onTimer] Calling heartbeat")
 
         if (isInitialized()) {
+            val sessionsModule = moduleSessions
+            if (sessionsModule != null) {
+                if (activityCount.value > 0 && sessionsModule.automaticSessionTrackingEnabled()) {
+                    //if we have automatic session control and we are in the foreground, record an update
+                    sessionsModule.updateSessionInternal()
+                } else if (!sessionsModule.automaticSessionTrackingEnabled() && sessionsModule.manualSessionControlHybridModeEnabled && sessionsModule.sessionIsRunning()) {
+                    //with manual session control in hybrid mode the SDK sends the updates of the session the app runs
+                    sessionsModule.updateSessionInternal()
+                }
+            }
+
             //on every timer tick we collect all events and attempt to send requests
             moduleRequestQueue?.sendEventsIfNeeded(true)
 
             config?.healthTracker?.saveState()
 
             //partial batches go out on foreground ticks; the platform's lifecycle covers screens the SDK does not see
-            if (activityCount.value > 0 || appAtLeastStarted()) {
+            if (lifecycleAtLeastStarted()) {
                 L.flushGatheredLogs()
             }
 
@@ -1086,6 +1139,21 @@ public class Countly internal constructor() {
         }
 
         return moduleConsent!!.consentInterface!!
+    }
+
+    /**
+     * The sessions, for manual session control: beginning, updating and ending them, and whether one is running.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun sessions(): ModuleSessions.Sessions {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing sessions")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing sessions")
+        }
+
+        return moduleSessions!!.sessionInterface
     }
 
     /**

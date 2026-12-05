@@ -32,6 +32,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun isInitialized ()Z
 	public final fun isLoggingEnabled ()Z
 	public final fun requestQueue ()Lly/count/kmp/sdk/ModuleRequestQueue$RequestQueue;
+	public final fun sessions ()Lly/count/kmp/sdk/ModuleSessions$Sessions;
 	public final fun setCOUNTLY_SDK_NAME (Ljava/lang/String;)V
 	public final fun setCOUNTLY_SDK_VERSION_STRING (Ljava/lang/String;)V
 	public final fun setLoggingEnabled (Z)V
@@ -299,6 +300,16 @@ public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
 	public final fun isHttpPostForced ()Z
 	public final fun overwriteAppKeys ()V
 	public final fun recordMetrics (Ljava/util/Map;)V
+}
+
+public final class ly/count/kmp/sdk/ModuleSessions : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleSessions$Sessions {
+	public final fun beginSession ()V
+	public final fun endSession ()V
+	public final fun isRunning ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun updateSession ()V
 }
 
 public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {

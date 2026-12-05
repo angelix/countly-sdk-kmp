@@ -1,7 +1,7 @@
 // Tests for the health check an instance sends once per init: when it is sent and when not, what it carries, how its
 // answer changes the counters, and that the counters are stored when the app stops. Ported from the module cases of
 // the Countly Android SDK's ModuleHealthCheckTests; its counter cases are HealthCheckCounterTests', and the cases that
-// count the calls of the session, view and crash features come with those modules.
+// count the calls of the view and crash features come with those modules.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,10 +33,6 @@ class ModuleHealthCheckTests {
     /** How many times the health check module's own counters counted the log code [code]. */
     private fun healthCode(countly: Countly, code: String): Int =
         countly.moduleHealthCheck!!.hCounter!!.snapshot().getJSONObject(HealthCheckCounter.requestKeyLogCodes).optInt(code)
-
-    /** How many times the health check module's own counters counted the [method] call of [area]. */
-    private fun usage(countly: Countly, area: String, method: String): Int =
-        countly.moduleHealthCheck!!.hCounter!!.snapshot().getJSONObject(HealthCheckCounter.requestKeyMethodUsage).optJSONObject(area)?.optInt(method) ?: 0
 
     /** Stores the counters a previous run left: 3 errors and 4 warnings. */
     private fun storePreviousCounters(config: CountlyConfig) {
@@ -75,7 +71,7 @@ class ModuleHealthCheckTests {
         countly.requestQueue().changeServerUrl(null)
         assertEquals(1, healthCode(countly, "e102"))
         countly.events().recordEvent("counted_while_disabled")
-        assertEquals(1, usage(countly, "events", "record"))
+        assertEquals(1, TestUtils.usage(countly, "events", "record"))
         countly.halt()
     }
 
@@ -98,7 +94,7 @@ class ModuleHealthCheckTests {
         assertEquals(0L, counter.countLogWarning)
         assertEquals(0L, counter.countLogError)
         assertEquals(0, healthCode(countly, "w700"))
-        assertEquals(0, usage(countly, "events", "record"))
+        assertEquals(0, TestUtils.usage(countly, "events", "record"))
         countly.halt()
     }
 
@@ -277,6 +273,43 @@ class ModuleHealthCheckTests {
         val stored = countly.countlyStore!!.getHealthCheckCounterState()
         assertTrue(expected >= 1)
         assertEquals(expected, JSONObject(stored).getLong("LWar"))
+        countly.halt()
+    }
+
+    /**
+     * The session timer and the end of a session store the counters, so an app killed in the
+     * foreground keeps what was counted.
+     */
+    @Test
+    fun timerAndSessionEnd_persistCounterState() = runCountlyTest {
+        val countly = Countly().init(config())
+        val counter = countly.moduleHealthCheck!!.hCounter!!
+
+        counter.recordLogCode("w700")
+        countly.onTimer()
+        assertEquals(1, JSONObject(countly.countlyStore!!.getHealthCheckCounterState()).getJSONObject("LC").getInt("w700"))
+
+        countly.sessions().beginSession()
+        counter.recordLogCode("w701")
+        countly.sessions().endSession()
+        assertEquals(1, JSONObject(countly.countlyStore!!.getHealthCheckCounterState()).getJSONObject("LC").getInt("w701"))
+        countly.halt()
+    }
+
+    /**
+     * A manual session call while the SDK tracks sessions automatically is ignored and reported as
+     * w740.
+     */
+    @Test
+    fun logCodes_manualSessionCallDuringAutomaticTrackingRecordsW740() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server()))
+        countly.moduleHealthCheck!!.hCounter!!.clearValues()
+
+        countly.sessions().beginSession()
+        countly.sessions().endSession()
+
+        assertEquals(2, healthCode(countly, "w740"))
+        assertEquals(1, TestUtils.usage(countly, "sessions", "begin"))
         countly.halt()
     }
 
