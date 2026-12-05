@@ -1,3 +1,9 @@
+public final class ly/count/kmp/sdk/ConfigExperimental {
+	public fun <init> ()V
+	public final fun enablePreviousNameRecording ()Lly/count/kmp/sdk/ConfigExperimental;
+	public final fun enableVisibilityTracking ()Lly/count/kmp/sdk/ConfigExperimental;
+}
+
 public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
 	public fun <init> ()V
 	public final fun setMaxBreadcrumbCount (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
@@ -7,6 +13,57 @@ public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
 	public final fun setMaxStackTraceLinesPerThread (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 	public final fun setMaxValueSize (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 	public final fun setMaxValueSizePicture (I)Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+}
+
+public class ly/count/kmp/sdk/CountlyConfig {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun addCustomNetworkRequestHeaders (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableBackoffMechanism ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableGradualRequestCleaner ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableHealthCheck ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableSDKBehaviorSettingsUpdates ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableSDKLoggingInProduction ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun disableStoringDefaultPushConsent ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableClearStoredDeviceId ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableExplicitStorageMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableManualSessionControlHybridMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableRequestCompression ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableTemporaryDeviceIdMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun getExperimental ()Lly/count/kmp/sdk/ConfigExperimental;
+	public final fun getSdkInternalLimits ()Lly/count/kmp/sdk/ConfigSdkInternalLimits;
+	public final fun giveAllConsents ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setAppCrawlerNames ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setAppKey (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setConsentEnabled ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setDeviceId (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setDisableLocation ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setEventQueueSizeToSend (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setHttpPostForced (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setLocation (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setLogListener (Lly/count/kmp/sdk/ModuleLog$LogCallback;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setLoggingEnabled (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setMaxRequestQueueSize (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setMetricOverride (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setRequiresConsent (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setSDKBehaviorSettings (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setServerURL (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setShouldIgnoreAppCrawlers (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setUpdateSessionTimerDelay (I)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setUserProperties (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
+}
+
+public final class ly/count/kmp/sdk/CountlyConfig_androidKt {
+	public static final fun CountlyConfig (Landroid/app/Application;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public static final fun CountlyConfig (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public static final fun setApplication (Lly/count/kmp/sdk/CountlyConfig;Landroid/app/Application;)Lly/count/kmp/sdk/CountlyConfig;
+	public static final fun setContext (Lly/count/kmp/sdk/CountlyConfig;Landroid/content/Context;)Lly/count/kmp/sdk/CountlyConfig;
 }
 
 public final class ly/count/kmp/sdk/DiskMetric {

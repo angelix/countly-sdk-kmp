@@ -2,3 +2,5 @@
 package ly.count.kmp.sdk
 
 internal actual class PlatformContext
+
+internal actual fun defaultPlatformContext(): PlatformContext? = PlatformContext()

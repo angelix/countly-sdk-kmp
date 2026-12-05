@@ -38,6 +38,13 @@ abstract interface ly.count.kmp.sdk/MetricProvider { // ly.count.kmp.sdk/MetricP
     open fun isRooted(): kotlin/String? // ly.count.kmp.sdk/MetricProvider.isRooted|isRooted(){}[0]
 }
 
+final class ly.count.kmp.sdk/ConfigExperimental { // ly.count.kmp.sdk/ConfigExperimental|null[0]
+    constructor <init>() // ly.count.kmp.sdk/ConfigExperimental.<init>|<init>(){}[0]
+
+    final fun enablePreviousNameRecording(): ly.count.kmp.sdk/ConfigExperimental // ly.count.kmp.sdk/ConfigExperimental.enablePreviousNameRecording|enablePreviousNameRecording(){}[0]
+    final fun enableVisibilityTracking(): ly.count.kmp.sdk/ConfigExperimental // ly.count.kmp.sdk/ConfigExperimental.enableVisibilityTracking|enableVisibilityTracking(){}[0]
+}
+
 final class ly.count.kmp.sdk/ConfigSdkInternalLimits { // ly.count.kmp.sdk/ConfigSdkInternalLimits|null[0]
     constructor <init>() // ly.count.kmp.sdk/ConfigSdkInternalLimits.<init>|<init>(){}[0]
 
@@ -109,4 +116,52 @@ final class ly.count.kmp.sdk/ModuleLog { // ly.count.kmp.sdk/ModuleLog|null[0]
     abstract fun interface LogCallback { // ly.count.kmp.sdk/ModuleLog.LogCallback|null[0]
         abstract fun LogHappened(kotlin/String, ly.count.kmp.sdk/ModuleLog.LogLevel) // ly.count.kmp.sdk/ModuleLog.LogCallback.LogHappened|LogHappened(kotlin.String;ly.count.kmp.sdk.ModuleLog.LogLevel){}[0]
     }
+}
+
+open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|null[0]
+    constructor <init>() // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(){}[0]
+    constructor <init>(kotlin/String, kotlin/String) // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val experimental // ly.count.kmp.sdk/CountlyConfig.experimental|{}experimental[0]
+        final fun <get-experimental>(): ly.count.kmp.sdk/ConfigExperimental // ly.count.kmp.sdk/CountlyConfig.experimental.<get-experimental>|<get-experimental>(){}[0]
+    final val sdkInternalLimits // ly.count.kmp.sdk/CountlyConfig.sdkInternalLimits|{}sdkInternalLimits[0]
+        final fun <get-sdkInternalLimits>(): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/CountlyConfig.sdkInternalLimits.<get-sdkInternalLimits>|<get-sdkInternalLimits>(){}[0]
+
+    final fun addCustomNetworkRequestHeaders(kotlin.collections/Map<kotlin/String, kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.addCustomNetworkRequestHeaders|addCustomNetworkRequestHeaders(kotlin.collections.Map<kotlin.String,kotlin.String>?){}[0]
+    final fun disableBackoffMechanism(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableBackoffMechanism|disableBackoffMechanism(){}[0]
+    final fun disableGradualRequestCleaner(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableGradualRequestCleaner|disableGradualRequestCleaner(){}[0]
+    final fun disableHealthCheck(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableHealthCheck|disableHealthCheck(){}[0]
+    final fun disableSDKBehaviorSettingsUpdates(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableSDKBehaviorSettingsUpdates|disableSDKBehaviorSettingsUpdates(){}[0]
+    final fun disableSDKLoggingInProduction(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableSDKLoggingInProduction|disableSDKLoggingInProduction(){}[0]
+    final fun disableStoringDefaultPushConsent(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableStoringDefaultPushConsent|disableStoringDefaultPushConsent(){}[0]
+    final fun enableClearStoredDeviceId(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableClearStoredDeviceId|enableClearStoredDeviceId(){}[0]
+    final fun enableExplicitStorageMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableExplicitStorageMode|enableExplicitStorageMode(){}[0]
+    final fun enableManualSessionControl(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControl|enableManualSessionControl(){}[0]
+    final fun enableManualSessionControlHybridMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControlHybridMode|enableManualSessionControlHybridMode(){}[0]
+    final fun enableRecommendedSecuritySettings(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRecommendedSecuritySettings|enableRecommendedSecuritySettings(){}[0]
+    final fun enableRequestCompression(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRequestCompression|enableRequestCompression(){}[0]
+    final fun enableTemporaryDeviceIdMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableTemporaryDeviceIdMode|enableTemporaryDeviceIdMode(){}[0]
+    final fun giveAllConsents(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.giveAllConsents|giveAllConsents(){}[0]
+    final fun setAppCrawlerNames(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setAppCrawlerNames|setAppCrawlerNames(kotlin.Array<kotlin.String>?){}[0]
+    final fun setAppKey(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setAppKey|setAppKey(kotlin.String){}[0]
+    final fun setConsentEnabled(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setConsentEnabled|setConsentEnabled(kotlin.Array<kotlin.String>?){}[0]
+    final fun setDeviceId(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setDeviceId|setDeviceId(kotlin.String?){}[0]
+    final fun setDisableLocation(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setDisableLocation|setDisableLocation(){}[0]
+    final fun setEventQueueSizeToSend(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setEventQueueSizeToSend|setEventQueueSizeToSend(kotlin.Int){}[0]
+    final fun setHttpPostForced(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setHttpPostForced|setHttpPostForced(kotlin.Boolean){}[0]
+    final fun setLocation(kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLocation|setLocation(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    final fun setLogListener(ly.count.kmp.sdk/ModuleLog.LogCallback?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLogListener|setLogListener(ly.count.kmp.sdk.ModuleLog.LogCallback?){}[0]
+    final fun setLoggingEnabled(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLoggingEnabled|setLoggingEnabled(kotlin.Boolean){}[0]
+    final fun setMaxRequestQueueSize(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMaxRequestQueueSize|setMaxRequestQueueSize(kotlin.Int){}[0]
+    final fun setMetricOverride(kotlin.collections/Map<kotlin/String, kotlin/String?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricOverride|setMetricOverride(kotlin.collections.Map<kotlin.String,kotlin.String?>?){}[0]
+    final fun setMetricProvider(ly.count.kmp.sdk/MetricProvider?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricProvider|setMetricProvider(ly.count.kmp.sdk.MetricProvider?){}[0]
+    final fun setParameterTamperingProtectionSalt(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setParameterTamperingProtectionSalt|setParameterTamperingProtectionSalt(kotlin.String?){}[0]
+    final fun setRequestDropAgeHours(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestDropAgeHours|setRequestDropAgeHours(kotlin.Int){}[0]
+    final fun setRequestTimeoutDuration(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestTimeoutDuration|setRequestTimeoutDuration(kotlin.Int){}[0]
+    final fun setRequiresConsent(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequiresConsent|setRequiresConsent(kotlin.Boolean){}[0]
+    final fun setSDKBehaviorSettings(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setSDKBehaviorSettings|setSDKBehaviorSettings(kotlin.String?){}[0]
+    final fun setServerURL(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setServerURL|setServerURL(kotlin.String){}[0]
+    final fun setShouldIgnoreAppCrawlers(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setShouldIgnoreAppCrawlers|setShouldIgnoreAppCrawlers(kotlin.Boolean){}[0]
+    final fun setUpdateSessionTimerDelay(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUpdateSessionTimerDelay|setUpdateSessionTimerDelay(kotlin.Int){}[0]
+    final fun setUserProperties(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUserProperties|setUserProperties(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
 }

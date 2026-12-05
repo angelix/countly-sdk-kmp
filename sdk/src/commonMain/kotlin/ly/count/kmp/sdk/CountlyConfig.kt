@@ -1,0 +1,600 @@
+// The settings a Countly instance is initialised with: the server and app key, device ID, logging,
+// sessions, consent, networking, storage, metrics, location and user properties, set through
+// chained setters. Platform-specific settings are extensions in the platform source sets.
+package ly.count.kmp.sdk
+
+import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineDispatcher
+
+/**
+ * The settings a Countly instance is initialised with. Create one, set what the app needs through
+ * the chained setters, and pass it to init.
+ */
+public open class CountlyConfig() {
+    /**
+     * Creates a config for the app with [appKey] on the Countly server at [serverURL].
+     *
+     * @param appKey app key for the application being tracked
+     * @param serverURL URL of the Countly server to submit data to
+     */
+    public constructor(appKey: String, serverURL: String) : this() {
+        setAppKey(appKey)
+        setServerURL(serverURL)
+    }
+
+    /*
+     * Internal fields and fields for testing
+     */
+
+    internal var countlyStore: CountlyStore? = null
+
+    /**
+     * Used to pass the storage provider to all modules and features
+     */
+    internal var storageProvider: StorageProvider? = null
+
+    internal var healthTracker: HealthTracker? = null
+    internal var metricProviderOverride: MetricProvider? = null
+    internal var deviceInfo: DeviceInfo? = null
+    internal var providedUserProperties: Map<String, Any?>? = null
+
+    /**
+     * THIS VARIABLE SHOULD NOT BE USED
+     * IT IS ONLY FOR INTERNAL TESTING
+     * BREAKING CHANGES WILL BE DONE WITHOUT WARNING
+     */
+    internal var pcc: PerformanceCounterCollector? = null
+
+    /** What the SDK needs from the platform: the app's Context on Android, the storage directory on the JVM. */
+    internal var platformContext: PlatformContext? = defaultPlatformContext()
+
+    /** Storage used in place of the platform's own, for tests. */
+    internal var storageOverride: KeyValueStorage? = null
+
+    /** HTTP engine used in place of the platform's own, for tests. */
+    internal var httpEngineOverride: HttpClientEngine? = null
+
+    /** Dispatcher for the SDK's background work in place of its own, for tests. */
+    internal var backgroundDispatcher: CoroutineDispatcher? = null
+
+    // Fields used for SDK configuration during init
+
+    /**
+     * URL of the Countly server to submit data to.
+     * Mandatory field.
+     */
+    internal var serverURL: String? = null
+
+    /**
+     * app key for the application being tracked; find in the Countly Dashboard under Management &gt; Applications.
+     * Mandatory field.
+     */
+    internal var appKey: String? = null
+
+    /**
+     * unique ID for the device the app is running on; note that null in deviceID means that Countly will fall back to UUID.
+     */
+    internal var deviceID: String? = null
+
+    internal var loggingEnabled: Boolean = false
+    internal var disableSDKLoggingInProduction: Boolean = false
+    internal var customNetworkRequestHeaders: Map<String, String>? = null
+    internal var shouldRequireConsent: Boolean = false
+    internal var enableAllConsents: Boolean = false
+    internal var enabledFeatureNames: Array<String>? = null
+    internal var httpPostForced: Boolean = false
+    internal var temporaryDeviceIdEnabled: Boolean = false
+    internal var clearStoredDeviceId: Boolean = false
+    internal var tamperingProtectionSalt: String? = null
+    internal var eventQueueSizeThreshold: Int? = null
+    internal var manualSessionControlEnabled: Boolean = false
+    internal var manualSessionControlHybridModeEnabled: Boolean = false
+    internal var disableUpdateSessionRequests: Boolean = false
+    internal var shouldIgnoreAppCrawlers: Boolean = false
+    internal var appCrawlerNames: Array<String>? = null
+    internal var sessionUpdateTimerDelay: Int? = null
+    internal var disableLocation: Boolean = false
+    internal var locationCountyCode: String? = null
+    internal var locationCity: String? = null
+    internal var locationLocation: String? = null
+    internal var locationIpAddress: String? = null
+    internal var metricOverride: Map<String, String?>? = null
+    internal var maxRequestQueueSize: Int = 1000
+    internal var providedLogCallback: ModuleLog.LogCallback? = null
+    internal var explicitStorageModeEnabled: Boolean = false
+    internal var healthCheckEnabled: Boolean = true
+
+    // Requests older than this value in hours would be dropped (0 means this feature is disabled)
+    internal var dropAgeHours: Int = 0
+    internal var sdkBehaviorSettings: String? = null
+    internal var backOffMechanismEnabled: Boolean = true
+    internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
+    internal var requestCompressionEnabled: Boolean = false
+    internal var requestTimeoutDuration: Int = 30 // in seconds
+
+    // If set to true, request queue cleaner will remove all overflow at once instead of gradually (loop limited) removing
+    internal var disableGradualRequestCleaner: Boolean = false
+
+    // If set to true, the SDK will not store the default push consent state on initialization for not requiring consent
+    internal var disableStoringDefaultPushConsent: Boolean = false
+
+    /**
+     * URL of the Countly server to submit data to.
+     * Mandatory field.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setServerURL(serverURL: String): CountlyConfig {
+        this.serverURL = serverURL
+        return this
+    }
+
+    /**
+     * app key for the application being tracked; find in the Countly Dashboard under Management &gt; Applications.
+     * Mandatory field.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setAppKey(appKey: String): CountlyConfig {
+        this.appKey = appKey
+        return this
+    }
+
+    /**
+     * unique ID for the device the app is running on; note that null in deviceID means that Countly will fall back to UUID.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setDeviceId(deviceID: String?): CountlyConfig {
+        this.deviceID = deviceID
+        return this
+    }
+
+    /**
+     * Set to true of you want to enable countly internal debugging logs
+     * Those logs will be printed to the console
+     *
+     * @param enabled Set to true of you want to enable countly internal debugging logs
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setLoggingEnabled(enabled: Boolean): CountlyConfig {
+        this.loggingEnabled = enabled
+        return this
+    }
+
+    /**
+     * Call this if you want the SDK to keep its console logging disabled
+     * when the host app is built as a production build, even if
+     * logging was enabled through [setLoggingEnabled] or through the
+     * runtime call to enable logging on the Countly instance.
+     * This only affects console output. A log listener provided
+     * through [setLogListener] keeps receiving logs.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableSDKLoggingInProduction(): CountlyConfig {
+        this.disableSDKLoggingInProduction = true
+        return this
+    }
+
+    /**
+     * Set a custom metric provider to override default device metrics.
+     * Only the methods you override will replace the SDK defaults.
+     * Methods that return null will fall back to the SDK's built-in values.
+     *
+     * @param metricProvider Your custom MetricProvider implementation
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setMetricProvider(metricProvider: MetricProvider?): CountlyConfig {
+        this.metricProviderOverride = metricProvider
+        return this
+    }
+
+    /**
+     * Allows you to add custom header key/value pairs to each request
+     *
+     * The config keeps a copy of these entries, so changing the map you passed in afterwards has
+     * no effect on the requests the SDK sends. To change a header while the SDK is running - rotating an
+     * authorization token, for example - use the request queue's `addCustomNetworkRequestHeaders`.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun addCustomNetworkRequestHeaders(customHeaderValues: Map<String, String>?): CountlyConfig {
+        this.customNetworkRequestHeaders = customHeaderValues?.toMap()
+        return this
+    }
+
+    /**
+     * This would set a time frame in which the requests older than the given hours would be dropped while sending a request
+     * Ex: Setting this to 10 would mean any requests created more than 10 hours ago would be dropped if they were in the queue
+     *
+     * @param dropAgeHours A positive integer. Requests older than the 'dropAgeHours' (with respect to now) would be dropped
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setRequestDropAgeHours(dropAgeHours: Int): CountlyConfig {
+        this.dropAgeHours = dropAgeHours
+        return this
+    }
+
+    /**
+     * Set if consent should be required
+     *
+     * @param shouldRequireConsent if set to "true" then the SDK will require consent to be used. If consent for features is not given, they would not function
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setRequiresConsent(shouldRequireConsent: Boolean): CountlyConfig {
+        this.shouldRequireConsent = shouldRequireConsent
+        return this
+    }
+
+    /**
+     * Sets which features are enabled in case consent is required
+     *
+     * @param featureNames the names of the features consent is given to at init
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setConsentEnabled(featureNames: Array<String>?): CountlyConfig {
+        enabledFeatureNames = featureNames
+        return this
+    }
+
+    /**
+     * Give consent to all features
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun giveAllConsents(): CountlyConfig {
+        enableAllConsents = true
+        return this
+    }
+
+    /**
+     * Set the override for forcing to use HTTP POST for all connections to the server
+     *
+     * @param isForced the flag for the new status, set "true" if you want it to be forced
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setHttpPostForced(isForced: Boolean): CountlyConfig {
+        httpPostForced = isForced
+        return this
+    }
+
+    /**
+     * Starts the SDK with a temporary device ID when no device ID is given: requests are kept on the
+     * device until a device ID is set.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableTemporaryDeviceIdMode(): CountlyConfig {
+        temporaryDeviceIdEnabled = true
+        return this
+    }
+
+    /**
+     * Clear the device ID that a previous SDK run stored, so that this init resolves a device ID the same way a
+     * first init does: the value given to [setDeviceId] is used if there is one, otherwise the SDK
+     * generates a new one. Without this, a stored device ID is sticky and a device ID given on a later init is
+     * ignored.
+     *
+     * Only the device ID is cleared. No merge request is sent, and data that is still pending on the device, such
+     * as unsent events and requests held back by temporary ID mode, is sent under the newly resolved device ID.
+     *
+     * The cleared device ID can't be recovered. Leaving this enabled in a released app creates a new user on every
+     * app start, so it is meant for development and debugging.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableClearStoredDeviceId(): CountlyConfig {
+        clearStoredDeviceId = true
+        return this
+    }
+
+    /**
+     * Sets the salt the SDK adds to each request's checksum, which the server checks to detect
+     * requests that were tampered with.
+     *
+     * @param salt the salt also configured on the server
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setParameterTamperingProtectionSalt(salt: String?): CountlyConfig {
+        tamperingProtectionSalt = salt
+        return this
+    }
+
+    /**
+     * Set if Countly SDK should ignore app crawlers
+     *
+     * @param shouldIgnore if crawlers should be ignored
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setShouldIgnoreAppCrawlers(shouldIgnore: Boolean): CountlyConfig {
+        shouldIgnoreAppCrawlers = shouldIgnore
+        return this
+    }
+
+    /**
+     * List of app crawler names that should be ignored
+     *
+     * @param appCrawlerNames the names to be ignored
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setAppCrawlerNames(appCrawlerNames: Array<String>?): CountlyConfig {
+        this.appCrawlerNames = appCrawlerNames
+        return this
+    }
+
+    /**
+     * Set the threshold for event grouping. Event count that is bellow the
+     * threshold will be sent on update ticks.
+     *
+     * @param threshold the number of queued events at which they are sent
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setEventQueueSizeToSend(threshold: Int): CountlyConfig {
+        eventQueueSizeThreshold = threshold
+        return this
+    }
+
+    /**
+     * Makes the app begin, update and end sessions itself, instead of the SDK following the app
+     * coming to and leaving the foreground.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableManualSessionControl(): CountlyConfig {
+        manualSessionControlEnabled = true
+        return this
+    }
+
+    /**
+     * With manual session control, the app begins and ends sessions and the SDK sends the session
+     * updates on its timer.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableManualSessionControlHybridMode(): CountlyConfig {
+        manualSessionControlHybridModeEnabled = true
+        return this
+    }
+
+    /**
+     * Sets the interval for the automatic session update calls
+     * min value 1 (1 second)
+     *
+     * @param delay in seconds
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setUpdateSessionTimerDelay(delay: Int): CountlyConfig {
+        sessionUpdateTimerDelay = delay
+        return this
+    }
+
+    /**
+     * For use during testing
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    internal fun setCountlyStore(store: CountlyStore?): CountlyConfig {
+        countlyStore = store
+        return this
+    }
+
+    /**
+     * Disable periodic session time updates.
+     * By default, Countly will send a request to the server each 60 seconds with a small update
+     * containing session duration time. This method allows you to disable such behavior.
+     * Note that event updates will still be sent every 100 events or 60 seconds after event recording.
+     *
+     * @param disable whether or not to disable session time updates
+     * @return Returns the same config object for convenient linking
+     */
+    internal fun setDisableUpdateSessionRequests(disable: Boolean): CountlyConfig {
+        disableUpdateSessionRequests = disable
+        return this
+    }
+
+    /**
+     * Disable location tracking
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setDisableLocation(): CountlyConfig {
+        disableLocation = true
+        return this
+    }
+
+    /**
+     * Set location parameters.
+     * This will be ignored if set together with `setDisableLocation`
+     *
+     * @param countryCode ISO Country code for the user's country
+     * @param city Name of the user's city
+     * @param gpsCoordinates comma separate lat and lng values. For example, "56.42345,123.45325"
+     * @param ipAddress the user's IP address
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setLocation(countryCode: String?, city: String?, gpsCoordinates: String?, ipAddress: String?): CountlyConfig {
+        locationCountyCode = countryCode
+        locationCity = city
+        locationLocation = gpsCoordinates
+        locationIpAddress = ipAddress
+        return this
+    }
+
+    /**
+     * Set the metrics you want to override or additional custom metrics you want to provide
+     *
+     * @param providedMetricOverride metric keys and the values sent for them
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setMetricOverride(providedMetricOverride: Map<String, String?>?): CountlyConfig {
+        metricOverride = providedMetricOverride
+        return this
+    }
+
+    /**
+     * Add a log callback that will duplicate all logs done by the SDK.
+     * For each message you will receive the message string and it's targeted log level.
+     *
+     * @param logCallback receives each log line
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setLogListener(logCallback: ModuleLog.LogCallback?): CountlyConfig {
+        providedLogCallback = logCallback
+        return this
+    }
+
+    /**
+     * Set's the new maximum size for the request queue.
+     *
+     * @param newMaxSize Minimum value is "1".
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setMaxRequestQueueSize(newMaxSize: Int): CountlyConfig {
+        maxRequestQueueSize = newMaxSize
+        return this
+    }
+
+    /**
+     * Used to provide user properties that would be sent as soon as possible
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setUserProperties(userProperties: Map<String, Any?>?): CountlyConfig {
+        providedUserProperties = userProperties
+        return this
+    }
+
+    /**
+     * If this mode is enabled then the SDK not write the request and event queues to disk
+     * until the explicit write signal is given.
+     *
+     * The explicit write signal is given with the request queue's `esWriteCachesToPersistence`.
+     *
+     * If not used properly, this mode will lead to data loss or data duplication.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableExplicitStorageMode(): CountlyConfig {
+        explicitStorageModeEnabled = true
+        return this
+    }
+
+    /**
+     * Disable the health check request that the SDK sends to the server once per initialization.
+     * That request reports the SDK's error and warning log counts, the last failed request's status code and error, and back off counts.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableHealthCheck(): CountlyConfig {
+        healthCheckEnabled = false
+        return this
+    }
+
+    /**
+     * Set the server configuration to be set while initializing the SDK
+     *
+     * @param sdkBehaviorSettings The server configuration to be set
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setSDKBehaviorSettings(sdkBehaviorSettings: String?): CountlyConfig {
+        this.sdkBehaviorSettings = sdkBehaviorSettings
+        return this
+    }
+
+    /**
+     * Disable the back off mechanism
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableBackoffMechanism(): CountlyConfig {
+        this.backOffMechanismEnabled = false
+        return this
+    }
+
+    /**
+     * Disable the SDK behavior settings update calls to the server
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableSDKBehaviorSettingsUpdates(): CountlyConfig {
+        this.sdkBehaviorSettingsRequestsDisabled = true
+        return this
+    }
+
+    /**
+     * Compress request bodies between 1 KB and 1 MB with gzip before sending them.
+     * The SDK compresses only after the server's SDK behavior settings answer said it reads compressed bodies,
+     * so older servers keep getting plain requests. It needs the SDK behavior settings updates to be on.
+     * A compressed request that the server, or something in front of it, answers without accepting stops compression
+     * until the next SDK behavior settings answer says again that the server reads compressed bodies.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableRequestCompression(): CountlyConfig {
+        this.requestCompressionEnabled = true
+        return this
+    }
+
+    /**
+     * Set the request timeout duration in seconds
+     * Minimum value is "1" second
+     * Default value is "30" seconds
+     *
+     * @param requestTimeoutDuration The request timeout duration in seconds
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setRequestTimeoutDuration(requestTimeoutDuration: Int): CountlyConfig {
+        this.requestTimeoutDuration = requestTimeoutDuration.coerceAtLeast(1)
+        return this
+    }
+
+    /**
+     * Applies the SDK's recommended security hardening in a single call. This SDK shows no
+     * WebView-based UI, so this keeps console logging off in production builds
+     * ([disableSDKLoggingInProduction]).
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableRecommendedSecuritySettings(): CountlyConfig {
+        disableSDKLoggingInProduction()
+        return this
+    }
+
+    /**
+     * Disable the gradual request cleaner. By default when the request queue exceeds the configured
+     * maximum size, only a limited number of the oldest requests are removed per cleanup cycle
+     * (capped by an internal loop limit of 100) to gradually shrink the queue. Calling this method changes
+     * the behavior so that whenever the queue exceeds the maximum size, all overflowing requests
+     * (plus one extra slot for the new request) are removed in a single operation.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableGradualRequestCleaner(): CountlyConfig {
+        this.disableGradualRequestCleaner = true
+        return this
+    }
+
+    /**
+     * Disable storing the default push consent on initialization.
+     * By default, if consent is not required, the SDK stores push consent as given on initialization.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun disableStoringDefaultPushConsent(): CountlyConfig {
+        this.disableStoringDefaultPushConsent = true
+        return this
+    }
+
+    /**
+     * SDK Internal Limits configuration interface to be used with CountlyConfig
+     */
+    public val sdkInternalLimits: ConfigSdkInternalLimits = ConfigSdkInternalLimits()
+
+    /**
+     * Experimental configuration interface to be used with CountlyConfig
+     *
+     * This is an EXPERIMENTAL feature, and it can have breaking changes.
+     */
+    public val experimental: ConfigExperimental = ConfigExperimental()
+}
