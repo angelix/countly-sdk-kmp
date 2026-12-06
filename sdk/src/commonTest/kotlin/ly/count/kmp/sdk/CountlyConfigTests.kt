@@ -35,6 +35,7 @@ class CountlyConfigTests {
         val metricProvider = TestMetricProvider()
         val logCallback = ModuleLog.LogCallback { _, _ -> }
         val vs = mapOf<String, Any?>("ss" to "fdf", "s22s" to 2323)
+        val rcc2 = RCDownloadCallback { _, _, _, _ -> }
 
         assertDefaultValues(config, includeConstructorValues = true)
 
@@ -83,6 +84,10 @@ class CountlyConfigTests {
             .setGlobalViewSegmentation(vs)
             .setTrackOrientationChanges(false)
             .disableViewRestartForManualRecording()
+            .enableRemoteConfigAutomaticTriggers()
+            .enrollABOnRCDownload()
+            .enableRemoteConfigValueCaching()
+            .RemoteConfigRegisterGlobalCallback(rcc2)
 
         assertSame(config, returned)
         assertEquals(s[0], config.serverURL)
@@ -132,6 +137,10 @@ class CountlyConfigTests {
         assertEquals(vs, config.globalViewSegmentation)
         assertFalse(config.trackOrientationChange)
         assertTrue(config.disableViewRestartForManualRecording)
+        assertTrue(config.enableRemoteConfigAutomaticDownloadTriggers)
+        assertTrue(config.enableAutoEnrollFlag)
+        assertTrue(config.enableRemoteConfigValueCaching)
+        assertEquals(listOf(rcc2), config.remoteConfigGlobalCallbackList)
     }
 
     @Test
@@ -292,6 +301,10 @@ class CountlyConfigTests {
         assertNull(config.automaticViewTrackingExceptions)
         assertTrue(config.trackOrientationChange)
         assertFalse(config.disableViewRestartForManualRecording)
+        assertFalse(config.enableRemoteConfigAutomaticDownloadTriggers)
+        assertFalse(config.enableAutoEnrollFlag)
+        assertFalse(config.enableRemoteConfigValueCaching)
+        assertTrue(config.remoteConfigGlobalCallbackList.isEmpty())
         assertNull(config.safeViewIDGenerator)
         assertNull(config.orientationOverride)
         assertNull(config.storageProvider)

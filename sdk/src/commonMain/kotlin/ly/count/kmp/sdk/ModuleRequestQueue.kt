@@ -281,7 +281,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         serverURL = url
         L.i("[ModuleRequestQueue] changeServerUrl, requests go to [$url] from now on")
 
-        catchUpAfterChange()
+        catchUpAfterChange(false)
     }
 
     /** What makes [url] unusable as the server URL, null when it is usable. */
@@ -378,20 +378,25 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             viewsModule.startStoppedViews()
         }
 
-        catchUpAfterChange()
+        catchUpAfterChange(true)
     }
 
     /**
      * Gives the new server or app what it needs from this instance after a server URL or app key change: sends the
-     * consent state again and fetches the SDK behavior settings.
+     * consent state again, fetches the SDK behavior settings, and downloads the remote config when its automatic
+     * triggers are enabled.
+     *
+     * @param clearRemoteConfig true to clear the stored remote config values first, or mark them as cached with value caching
      */
-    private fun catchUpAfterChange() {
+    private fun catchUpAfterChange(clearRemoteConfig: Boolean) {
         _cly.moduleConsent?.sendConsentStateInternal()
 
         val config = _cly.config
         if (config != null) {
             _cly.moduleConfiguration?.fetchConfigFromServer(config)
         }
+
+        _cly.moduleRemoteConfig?.RCAutomaticDownloadTrigger(clearRemoteConfig)
 
         requestQueueProvider.tick()
     }

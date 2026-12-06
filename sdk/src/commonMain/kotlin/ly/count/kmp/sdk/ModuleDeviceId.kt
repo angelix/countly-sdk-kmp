@@ -110,6 +110,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         //teardown nulls the module fields, so each is read once
         val configurationModule = _cly.moduleConfiguration
         val healthCheckModule = _cly.moduleHealthCheck
+        val remoteConfigModule = _cly.moduleRemoteConfig
         val config = _cly.config
 
         //start by changing stored ID
@@ -125,6 +126,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
 
         //update stored request for ID change to use this new ID
         replaceTempIDWithRealIDinRQ(deviceId)
+
+        //update remote config_ values if automatic update is enabled
+        if (remoteConfigModule != null) {
+            remoteConfigModule.RCAutomaticDownloadTrigger(false)
+        } else {
+            L.w("[ModuleDeviceId] exitTemporaryIdMode, the remote config module is gone, not triggering a download")
+        }
 
         _cly.requestQueue().attemptToSendStoredRequests()
 
@@ -174,6 +182,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         val sessionsModule = _cly.moduleSessions
         val consentModule = _cly.moduleConsent
         val configurationModule = _cly.moduleConfiguration
+        val remoteConfigModule = _cly.moduleRemoteConfig
 
         //force flush events so that they are associated correctly
         if (requestQueueModule != null) {
@@ -187,6 +196,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             userProfileModule.saveInternal()
         } else {
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the user profile module is gone, not saving pending profile changes")
+        }
+
+        //update remote config_ values after id change if automatic update is enabled
+        if (remoteConfigModule != null) {
+            remoteConfigModule.clearAndDownloadAfterIdChange()
+        } else {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the remote config module is gone, not clearing remote config")
         }
 
         if (sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {
@@ -250,6 +266,16 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             exitTemporaryIdMode(deviceId)
         } else {
             //we are not in temporary mode, nothing special happens
+            // we are either making a simple ID change or entering temporary mode
+            // in both cases we act the same as the temporary ID requests will be updated with the final ID later
+
+            //update remote config_ values after id change if automatic update is enabled
+            val remoteConfigModule = _cly.moduleRemoteConfig
+            if (remoteConfigModule != null) {
+                remoteConfigModule.clearAndDownloadAfterIdChange()
+            } else {
+                L.w("[ModuleDeviceId] changeDeviceIdWithMerge, the remote config module is gone, not clearing remote config")
+            }
             requestQueueProvider.changeDeviceId(deviceId, deviceIdInstance.getCurrentId())
             deviceIdInstance.changeToCustomId(deviceId)
             publishDeviceIdState()

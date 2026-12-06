@@ -40,6 +40,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun init (Lly/count/kmp/sdk/CountlyConfig;)Lly/count/kmp/sdk/Countly;
 	public final fun isInitialized ()Z
 	public final fun isLoggingEnabled ()Z
+	public final fun remoteConfig ()Lly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig;
 	public final fun requestQueue ()Lly/count/kmp/sdk/ModuleRequestQueue$RequestQueue;
 	public final fun sessions ()Lly/count/kmp/sdk/ModuleSessions$Sessions;
 	public final fun setCOUNTLY_SDK_NAME (Ljava/lang/String;)V
@@ -82,6 +83,7 @@ public final class ly/count/kmp/sdk/Countly$CountlyFeatureNames {
 public class ly/count/kmp/sdk/CountlyConfig {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun RemoteConfigRegisterGlobalCallback (Lly/count/kmp/sdk/RCDownloadCallback;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun addCustomNetworkRequestHeaders (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun disableBackoffMechanism ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun disableGradualRequestCleaner ()Lly/count/kmp/sdk/CountlyConfig;
@@ -97,8 +99,11 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControlHybridMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableRemoteConfigAutomaticTriggers ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableRemoteConfigValueCaching ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRequestCompression ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableTemporaryDeviceIdMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enrollABOnRCDownload ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun getCrashes ()Lly/count/kmp/sdk/ConfigCrashes;
 	public final fun getExperimental ()Lly/count/kmp/sdk/ConfigExperimental;
 	public final fun getSdkInternalLimits ()Lly/count/kmp/sdk/ConfigSdkInternalLimits;
@@ -190,6 +195,20 @@ public final class ly/count/kmp/sdk/DiskMetric {
 	public final fun getUsedMb ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/ExperimentInformation {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public final fun getCurrentVariant ()Ljava/lang/String;
+	public final fun getExperimentDescription ()Ljava/lang/String;
+	public final fun getExperimentID ()Ljava/lang/String;
+	public final fun getExperimentName ()Ljava/lang/String;
+	public final fun getVariants ()Ljava/util/Map;
+	public final fun setCurrentVariant (Ljava/lang/String;)V
+	public final fun setExperimentDescription (Ljava/lang/String;)V
+	public final fun setExperimentID (Ljava/lang/String;)V
+	public final fun setExperimentName (Ljava/lang/String;)V
+	public final fun setVariants (Ljava/util/Map;)V
 }
 
 public abstract interface class ly/count/kmp/sdk/ExplicitStorageCallback {
@@ -330,6 +349,43 @@ public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
 	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
 }
 
+public final class ly/count/kmp/sdk/ModuleRemoteConfig : ly/count/kmp/sdk/ModuleBase {
+	public static final field Companion Lly/count/kmp/sdk/ModuleRemoteConfig$Companion;
+	public static final field variantObjectNameKey Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/ModuleRemoteConfig$Companion {
+}
+
+public final class ly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig {
+	public final fun clearAll ()V
+	public final fun downloadAllKeys (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun downloadAllKeys (Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final fun downloadOmittingKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun downloadOmittingKeys ([Ljava/lang/String;Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final fun downloadSpecificKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun downloadSpecificKeys ([Ljava/lang/String;Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final fun enrollIntoABTestsForKeys ([Ljava/lang/String;)V
+	public final fun exitABTestsForKeys ([Ljava/lang/String;)V
+	public final fun getAllValuesAndEnroll ()Ljava/util/Map;
+	public final fun getCachedValues ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getDownloads ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun getValue (Ljava/lang/String;)Lly/count/kmp/sdk/RCData;
+	public final fun getValueAndEnroll (Ljava/lang/String;)Lly/count/kmp/sdk/RCData;
+	public final fun getValues ()Ljava/util/Map;
+	public final fun registerDownloadCallback (Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final fun removeDownloadCallback (Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final fun testingDownloadExperimentInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun testingDownloadExperimentInformation (Lly/count/kmp/sdk/RCVariantCallback;)V
+	public final fun testingDownloadVariantInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun testingDownloadVariantInformation (Lly/count/kmp/sdk/RCVariantCallback;)V
+	public final fun testingEnrollIntoVariant (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun testingEnrollIntoVariant (Ljava/lang/String;Ljava/lang/String;Lly/count/kmp/sdk/RCVariantCallback;)V
+	public final fun testingGetAllExperimentInfo ()Ljava/util/Map;
+	public final fun testingGetAllVariants ()Ljava/util/Map;
+	public final fun testingGetVariantsForKey (Ljava/lang/String;)[Ljava/lang/String;
+}
+
 public final class ly/count/kmp/sdk/ModuleRequestQueue : ly/count/kmp/sdk/ModuleBase {
 }
 
@@ -400,6 +456,56 @@ public final class ly/count/kmp/sdk/ModuleViews$Views {
 	public final fun stopViewWithName (Ljava/lang/String;)V
 	public final fun stopViewWithName (Ljava/lang/String;Ljava/util/Map;)V
 	public final fun updateGlobalViewSegmentation (Ljava/util/Map;)V
+}
+
+public final class ly/count/kmp/sdk/RCData {
+	public fun <init> (Ljava/lang/Object;Z)V
+	public final fun getValue ()Ljava/lang/Object;
+	public final fun isCurrentUsersData ()Z
+	public final fun setCurrentUsersData (Z)V
+	public final fun setValue (Ljava/lang/Object;)V
+}
+
+public abstract interface class ly/count/kmp/sdk/RCDownloadCallback {
+	public abstract fun callback (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;ZLjava/util/Map;)V
+}
+
+public final class ly/count/kmp/sdk/RCDownloadResult {
+	public fun <init> (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;ZLjava/util/Map;)V
+	public final fun component1 ()Lly/count/kmp/sdk/RequestResult;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/util/Map;
+	public final fun copy (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;ZLjava/util/Map;)Lly/count/kmp/sdk/RCDownloadResult;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/RCDownloadResult;Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;ZLjava/util/Map;ILjava/lang/Object;)Lly/count/kmp/sdk/RCDownloadResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDownloadedValues ()Ljava/util/Map;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getFullValueUpdate ()Z
+	public final fun getRequestResult ()Lly/count/kmp/sdk/RequestResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/RCVariantCallback {
+	public abstract fun callback (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;)V
+}
+
+public final class ly/count/kmp/sdk/RCVariantResult {
+	public fun <init> (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;)V
+	public final fun component1 ()Lly/count/kmp/sdk/RequestResult;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;)Lly/count/kmp/sdk/RCVariantResult;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/RCVariantResult;Lly/count/kmp/sdk/RequestResult;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/RCVariantResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/String;
+	public final fun getRequestResult ()Lly/count/kmp/sdk/RequestResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/RemoteConfigCallback {
+	public abstract fun callback (Ljava/lang/String;)V
 }
 
 public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {

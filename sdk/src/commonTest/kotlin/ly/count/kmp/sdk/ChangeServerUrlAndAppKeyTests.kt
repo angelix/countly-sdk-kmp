@@ -1,11 +1,13 @@
 // Tests for changing the server URL and the app key while the SDK runs: where queued, running and retried
-// requests go, which values are refused, the catch up a change starts, the queue helpers for requests of
-// another app key, and stale handles. Ported from the Countly Android SDK's ChangeServerUrlAndAppKeyTests,
+// requests go, which values are refused, the catch up a change starts, the remote config downloads around a change,
+// the queue helpers for requests of another app key, and stale handles. Ported from the Countly Android SDK's ChangeServerUrlAndAppKeyTests,
 // with direct requests standing in for the requests of modules that come later. The case of automatic views needs the
 // activities' names, which only Android reports, so it is AutomaticViewTrackingTest's; the companion's checks of the
 // queued requests are shared with it.
 package ly.count.kmp.sdk
 
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -14,6 +16,7 @@ import ly.count.kmp.sdk.internal.json.JSONArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ChangeServerUrlAndAppKeyTests {
@@ -30,6 +33,21 @@ class ChangeServerUrlAndAppKeyTests {
 
     /** The behavior settings requests this server received. */
     private fun TestServer.settingsRequests(): List<ReceivedRequest> = received.filter { it.params["method"] == "sc" }
+
+    /** The remote config downloads this server received. */
+    private fun TestServer.remoteConfigDownloads(): List<ReceivedRequest> = received.filter { it.params["method"] == "rc" }
+
+    /** Answers this server's remote config downloads with what [answer] gives for each, failing those it gives null for. */
+    private fun TestServer.answerDownloads(answer: (ReceivedRequest) -> String?) {
+        route = { request ->
+            if (request.params["method"] == "rc") {
+                val body = answer(request)
+                if (body == null) respond("", HttpStatusCode.InternalServerError) else respond(body)
+            } else {
+                null
+            }
+        }
+    }
 
     /** True when this request carries [marker]. */
     private fun ReceivedRequest.isMarker(marker: String): Boolean = params["marker"] == marker
@@ -146,6 +164,30 @@ class ChangeServerUrlAndAppKeyTests {
         //init's request is sent after the change too, so it also reaches the new server
         assertEquals(2, server.settingsRequests().size)
         assertEquals("https://new.count.ly", server.settingsRequests().last().server)
+        countly.halt()
+    }
+
+    /** After the change, the catch up downloads the remote config from the new server. Stored values stay when that download fails. */
+    @Test
+    fun changeServerUrl_downloadsTheRemoteConfigFromTheNewServer() = runCountlyTest {
+        val server = server()
+        var rcAnswer: String? = """{"stored_key":"stored_value"}"""
+        server.answerDownloads { rcAnswer }
+        val config = TestUtils.createBaseConfig(testScheduler, server).setRequiresConsent(true)
+            .setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions, Countly.CountlyFeatureNames.remoteConfig))
+            .enableRemoteConfigAutomaticTriggers()
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals("stored_value", countly.remoteConfig().getValue("stored_key").value)
+
+        rcAnswer = null
+        countly.requestQueue().changeServerUrl("https://new.count.ly")
+        runCurrent()
+
+        val downloads = server.remoteConfigDownloads()
+        assertEquals(2, downloads.size)
+        assertEquals("https://new.count.ly", downloads.last().server)
+        assertEquals("stored_value", countly.remoteConfig().getValue("stored_key").value)
         countly.halt()
     }
 
@@ -325,6 +367,96 @@ class ChangeServerUrlAndAppKeyTests {
         assertEquals(true, TestUtils.consentOf(consentRequest)[Countly.CountlyFeatureNames.remoteConfig])
         runCurrent()
         assertEquals(1, server.settingsRequests().count { it.path == "/o/sdk" && it.params["app_key"] == newAppKey })
+        countly.halt()
+    }
+
+    /**
+     * After the change, the remote config values of the old app are cleared before the new app's values are downloaded
+     * with the new key. The download fails here, so only the clear can empty the store. With value caching, the old
+     * values are kept but marked as cached.
+     */
+    @Test
+    fun changeAppKey_clearsTheRemoteConfigAndDownloadsItForTheNewApp() = runCountlyTest {
+        val server = server()
+        var rcAnswer: String? = """{"old_key":"old_value"}"""
+        server.answerDownloads { rcAnswer }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl().setRequiresConsent(true)
+            .setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions, Countly.CountlyFeatureNames.remoteConfig))
+            .enableRemoteConfigAutomaticTriggers()
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals("old_value", countly.remoteConfig().getValue("old_key").value)
+
+        rcAnswer = null
+        countly.requestQueue().changeAppKey(newAppKey)
+        runCurrent()
+
+        assertEquals(1, server.remoteConfigDownloads().count { it.path == "/o/sdk" && it.params["app_key"] == newAppKey })
+        assertTrue(countly.remoteConfig().getValues().isEmpty())
+        countly.halt()
+
+        rcAnswer = """{"old_key":"old_value"}"""
+        val caching = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableRemoteConfigValueCaching())
+        caching.remoteConfig().downloadAllKeys(null)
+        runCurrent()
+        assertTrue(caching.remoteConfig().getValue("old_key").isCurrentUsersData)
+
+        caching.requestQueue().changeAppKey(newAppKey)
+        val cachedValue = caching.remoteConfig().getValue("old_key")
+        assertEquals("old_value", cachedValue.value)
+        assertFalse(cachedValue.isCurrentUsersData)
+        caching.halt()
+    }
+
+    /**
+     * A remote config answer to a download asked for before the app key or the server URL changed is not applied: the
+     * values the change's own download brings stay, and nothing of the earlier answer is stored.
+     */
+    @Test
+    fun remoteConfigAnswersRequestedBeforeAChange_areNotApplied() = runCountlyTest {
+        val server = server()
+        val oldKeyRelease = CompletableDeferred<Unit>()
+        val oldUrlRelease = CompletableDeferred<Unit>()
+        var holdAtTheOldUrl = false
+        var newKeyAnswer = """{"new_key":"new_value"}"""
+        server.onRequest = { request ->
+            if (request.params["method"] == "rc" && request.server == TestUtils.commonURL) {
+                if (request.params["app_key"] == TestUtils.commonAppKey) {
+                    oldKeyRelease.await()
+                } else if (holdAtTheOldUrl) {
+                    oldUrlRelease.await()
+                }
+            }
+        }
+        server.answerDownloads { request ->
+            when {
+                request.server != TestUtils.commonURL -> """{"url_key":"url_value"}"""
+                request.params["app_key"] == TestUtils.commonAppKey -> """{"old_key":"old_value"}"""
+                else -> newKeyAnswer
+            }
+        }
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableRemoteConfigAutomaticTriggers())
+        runCurrent()
+
+        countly.requestQueue().changeAppKey(newAppKey)
+        runCurrent()
+        assertEquals("new_value", countly.remoteConfig().getValue("new_key").value)
+        oldKeyRelease.complete(Unit)
+        runCurrent()
+        assertEquals(1, countly.remoteConfig().getValues().size)
+        assertNull(countly.remoteConfig().getValue("old_key").value)
+
+        holdAtTheOldUrl = true
+        countly.remoteConfig().downloadAllKeys(null)
+        runCurrent()
+        holdAtTheOldUrl = false
+        countly.requestQueue().changeServerUrl("https://new.count.ly")
+        runCurrent()
+        newKeyAnswer = """{"old_key":"old_value"}"""
+        oldUrlRelease.complete(Unit)
+        runCurrent()
+        assertEquals("url_value", countly.remoteConfig().getValue("url_key").value)
+        assertNull(countly.remoteConfig().getValue("old_key").value)
         countly.halt()
     }
 

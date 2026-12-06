@@ -177,6 +177,11 @@ public open class CountlyConfig() {
     // If set to true, the views the app started do not start again when the app comes back from the background
     internal var disableViewRestartForManualRecording: Boolean = false
 
+    internal var enableRemoteConfigAutomaticDownloadTriggers: Boolean = false
+    internal var enableAutoEnrollFlag: Boolean = false
+    internal var enableRemoteConfigValueCaching: Boolean = false
+    internal val remoteConfigGlobalCallbackList: MutableList<RCDownloadCallback> = mutableListOf()
+
     /**
      * URL of the Countly server to submit data to.
      * Mandatory field.
@@ -710,6 +715,52 @@ public open class CountlyConfig() {
      */
     public fun disableViewRestartForManualRecording(): CountlyConfig {
         this.disableViewRestartForManualRecording = true
+        return this
+    }
+
+    /**
+     * Calling this would enable automatic download triggers for remote config.
+     * This way the SDK would automatically initiate remote config download at specific points.
+     * For example, those include: the SDK finished initializing, device ID is changed, consent is given
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableRemoteConfigAutomaticTriggers(): CountlyConfig {
+        enableRemoteConfigAutomaticDownloadTriggers = true
+        return this
+    }
+
+    /**
+     * Calling this would enable automatic enrollment of the user to the available experiments when RC is downloaded.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enrollABOnRCDownload(): CountlyConfig {
+        enableAutoEnrollFlag = true
+        return this
+    }
+
+    /**
+     * If this option is not enabled then when the device ID is changed without merging, remote config values are
+     * cleared. If this option is enabled then the previous values are not cleared but they are marked as not from the
+     * current user.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableRemoteConfigValueCaching(): CountlyConfig {
+        enableRemoteConfigValueCaching = true
+        return this
+    }
+
+    /**
+     * Calling this adds global listeners for remote config download callbacks.
+     * Calling this multiple times would add multiple listeners
+     *
+     * @param callback The callback that will be called after a remote config download finished
+     * @return Returns the same config object for convenient linking
+     */
+    public fun RemoteConfigRegisterGlobalCallback(callback: RCDownloadCallback): CountlyConfig {
+        remoteConfigGlobalCallbackList.add(callback)
         return this
     }
 

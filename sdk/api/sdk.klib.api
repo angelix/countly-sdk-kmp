@@ -42,6 +42,18 @@ abstract fun interface ly.count.kmp.sdk/GlobalCrashFilterCallback { // ly.count.
     abstract fun filterCrash(ly.count.kmp.sdk/CrashData): kotlin/Boolean // ly.count.kmp.sdk/GlobalCrashFilterCallback.filterCrash|filterCrash(ly.count.kmp.sdk.CrashData){}[0]
 }
 
+abstract fun interface ly.count.kmp.sdk/RCDownloadCallback { // ly.count.kmp.sdk/RCDownloadCallback|null[0]
+    abstract fun callback(ly.count.kmp.sdk/RequestResult, kotlin/String?, kotlin/Boolean, kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData>?) // ly.count.kmp.sdk/RCDownloadCallback.callback|callback(ly.count.kmp.sdk.RequestResult;kotlin.String?;kotlin.Boolean;kotlin.collections.Map<kotlin.String,ly.count.kmp.sdk.RCData>?){}[0]
+}
+
+abstract fun interface ly.count.kmp.sdk/RCVariantCallback { // ly.count.kmp.sdk/RCVariantCallback|null[0]
+    abstract fun callback(ly.count.kmp.sdk/RequestResult, kotlin/String?) // ly.count.kmp.sdk/RCVariantCallback.callback|callback(ly.count.kmp.sdk.RequestResult;kotlin.String?){}[0]
+}
+
+abstract fun interface ly.count.kmp.sdk/RemoteConfigCallback { // ly.count.kmp.sdk/RemoteConfigCallback|null[0]
+    abstract fun callback(kotlin/String?) // ly.count.kmp.sdk/RemoteConfigCallback.callback|callback(kotlin.String?){}[0]
+}
+
 abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/SafeIDGenerator|null[0]
     abstract fun GenerateValue(): kotlin/String // ly.count.kmp.sdk/SafeIDGenerator.GenerateValue|GenerateValue(){}[0]
 }
@@ -128,6 +140,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
     final fun init(ly.count.kmp.sdk/CountlyConfig): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/Countly.init|init(ly.count.kmp.sdk.CountlyConfig){}[0]
     final fun isInitialized(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isInitialized|isInitialized(){}[0]
     final fun isLoggingEnabled(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isLoggingEnabled|isLoggingEnabled(){}[0]
+    final fun remoteConfig(): ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig // ly.count.kmp.sdk/Countly.remoteConfig|remoteConfig(){}[0]
     final fun requestQueue(): ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue // ly.count.kmp.sdk/Countly.requestQueue|requestQueue(){}[0]
     final fun sessions(): ly.count.kmp.sdk/ModuleSessions.Sessions // ly.count.kmp.sdk/Countly.sessions|sessions(){}[0]
     final fun setLoggingEnabled(kotlin/Boolean) // ly.count.kmp.sdk/Countly.setLoggingEnabled|setLoggingEnabled(kotlin.Boolean){}[0]
@@ -226,6 +239,26 @@ final class ly.count.kmp.sdk/DiskMetric { // ly.count.kmp.sdk/DiskMetric|null[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/DiskMetric.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/DiskMetric.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ly.count.kmp.sdk/DiskMetric.toString|toString(){}[0]
+}
+
+final class ly.count.kmp.sdk/ExperimentInformation { // ly.count.kmp.sdk/ExperimentInformation|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin.collections/Map<kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>>) // ly.count.kmp.sdk/ExperimentInformation.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.collections.Map<kotlin.String,kotlin.Any?>>){}[0]
+
+    final var currentVariant // ly.count.kmp.sdk/ExperimentInformation.currentVariant|{}currentVariant[0]
+        final fun <get-currentVariant>(): kotlin/String // ly.count.kmp.sdk/ExperimentInformation.currentVariant.<get-currentVariant>|<get-currentVariant>(){}[0]
+        final fun <set-currentVariant>(kotlin/String) // ly.count.kmp.sdk/ExperimentInformation.currentVariant.<set-currentVariant>|<set-currentVariant>(kotlin.String){}[0]
+    final var experimentDescription // ly.count.kmp.sdk/ExperimentInformation.experimentDescription|{}experimentDescription[0]
+        final fun <get-experimentDescription>(): kotlin/String // ly.count.kmp.sdk/ExperimentInformation.experimentDescription.<get-experimentDescription>|<get-experimentDescription>(){}[0]
+        final fun <set-experimentDescription>(kotlin/String) // ly.count.kmp.sdk/ExperimentInformation.experimentDescription.<set-experimentDescription>|<set-experimentDescription>(kotlin.String){}[0]
+    final var experimentID // ly.count.kmp.sdk/ExperimentInformation.experimentID|{}experimentID[0]
+        final fun <get-experimentID>(): kotlin/String // ly.count.kmp.sdk/ExperimentInformation.experimentID.<get-experimentID>|<get-experimentID>(){}[0]
+        final fun <set-experimentID>(kotlin/String) // ly.count.kmp.sdk/ExperimentInformation.experimentID.<set-experimentID>|<set-experimentID>(kotlin.String){}[0]
+    final var experimentName // ly.count.kmp.sdk/ExperimentInformation.experimentName|{}experimentName[0]
+        final fun <get-experimentName>(): kotlin/String // ly.count.kmp.sdk/ExperimentInformation.experimentName.<get-experimentName>|<get-experimentName>(){}[0]
+        final fun <set-experimentName>(kotlin/String) // ly.count.kmp.sdk/ExperimentInformation.experimentName.<set-experimentName>|<set-experimentName>(kotlin.String){}[0]
+    final var variants // ly.count.kmp.sdk/ExperimentInformation.variants|{}variants[0]
+        final fun <get-variants>(): kotlin.collections/Map<kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>> // ly.count.kmp.sdk/ExperimentInformation.variants.<get-variants>|<get-variants>(){}[0]
+        final fun <set-variants>(kotlin.collections/Map<kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>>) // ly.count.kmp.sdk/ExperimentInformation.variants.<set-variants>|<set-variants>(kotlin.collections.Map<kotlin.String,kotlin.collections.Map<kotlin.String,kotlin.Any?>>){}[0]
 }
 
 final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
@@ -332,6 +365,45 @@ final class ly.count.kmp.sdk/ModuleLog { // ly.count.kmp.sdk/ModuleLog|null[0]
     }
 }
 
+final class ly.count.kmp.sdk/ModuleRemoteConfig : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleRemoteConfig|null[0]
+    final inner class RemoteConfig { // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig|null[0]
+        final val cachedValues // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.cachedValues|{}cachedValues[0]
+            final fun <get-cachedValues>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData>> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.cachedValues.<get-cachedValues>|<get-cachedValues>(){}[0]
+        final val downloads // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloads|{}downloads[0]
+            final fun <get-downloads>(): kotlinx.coroutines.flow/SharedFlow<ly.count.kmp.sdk/RCDownloadResult> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloads.<get-downloads>|<get-downloads>(){}[0]
+
+        final fun clearAll() // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.clearAll|clearAll(){}[0]
+        final fun downloadAllKeys(ly.count.kmp.sdk/RCDownloadCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadAllKeys|downloadAllKeys(ly.count.kmp.sdk.RCDownloadCallback?){}[0]
+        final fun downloadOmittingKeys(kotlin/Array<kotlin/String>?, ly.count.kmp.sdk/RCDownloadCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadOmittingKeys|downloadOmittingKeys(kotlin.Array<kotlin.String>?;ly.count.kmp.sdk.RCDownloadCallback?){}[0]
+        final fun downloadSpecificKeys(kotlin/Array<kotlin/String>?, ly.count.kmp.sdk/RCDownloadCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadSpecificKeys|downloadSpecificKeys(kotlin.Array<kotlin.String>?;ly.count.kmp.sdk.RCDownloadCallback?){}[0]
+        final fun enrollIntoABTestsForKeys(kotlin/Array<kotlin/String>?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.enrollIntoABTestsForKeys|enrollIntoABTestsForKeys(kotlin.Array<kotlin.String>?){}[0]
+        final fun exitABTestsForKeys(kotlin/Array<kotlin/String>?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.exitABTestsForKeys|exitABTestsForKeys(kotlin.Array<kotlin.String>?){}[0]
+        final fun getAllValuesAndEnroll(): kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.getAllValuesAndEnroll|getAllValuesAndEnroll(){}[0]
+        final fun getValue(kotlin/String?): ly.count.kmp.sdk/RCData // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.getValue|getValue(kotlin.String?){}[0]
+        final fun getValueAndEnroll(kotlin/String?): ly.count.kmp.sdk/RCData // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.getValueAndEnroll|getValueAndEnroll(kotlin.String?){}[0]
+        final fun getValues(): kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.getValues|getValues(){}[0]
+        final fun registerDownloadCallback(ly.count.kmp.sdk/RCDownloadCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.registerDownloadCallback|registerDownloadCallback(ly.count.kmp.sdk.RCDownloadCallback?){}[0]
+        final fun removeDownloadCallback(ly.count.kmp.sdk/RCDownloadCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.removeDownloadCallback|removeDownloadCallback(ly.count.kmp.sdk.RCDownloadCallback?){}[0]
+        final fun testingDownloadExperimentInformation(ly.count.kmp.sdk/RCVariantCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingDownloadExperimentInformation|testingDownloadExperimentInformation(ly.count.kmp.sdk.RCVariantCallback?){}[0]
+        final fun testingDownloadVariantInformation(ly.count.kmp.sdk/RCVariantCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingDownloadVariantInformation|testingDownloadVariantInformation(ly.count.kmp.sdk.RCVariantCallback?){}[0]
+        final fun testingEnrollIntoVariant(kotlin/String?, kotlin/String?, ly.count.kmp.sdk/RCVariantCallback?) // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingEnrollIntoVariant|testingEnrollIntoVariant(kotlin.String?;kotlin.String?;ly.count.kmp.sdk.RCVariantCallback?){}[0]
+        final fun testingGetAllExperimentInfo(): kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/ExperimentInformation> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingGetAllExperimentInfo|testingGetAllExperimentInfo(){}[0]
+        final fun testingGetAllVariants(): kotlin.collections/Map<kotlin/String, kotlin/Array<kotlin/String>> // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingGetAllVariants|testingGetAllVariants(){}[0]
+        final fun testingGetVariantsForKey(kotlin/String?): kotlin/Array<kotlin/String>? // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingGetVariantsForKey|testingGetVariantsForKey(kotlin.String?){}[0]
+        final suspend fun downloadAllKeys(): ly.count.kmp.sdk/RCDownloadResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadAllKeys|downloadAllKeys(){}[0]
+        final suspend fun downloadOmittingKeys(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/RCDownloadResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadOmittingKeys|downloadOmittingKeys(kotlin.Array<kotlin.String>?){}[0]
+        final suspend fun downloadSpecificKeys(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/RCDownloadResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.downloadSpecificKeys|downloadSpecificKeys(kotlin.Array<kotlin.String>?){}[0]
+        final suspend fun testingDownloadExperimentInformation(): ly.count.kmp.sdk/RCVariantResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingDownloadExperimentInformation|testingDownloadExperimentInformation(){}[0]
+        final suspend fun testingDownloadVariantInformation(): ly.count.kmp.sdk/RCVariantResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingDownloadVariantInformation|testingDownloadVariantInformation(){}[0]
+        final suspend fun testingEnrollIntoVariant(kotlin/String?, kotlin/String): ly.count.kmp.sdk/RCVariantResult // ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig.testingEnrollIntoVariant|testingEnrollIntoVariant(kotlin.String?;kotlin.String){}[0]
+    }
+
+    final object Companion { // ly.count.kmp.sdk/ModuleRemoteConfig.Companion|null[0]
+        final const val variantObjectNameKey // ly.count.kmp.sdk/ModuleRemoteConfig.Companion.variantObjectNameKey|{}variantObjectNameKey[0]
+            final fun <get-variantObjectNameKey>(): kotlin/String // ly.count.kmp.sdk/ModuleRemoteConfig.Companion.variantObjectNameKey.<get-variantObjectNameKey>|<get-variantObjectNameKey>(){}[0]
+    }
+}
+
 final class ly.count.kmp.sdk/ModuleRequestQueue : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleRequestQueue|null[0]
     final inner class RequestQueue { // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue|null[0]
         final fun addCustomNetworkRequestHeaders(kotlin.collections/Map<kotlin/String, kotlin/String>?) // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.addCustomNetworkRequestHeaders|addCustomNetworkRequestHeaders(kotlin.collections.Map<kotlin.String,kotlin.String>?){}[0]
@@ -403,6 +475,55 @@ final class ly.count.kmp.sdk/ModuleViews : ly.count.kmp.sdk/ModuleBase { // ly.c
     }
 }
 
+final class ly.count.kmp.sdk/RCData { // ly.count.kmp.sdk/RCData|null[0]
+    constructor <init>(kotlin/Any?, kotlin/Boolean) // ly.count.kmp.sdk/RCData.<init>|<init>(kotlin.Any?;kotlin.Boolean){}[0]
+
+    final var isCurrentUsersData // ly.count.kmp.sdk/RCData.isCurrentUsersData|{}isCurrentUsersData[0]
+        final fun <get-isCurrentUsersData>(): kotlin/Boolean // ly.count.kmp.sdk/RCData.isCurrentUsersData.<get-isCurrentUsersData>|<get-isCurrentUsersData>(){}[0]
+        final fun <set-isCurrentUsersData>(kotlin/Boolean) // ly.count.kmp.sdk/RCData.isCurrentUsersData.<set-isCurrentUsersData>|<set-isCurrentUsersData>(kotlin.Boolean){}[0]
+    final var value // ly.count.kmp.sdk/RCData.value|{}value[0]
+        final fun <get-value>(): kotlin/Any? // ly.count.kmp.sdk/RCData.value.<get-value>|<get-value>(){}[0]
+        final fun <set-value>(kotlin/Any?) // ly.count.kmp.sdk/RCData.value.<set-value>|<set-value>(kotlin.Any?){}[0]
+}
+
+final class ly.count.kmp.sdk/RCDownloadResult { // ly.count.kmp.sdk/RCDownloadResult|null[0]
+    constructor <init>(ly.count.kmp.sdk/RequestResult, kotlin/String?, kotlin/Boolean, kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData>) // ly.count.kmp.sdk/RCDownloadResult.<init>|<init>(ly.count.kmp.sdk.RequestResult;kotlin.String?;kotlin.Boolean;kotlin.collections.Map<kotlin.String,ly.count.kmp.sdk.RCData>){}[0]
+
+    final val downloadedValues // ly.count.kmp.sdk/RCDownloadResult.downloadedValues|{}downloadedValues[0]
+        final fun <get-downloadedValues>(): kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData> // ly.count.kmp.sdk/RCDownloadResult.downloadedValues.<get-downloadedValues>|<get-downloadedValues>(){}[0]
+    final val error // ly.count.kmp.sdk/RCDownloadResult.error|{}error[0]
+        final fun <get-error>(): kotlin/String? // ly.count.kmp.sdk/RCDownloadResult.error.<get-error>|<get-error>(){}[0]
+    final val fullValueUpdate // ly.count.kmp.sdk/RCDownloadResult.fullValueUpdate|{}fullValueUpdate[0]
+        final fun <get-fullValueUpdate>(): kotlin/Boolean // ly.count.kmp.sdk/RCDownloadResult.fullValueUpdate.<get-fullValueUpdate>|<get-fullValueUpdate>(){}[0]
+    final val requestResult // ly.count.kmp.sdk/RCDownloadResult.requestResult|{}requestResult[0]
+        final fun <get-requestResult>(): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RCDownloadResult.requestResult.<get-requestResult>|<get-requestResult>(){}[0]
+
+    final fun component1(): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RCDownloadResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ly.count.kmp.sdk/RCDownloadResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // ly.count.kmp.sdk/RCDownloadResult.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData> // ly.count.kmp.sdk/RCDownloadResult.component4|component4(){}[0]
+    final fun copy(ly.count.kmp.sdk/RequestResult = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, ly.count.kmp.sdk/RCData> = ...): ly.count.kmp.sdk/RCDownloadResult // ly.count.kmp.sdk/RCDownloadResult.copy|copy(ly.count.kmp.sdk.RequestResult;kotlin.String?;kotlin.Boolean;kotlin.collections.Map<kotlin.String,ly.count.kmp.sdk.RCData>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/RCDownloadResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/RCDownloadResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ly.count.kmp.sdk/RCDownloadResult.toString|toString(){}[0]
+}
+
+final class ly.count.kmp.sdk/RCVariantResult { // ly.count.kmp.sdk/RCVariantResult|null[0]
+    constructor <init>(ly.count.kmp.sdk/RequestResult, kotlin/String?) // ly.count.kmp.sdk/RCVariantResult.<init>|<init>(ly.count.kmp.sdk.RequestResult;kotlin.String?){}[0]
+
+    final val error // ly.count.kmp.sdk/RCVariantResult.error|{}error[0]
+        final fun <get-error>(): kotlin/String? // ly.count.kmp.sdk/RCVariantResult.error.<get-error>|<get-error>(){}[0]
+    final val requestResult // ly.count.kmp.sdk/RCVariantResult.requestResult|{}requestResult[0]
+        final fun <get-requestResult>(): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RCVariantResult.requestResult.<get-requestResult>|<get-requestResult>(){}[0]
+
+    final fun component1(): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RCVariantResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ly.count.kmp.sdk/RCVariantResult.component2|component2(){}[0]
+    final fun copy(ly.count.kmp.sdk/RequestResult = ..., kotlin/String? = ...): ly.count.kmp.sdk/RCVariantResult // ly.count.kmp.sdk/RCVariantResult.copy|copy(ly.count.kmp.sdk.RequestResult;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/RCVariantResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/RCVariantResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ly.count.kmp.sdk/RCVariantResult.toString|toString(){}[0]
+}
+
 open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|null[0]
     constructor <init>() // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(){}[0]
     constructor <init>(kotlin/String, kotlin/String) // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(kotlin.String;kotlin.String){}[0]
@@ -414,6 +535,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final val sdkInternalLimits // ly.count.kmp.sdk/CountlyConfig.sdkInternalLimits|{}sdkInternalLimits[0]
         final fun <get-sdkInternalLimits>(): ly.count.kmp.sdk/ConfigSdkInternalLimits // ly.count.kmp.sdk/CountlyConfig.sdkInternalLimits.<get-sdkInternalLimits>|<get-sdkInternalLimits>(){}[0]
 
+    final fun RemoteConfigRegisterGlobalCallback(ly.count.kmp.sdk/RCDownloadCallback): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.RemoteConfigRegisterGlobalCallback|RemoteConfigRegisterGlobalCallback(ly.count.kmp.sdk.RCDownloadCallback){}[0]
     final fun addCustomNetworkRequestHeaders(kotlin.collections/Map<kotlin/String, kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.addCustomNetworkRequestHeaders|addCustomNetworkRequestHeaders(kotlin.collections.Map<kotlin.String,kotlin.String>?){}[0]
     final fun disableBackoffMechanism(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableBackoffMechanism|disableBackoffMechanism(){}[0]
     final fun disableGradualRequestCleaner(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.disableGradualRequestCleaner|disableGradualRequestCleaner(){}[0]
@@ -429,8 +551,11 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun enableManualSessionControl(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControl|enableManualSessionControl(){}[0]
     final fun enableManualSessionControlHybridMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControlHybridMode|enableManualSessionControlHybridMode(){}[0]
     final fun enableRecommendedSecuritySettings(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRecommendedSecuritySettings|enableRecommendedSecuritySettings(){}[0]
+    final fun enableRemoteConfigAutomaticTriggers(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRemoteConfigAutomaticTriggers|enableRemoteConfigAutomaticTriggers(){}[0]
+    final fun enableRemoteConfigValueCaching(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRemoteConfigValueCaching|enableRemoteConfigValueCaching(){}[0]
     final fun enableRequestCompression(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRequestCompression|enableRequestCompression(){}[0]
     final fun enableTemporaryDeviceIdMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableTemporaryDeviceIdMode|enableTemporaryDeviceIdMode(){}[0]
+    final fun enrollABOnRCDownload(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enrollABOnRCDownload|enrollABOnRCDownload(){}[0]
     final fun giveAllConsents(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.giveAllConsents|giveAllConsents(){}[0]
     final fun setAppCrawlerNames(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setAppCrawlerNames|setAppCrawlerNames(kotlin.Array<kotlin.String>?){}[0]
     final fun setAppKey(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setAppKey|setAppKey(kotlin.String){}[0]

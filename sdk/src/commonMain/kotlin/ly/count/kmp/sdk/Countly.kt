@@ -82,6 +82,9 @@ public class Countly internal constructor() {
     internal var moduleSessions: ModuleSessions? = null
 
     @Volatile
+    internal var moduleRemoteConfig: ModuleRemoteConfig? = null
+
+    @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
 
     @Volatile
@@ -391,6 +394,7 @@ public class Countly internal constructor() {
         val userProfileModule = ModuleUserProfile(this, config)
         val viewsModule = ModuleViews(this, config)
         val sessionsModule = ModuleSessions(this, config)
+        val remoteConfigModule = ModuleRemoteConfig(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
@@ -401,6 +405,7 @@ public class Countly internal constructor() {
         moduleUserProfile = userProfileModule
         moduleViews = viewsModule
         moduleSessions = sessionsModule
+        moduleRemoteConfig = remoteConfigModule
         moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
@@ -414,6 +419,7 @@ public class Countly internal constructor() {
             userProfileModule,
             viewsModule,
             sessionsModule,
+            remoteConfigModule,
             connectionTestModule,
             healthCheckModule,
             config.testModuleListener,
@@ -1041,6 +1047,7 @@ public class Countly internal constructor() {
         moduleUserProfile = null
         moduleViews = null
         moduleSessions = null
+        moduleRemoteConfig = null
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
@@ -1205,6 +1212,22 @@ public class Countly internal constructor() {
         }
 
         return moduleSessions!!.sessionInterface
+    }
+
+    /**
+     * The remote config: downloading, reading and clearing its values, the A/B tests of their keys, and the calls
+     * meant for testing A/B test experiments.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun remoteConfig(): ModuleRemoteConfig.RemoteConfig {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing remote config")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing remote config")
+        }
+
+        return moduleRemoteConfig!!.remoteConfigInterface!!
     }
 
     /**
