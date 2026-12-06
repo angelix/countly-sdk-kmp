@@ -6,8 +6,15 @@ import android.os.Process
 import android.os.SystemClock
 import kotlin.time.Clock
 
-internal actual fun processStartTimestampMs(): Long? =
+/**
+ * The process start, worked out once: the two clocks are read a moment apart, so working it out again can give a time
+ * a millisecond off.
+ */
+private val processStart: Long by lazy {
     wallTimeOfTimeSinceBoot(Process.getStartElapsedRealtime(), SystemClock.elapsedRealtime(), Clock.System.now().toEpochMilliseconds())
+}
+
+internal actual fun processStartTimestampMs(): Long? = processStart
 
 internal actual fun appLaunchMeasuredFromProcessStart(): Boolean = true
 
