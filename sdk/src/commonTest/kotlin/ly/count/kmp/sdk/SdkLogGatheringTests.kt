@@ -898,6 +898,29 @@ class SdkLogGatheringTests {
         countly.halt()
     }
 
+    /**
+     * Long lines complete a batch by their characters before they reach the batch size, so a batch goes out without a
+     * flush and nothing is dropped, even when the batch size in lines would never fit in the buffer.
+     */
+    @Test
+    fun logGathering_longLines_completeABatchBeforeTheBufferDropsThem() = runCountlyTest {
+        val countly = initGathering(null, gatheringResponse(false, logGatheringMaxBufferedLines))
+        uploadEverythingGathered(countly)
+        val batchesBefore = logBatches().size
+
+        for (line in 0 until 100) {
+            countly.L.d("[ModuleEvents] long line $line " + "x".repeat(2000))
+            runCurrent()
+        }
+
+        assertTrue(logBatches().size > batchesBefore, "a batch went out without a flush")
+        assertEquals(0, countly.L.droppedLogLineCount)
+        uploadEverythingGathered(countly)
+        assertEquals(0, logBatches().sumOf { it.getInt(ModuleLog.keyBatchDroppedCount) })
+        assertEquals(100, uploadedLines().count { it.startsWith("[ModuleEvents] long line ") })
+        countly.halt()
+    }
+
     /** A gathered message is cut at 4096 characters, the most the server stores of one. */
     @Test
     fun logGathering_longMessage_isCutAtTheLengthTheServerStores() = runCountlyTest {

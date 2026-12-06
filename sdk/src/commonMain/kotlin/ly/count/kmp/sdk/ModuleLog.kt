@@ -459,12 +459,12 @@ public class ModuleLog {
             //the wall clock and not UtilsTime.currentTimestampMs, whose unique values would shift the timestamps of events
             val line = LogLine(nextLineSequence++, UtilsTime.clock.now().toEpochMilliseconds(), levelChar, trimLogMessage(msg), consentFeatures)
             if (consentGiven) {
-                val heldFullBatch = gatheredLines.size >= logGatherBatchSize
+                val heldFullBatch = gatheredLines.holdsFullBatch(logGatherBatchSize)
                 gatheredLines.add(line)
                 trimBufferLocked()
 
                 //only the line that completes a batch asks for a delivery, so lines held back by tracking do not queue one each
-                completesBatch = isGatheringLogs() && !heldFullBatch && gatheredLines.size >= logGatherBatchSize
+                completesBatch = isGatheringLogs() && !heldFullBatch && gatheredLines.holdsFullBatch(logGatherBatchSize)
             } else {
                 linesAwaitingConsent.add(line)
                 //not counted into 'd', a line waiting for its consent has not joined the gather
@@ -667,11 +667,11 @@ public class ModuleLog {
         if (!isGatheringLogs() || gatherId == null || gatheredLines.size == 0) {
             return@synchronized null
         }
-        if (!includePartialBatch && gatheredLines.size < logGatherBatchSize) {
+        if (!includePartialBatch && !gatheredLines.holdsFullBatch(logGatherBatchSize)) {
             return@synchronized null
         }
 
-        val count = minOf(logGatherBatchSize, gatheredLines.size)
+        val count = gatheredLines.batchLineCount(logGatherBatchSize)
         val taken = gatheredLines.first(count)
         val batch = LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, taken), taken, droppedLogLineCount)
         gatheredLines.removeFirst(count)
@@ -697,7 +697,7 @@ public class ModuleLog {
     }
 
     private fun hasFullLogBatch(): Boolean = synchronized(logBufferLock) {
-        isGatheringLogs() && gatheredLines.size >= logGatherBatchSize
+        isGatheringLogs() && gatheredLines.holdsFullBatch(logGatherBatchSize)
     }
 
     /**
@@ -815,6 +815,26 @@ public class ModuleLog {
         val size: Int
             get() = lines.size
 
+        /**
+         * Whether the oldest lines make a full batch: [batchSize] of them, or as many as fill [batchCharBudget]. Long
+         * lines fill it before the buffer reaches its character ceiling, which would drop them.
+         */
+        fun holdsFullBatch(batchSize: Int): Boolean = lines.size >= batchSize || chars >= batchCharBudget
+
+        /** How many of the oldest lines one batch takes: at most [batchSize], within [batchCharBudget], at least one. */
+        fun batchLineCount(batchSize: Int): Int {
+            var count = 0
+            var batchChars = 0
+            while (count < minOf(batchSize, lines.size)) {
+                batchChars += lines[count].message.length
+                if (count > 0 && batchChars > batchCharBudget) {
+                    break
+                }
+                count++
+            }
+            return count
+        }
+
         /** Adds [line] after the others. */
         fun add(line: LogLine) {
             lines.add(line)
@@ -898,6 +918,10 @@ public class ModuleLog {
 
         //second ceiling, on the characters each list of lines holds, since one line can be 'maxMessageLength' long
         const val gatheredCharCeiling = 128 * 1024
+
+        //the characters that complete a batch before its lines do: half the ceiling, so the lines logged while it is
+        //delivered still fit in the buffer
+        const val batchCharBudget = gatheredCharCeiling / 2
 
         //a log line carrying an uploaded batch is never gathered, or each batch would nest the previous one
         const val keySdkLogs = "sdk_logs"

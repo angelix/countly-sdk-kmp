@@ -87,6 +87,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   thread. The Android SDK copies the live list, which can fail and lose the report of the crash.
 - **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
   per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
+- **Gathered log lines that are long.** A batch is complete at the batch size or at 64 KiB of messages, whichever
+  comes first, so long lines go out before the buffer's 128 KiB ceiling drops them. The Android SDK completes a batch
+  only at the batch size, which long lines never reach in the buffer: the oldest are dropped until a flush.
 - **The health check in explicit storage mode.** A change of its counters is written by the next
   `esWriteCachesToPersistence()`. The Android SDK writes it only along with a change of the request or event queue, so
   after a failed request the counters are lost when the process ends.
