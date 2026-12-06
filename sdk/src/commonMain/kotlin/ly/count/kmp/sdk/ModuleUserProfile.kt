@@ -10,6 +10,7 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import okio.FileSystem
 import okio.IOException
 import okio.Path.Companion.toPath
+import okio.SYSTEM
 
 /** Holds the user properties the app sets until they are saved, and sends them as the user's profile. */
 public class ModuleUserProfile internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
