@@ -183,7 +183,7 @@ the Android SDK.
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
 | App start time | From the process's start | From the process's start; none for a prewarmed launch, or when the SDK starts in the background | From the JVM's start |
-| Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance | A properties file per instance in the storage directory |
+| Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
 
 The guides for [Android](getting-started-android.md), [iOS](getting-started-ios.md) and the [JVM](getting-started-jvm.md)

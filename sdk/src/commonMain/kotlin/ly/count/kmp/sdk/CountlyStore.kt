@@ -581,7 +581,7 @@ internal class CountlyStore(
 
     companion object {
         const val DELIMITER = ":::"
-        private const val REQUEST_PREFERENCE = "CONNECTIONS"
+        internal const val REQUEST_PREFERENCE = "CONNECTIONS"
         private const val EVENTS_PREFERENCE = "EVENTS"
         private const val STAR_RATING_PREFERENCE = "STAR_RATING"
         private const val CACHED_ADVERTISING_ID = "ADVERTISING_ID"

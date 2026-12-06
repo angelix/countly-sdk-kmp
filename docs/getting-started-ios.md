@@ -51,8 +51,10 @@ pinned certificates it can not read, ends the app.
 - **Views**: the app records its views through `Countly.sharedInstance().views()`. Automatic view tracking is not
   available on iOS: `enableAutomaticViewTracking()` logs a warning at init and changes nothing.
 - **Orientation**: the SDK records the orientation of the app's interface, portrait or landscape, as it changes.
-- **Storage**: each SDK instance keeps its data in a `NSUserDefaults` suite of its own. The suites are not the official
-  iOS SDK's, so an app moving from it starts with a new device ID unless it sets one.
+- **Storage**: each SDK instance keeps its data in a `NSUserDefaults` suite of its own, and its request queue, which can
+  grow past the 4 MB a suite holds on devices, in a file in the app's Application Support directory, as the official
+  iOS SDK does. The suites are not the official iOS SDK's, so an app moving from it starts with a new device ID unless
+  it sets one.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports Kotlin exceptions nothing caught and
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.
