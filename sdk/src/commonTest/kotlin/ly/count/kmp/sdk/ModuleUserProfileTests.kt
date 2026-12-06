@@ -103,7 +103,8 @@ class ModuleUserProfileTests {
         "phone", "+1234567890" + Random.nextInt(),
         "gender", "M" + Random.nextInt(),
         "picture", "http://domain.com/test.png" + Random.nextInt(),
-        "byear", "" + Random.nextInt(100_000),
+        // a birth year of 0 is the profile's "not set", which its JSON and requests leave out, so the year starts at 1
+        "byear", "" + Random.nextInt(1, 100_000),
     )
 
     private fun createCustomSetData_1(): Map<String, Any?> = TestUtils.map(
