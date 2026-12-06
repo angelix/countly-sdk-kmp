@@ -506,6 +506,8 @@ public class Countly internal constructor() {
 
         L.i("[Init] Finished initialising modules")
 
+        //set from the config on every init: what an earlier run added or forced, such as a user's token, ends with it
+        requestHeaderCustomValues = null
         config.customNetworkRequestHeaders?.let {
             L.i("[Countly] Calling addCustomNetworkRequestHeaders")
             //a copy, so that two instances configured from one map do not share the headers one of them adds
@@ -513,9 +515,9 @@ public class Countly internal constructor() {
             L.i("[Countly] init, custom network request headers are copied at init: later changes to the map you passed to CountlyConfig will NOT be picked up. Use Countly.requestQueue().addCustomNetworkRequestHeaders(...) to change them while the SDK is running")
         }
 
+        isHttpPostForced = config.httpPostForced
         if (config.httpPostForced) {
             L.d("[Init] Setting HTTP POST to be forced")
-            isHttpPostForced = config.httpPostForced
         }
 
         if (config.tamperingProtectionSalt != null) {
@@ -1075,7 +1077,7 @@ public class Countly internal constructor() {
 
         //cleared after the module halts, so a late response can not refill it
         val store = countlyStore
-        val clearStore = clearStoredData && connectionQueue != null && store != null
+        val clearStore = clearStoredData && store != null
 
         connectionQueue?.let { queue ->
             //nothing persists a late processor's removals in explicit storage mode, so it stops and the next init sends the rest

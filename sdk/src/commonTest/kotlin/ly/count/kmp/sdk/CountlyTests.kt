@@ -365,6 +365,24 @@ class CountlyTests {
         countly.halt()
     }
 
+    /** halt after stop erases what the instance stored, the device ID included, as a halt alone does. */
+    @Test
+    fun testHaltAfterStop_erasesStoredData() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        server.respond("/i", status = 500)
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("kept" to "yes"))
+        runCurrent()
+        countly.stop()
+
+        countly.halt()
+
+        val store = CountlyStore(config.storageOverride!!, ModuleLog())
+        assertEquals(0, store.getRequests().size)
+        assertNull(store.getDeviceID())
+    }
+
     /** In explicit storage mode, stop writes the requests held in memory to storage, so a later init has them. */
     @Test
     fun testStop_explicitStorageModeWritesTheCaches() = runCountlyTest {
