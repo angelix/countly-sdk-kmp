@@ -355,15 +355,16 @@ public class Countly internal constructor() {
         }
         config.initialisedForNamespace = storageNamespace
 
+        //what tells this instance's storage from every other: its location, or, for a storage a test gave, its
+        //namespace and that storage
+        val storageIdentity = (if (config.storageOverride == null) storageLocation(context!!, storageNamespace, config.appKey!!) else storageNamespace) to config.storageOverride
+
         //set or create the CountlyStore
         val store = config.countlyStore ?: CountlyStore(
             config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, config.appKey!!, L),
             L,
             config.explicitStorageModeEnabled,
-            sharedStoreState(
-                if (config.storageOverride == null) storageLocation(context!!, storageNamespace, config.appKey!!) else storageNamespace,
-                config.storageOverride,
-            ),
+            sharedStoreState(storageIdentity),
         ).also { config.countlyStore = it }
         countlyStore = store
 
@@ -585,7 +586,7 @@ public class Countly internal constructor() {
         queue.setDeviceId(deviceIdProvider)
         queue.setRequestHeaderCustomValues(requestHeaderCustomValues)
         queue.setMetricOverride(config.metricOverride)
-        queue.claimStorage(storageNamespace)
+        queue.claimStorage(storageIdentity)
         queue.requestInfoProvider = requestInfoProvider(config.tamperingProtectionSalt)
         queue.instanceStateProvider = instanceStateProvider
 
@@ -1575,8 +1576,8 @@ public class Countly internal constructor() {
 
         private fun registeredInstance(key: String): Countly? = synchronized(registryLock) { instances[key] }
 
-        private fun sharedStoreState(storageLocation: String, storageOverride: KeyValueStorage?): SharedStoreState =
-            synchronized(registryLock) { sharedStoreStates.getOrPut(storageLocation to storageOverride) { SharedStoreState() } }
+        private fun sharedStoreState(storageIdentity: Pair<String, KeyValueStorage?>): SharedStoreState =
+            synchronized(registryLock) { sharedStoreStates.getOrPut(storageIdentity) { SharedStoreState() } }
 
         /** The shared instance, registered under [DEFAULT_NAME]. */
         public fun sharedInstance(): Countly = instance(DEFAULT_NAME)

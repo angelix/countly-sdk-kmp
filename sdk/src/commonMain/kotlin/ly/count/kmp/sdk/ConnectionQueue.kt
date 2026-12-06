@@ -710,15 +710,15 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     }
 
     /**
-     * Makes this queue the sender for a storage namespace. A processor that an earlier queue started on the
+     * Makes this queue the sender for a storage. A processor that an earlier queue started on the
      * same storage, such as a stopped instance's that is still sending what its teardown queued, stops before
      * its next request, and this queue's processors start sending once it ended, so the two do not send the same
      * stored requests side by side.
      *
-     * @param storageNamespace the namespace of the storage this queue sends from
+     * @param storage what tells the storage this queue sends from apart from every other
      */
-    internal fun claimStorage(storageNamespace: String) {
-        val previous = synchronized(claimsLock) { processorStopByNamespace.put(storageNamespace, processorStop) }
+    internal fun claimStorage(storage: Any) {
+        val previous = synchronized(claimsLock) { processorStopByStorage.put(storage, processorStop) }
         if (previous != null && previous !== processorStop) {
             previous.isSet = true
             val stillSending = previous.running
@@ -932,8 +932,8 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     private companion object {
         private val claimsLock = SynchronizedObject()
 
-        /** The processor stop flag of the newest queue per storage namespace. */
-        private val processorStopByNamespace = HashMap<String, ProcessorStopFlag>()
+        /** The processor stop flag of the newest queue per storage. */
+        private val processorStopByStorage = HashMap<Any, ProcessorStopFlag>()
     }
 }
 

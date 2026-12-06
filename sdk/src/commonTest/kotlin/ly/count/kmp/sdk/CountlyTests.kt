@@ -662,6 +662,56 @@ class CountlyTests {
         assertEquals(0, CountlyStore(config.storageOverride!!, ModuleLog()).getRequests().size)
     }
 
+    /**
+     * An init over another storage takes nothing over from the stopped instance's processor, which finishes the queue
+     * of the storage it sends from.
+     */
+    @Test
+    fun testStop_runningProcessorFinishesTheQueue_whenTheNextInitIsOverAnotherStorage() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        val overAnotherStorage = TestUtils.createBaseConfig(testScheduler, server)
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        countly.requestQueue().addDirectRequest(mapOf("n" to "queued_behind"))
+        runCurrent()
+
+        countly.stop()
+        countly.init(overAnotherStorage)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("on_its_way", "queued_behind"), server.received.mapNotNull { it.params["n"] })
+        assertEquals(0, CountlyStore(config.storageOverride!!, ModuleLog()).getRequests().size)
+        countly.halt()
+    }
+
+    /** Nor does the instance over the other storage wait for that processor before it sends its own requests. */
+    @Test
+    fun testStop_theNextInitOverAnotherStorageSendsWhileTheStoppedInstancesProcessorDoes() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        val overAnotherStorage = TestUtils.createBaseConfig(testScheduler, server)
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.stop()
+        countly.init(overAnotherStorage)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "of_the_next_instance"))
+        runCurrent()
+
+        //the stopped instance's request reached the server and is not answered yet
+        assertEquals(listOf("on_its_way", "of_the_next_instance"), server.received.mapNotNull { it.params["n"] })
+        gate.complete(Unit)
+        runCurrent()
+        countly.halt()
+    }
+
     /** Turning logging on logs "Enabling logging", which also goes to the console. */
     @Test
     fun testLoggingFlag() {
