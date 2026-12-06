@@ -8,15 +8,22 @@
 // entries added first are dropped, and an entry whose key is cut moves to the end.
 package ly.count.kmp.sdk
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class ModuleCrashTests {
     private val arr = intArrayOf(1, 2, 3, 4, 5)
@@ -1210,6 +1217,62 @@ class ModuleCrashTests {
 
         assertEquals("Countly.sharedInstance().init must be called before accessing crashes", error.message)
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "Countly.sharedInstance().init must be called before accessing crashes"))
+    }
+
+    /**
+     * A recorded exception's stack trace text is built while no instance lock is held: on iOS, symbolicating the trace
+     * can wait for a GCD worker thread, and callers blocked on the lock may be holding every one of them.
+     */
+    @Test
+    fun recordException_buildsTheStackTraceWithoutHoldingTheInstanceLock() = runCountlyTest {
+        val countly = Countly().init(config())
+        val handled = LockProbeException(countly)
+        val unhandled = LockProbeException(countly)
+
+        countly.crashes().recordHandledException(handled, mapOf("probe" to "handled"))
+        countly.crashes().recordUnhandledException(unhandled)
+        handled.probe?.join()
+        unhandled.probe?.join()
+
+        assertEquals(true, handled.lockWasFree, "the instance lock was held while the handled exception's trace was built")
+        assertEquals(true, unhandled.lockWasFree, "the instance lock was held while the unhandled exception's trace was built")
+        val crashes = TestUtils.getCurrentRQ(countly).mapNotNull { it["crash"] }.map(::JSONObject)
+        assertEquals(2, crashes.size)
+        for (crash in crashes) {
+            assertTrue(crash.getString("_error").lines().first().endsWith("LockProbeException: lock probe"), crash.getString("_error").lines().first())
+        }
+    }
+
+    /**
+     * An exception that, the first time its message is read, as building its stack trace text does, has another thread
+     * record an event on [countly] and tells in [lockWasFree] whether that finished within five seconds, which it can
+     * only while the instance lock is free.
+     */
+    private class LockProbeException(private val countly: Countly) : Throwable() {
+        @Volatile
+        var lockWasFree: Boolean? = null
+
+        @Volatile
+        private var probeFinished = false
+
+        /** The other thread's event recording, to wait for at the end of the test. */
+        var probe: Job? = null
+
+        override val message: String
+            get() {
+                if (lockWasFree == null) {
+                    probe = CoroutineScope(Dispatchers.Default).launch {
+                        countly.events().recordEvent("lock_probe")
+                        probeFinished = true
+                    }
+                    val start = TimeSource.Monotonic.markNow()
+                    while (!probeFinished && start.elapsedNow() < 5.seconds) {
+                        //waits for the other thread
+                    }
+                    lockWasFree = probeFinished
+                }
+                return "lock probe"
+            }
     }
 
     /** A crash segmentation with a value of every type, of which the object is not supported. */

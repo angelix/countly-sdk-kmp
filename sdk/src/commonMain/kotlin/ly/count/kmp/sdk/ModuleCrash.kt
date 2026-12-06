@@ -94,9 +94,13 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         )
     }
 
-    private fun prepareStackTrace(e: Throwable): String {
+    /**
+     * The stack trace a crash report carries: [exceptionTrace], the exception's trace as [crashStackTrace] gives it, the
+     * traces of the other threads when they are recorded, and the line limits applied.
+     */
+    private fun prepareStackTrace(exceptionTrace: String): String {
         val limits = _cly.sdkInternalLimits
-        var stackTrace = crashStackTrace(e)
+        var stackTrace = exceptionTrace
 
         if (recordAllThreads) {
             stackTrace += allThreadsStackTraces(limits.maxStackTraceThreadCount, limits.maxStackTraceLinesPerThread!!)
@@ -163,7 +167,7 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         L.d("[ModuleCrash] Uncaught crash handler triggered")
         if (consentProvider.getConsent(Countly.CountlyFeatureNames.crashes) && configProvider.getAutomaticCrashReportingEnabled()) {
             healthTracker.stopRecordingForCrash()
-            val stackTrace = prepareStackTrace(e)
+            val stackTrace = prepareStackTrace(crashStackTrace(e))
             val crashData = prepareCrashData(stackTrace, false, null)
             if (!crashFilterCheck(crashData)) {
                 //counted before the report is queued, so the report's synchronous save writes the count too
@@ -206,12 +210,12 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
     /**
      * Common call for handling exceptions
      *
-     * @param exception Exception to log
+     * @param exceptionTrace stack trace of the exception to log, as [crashStackTrace] gives it; null when no exception was given
      * @param itIsHandled If the exception is handled or not (fatal)
      * @param customSegmentation segmentation of this crash, added to the crash segmentation of the config
      * @return Returns link to Countly for call chaining
      */
-    internal fun recordExceptionInternal(exception: Throwable?, itIsHandled: Boolean, customSegmentation: Map<String, Any?>?): Countly {
+    internal fun recordExceptionInternal(exceptionTrace: String?, itIsHandled: Boolean, customSegmentation: Map<String, Any?>?): Countly {
         L.i("[ModuleCrash] Logging exception, handled:[$itIsHandled]")
         healthTracker.recordUsage("crashes", "record")
 
@@ -224,12 +228,12 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
             return _cly
         }
 
-        if (exception == null) {
+        if (exceptionTrace == null) {
             L.d("[ModuleCrash] recordException, provided exception was null, returning")
             return _cly
         }
 
-        val exceptionString = prepareStackTrace(exception)
+        val exceptionString = prepareStackTrace(exceptionTrace)
 
         val crashData = prepareCrashData(exceptionString, itIsHandled, customSegmentation)
         if (crashFilterCheck(crashData)) {
@@ -337,9 +341,7 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
          * @param exception Throwable to log
          * @return Returns link to Countly for call chaining
          */
-        public fun recordHandledException(exception: Throwable?): Countly = synchronized(_cly.lock) {
-            recordExceptionInternal(exception, true, null)
-        }
+        public fun recordHandledException(exception: Throwable?): Countly = recordException(exception, true, null)
 
         /**
          * Log unhandled exception to report it to server as fatal crash
@@ -347,9 +349,7 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
          * @param exception Throwable to log
          * @return Returns link to Countly for call chaining
          */
-        public fun recordUnhandledException(exception: Throwable?): Countly = synchronized(_cly.lock) {
-            recordExceptionInternal(exception, false, null)
-        }
+        public fun recordUnhandledException(exception: Throwable?): Countly = recordException(exception, false, null)
 
         /**
          * Log handled exception to report it to server as non fatal crash
@@ -358,9 +358,8 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
          * @param customSegmentation segmentation of this crash, added to the crash segmentation of the config
          * @return Returns link to Countly for call chaining
          */
-        public fun recordHandledException(exception: Throwable?, customSegmentation: Map<String, Any?>?): Countly = synchronized(_cly.lock) {
-            recordExceptionInternal(exception, true, customSegmentation)
-        }
+        public fun recordHandledException(exception: Throwable?, customSegmentation: Map<String, Any?>?): Countly =
+            recordException(exception, true, customSegmentation)
 
         /**
          * Log unhandled exception to report it to server as fatal crash
@@ -369,8 +368,18 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
          * @param customSegmentation segmentation of this crash, added to the crash segmentation of the config
          * @return Returns link to Countly for call chaining
          */
-        public fun recordUnhandledException(exception: Throwable?, customSegmentation: Map<String, Any?>?): Countly = synchronized(_cly.lock) {
-            recordExceptionInternal(exception, false, customSegmentation)
+        public fun recordUnhandledException(exception: Throwable?, customSegmentation: Map<String, Any?>?): Countly =
+            recordException(exception, false, customSegmentation)
+
+        /**
+         * Records [exception], whose stack trace text is built before the instance lock is taken: on iOS symbolicating
+         * the trace can wait for a GCD worker thread, and callers blocked on the lock may be holding every one of them.
+         */
+        private fun recordException(exception: Throwable?, itIsHandled: Boolean, customSegmentation: Map<String, Any?>?): Countly {
+            val exceptionTrace = exception?.let(::crashStackTrace)
+            return synchronized(_cly.lock) {
+                recordExceptionInternal(exceptionTrace, itIsHandled, customSegmentation)
+            }
         }
     }
 }
