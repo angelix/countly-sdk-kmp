@@ -9,6 +9,7 @@ package ly.count.kmp.sdk
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
 import ly.count.kmp.sdk.internal.json.JSONArray
@@ -32,9 +33,14 @@ class MultiInstanceTests {
         Countly.listInstances().filter { it != Countly.DEFAULT_NAME }.forEach { Countly.removeInstance(it) }
     }
 
-    /** A config for [appKey] and [deviceId] with manual sessions, keeping its data in [storage]. */
-    private fun TestScope.config(appKey: String, deviceId: String?, storage: KeyValueStorage = InMemoryKeyValueStorage()): CountlyConfig {
-        val config = TestUtils.createBaseConfig(testScheduler, deviceId = deviceId).setAppKey(appKey).enableManualSessionControl()
+    /** A config for [appKey] and [deviceId] with manual sessions, keeping its data in [storage] and sending to [server]. */
+    private fun TestScope.config(
+        appKey: String,
+        deviceId: String?,
+        storage: KeyValueStorage = InMemoryKeyValueStorage(),
+        server: TestServer = TestServer(StandardTestDispatcher(testScheduler)),
+    ): CountlyConfig {
+        val config = TestUtils.createBaseConfig(testScheduler, server, deviceId).setAppKey(appKey).enableManualSessionControl()
         config.storageOverride = storage
         return config
     }
@@ -402,14 +408,16 @@ class MultiInstanceTests {
     /**
      * Two stores over one namespace, the one of an instance removeInstance stopped and the one of the instance the name
      * gives next, written at once from two threads, lose and duplicate no request: stores over one namespace share one
-     * lock.
+     * lock. The next instance's queue sends what they write meanwhile, so each request is either still queued or was
+     * sent, once.
      */
     @Test
     fun concurrentStoresOverOneNamespace_loseNoRequests() = runCountlyTest {
         val storage = InMemoryKeyValueStorage()
-        val first = Countly.instance("instB").init(config(APP_KEY_B, DEVICE_B, storage)).countlyStore!!
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val first = Countly.instance("instB").init(config(APP_KEY_B, DEVICE_B, storage, server)).countlyStore!!
         Countly.removeInstance("instB")
-        val second = Countly.instance("instB").init(config(APP_KEY_B, DEVICE_B, storage)).countlyStore!!
+        val second = Countly.instance("instB").init(config(APP_KEY_B, DEVICE_B, storage, server)).countlyStore!!
         assertNotSame(first, second)
         val perWriter = 40
 
@@ -426,12 +434,15 @@ class MultiInstanceTests {
             }
         }
 
-        val finalQueue = CountlyStore(storage, ModuleLog()).getRequests().toList()
-        for (i in 0 until perWriter) {
-            assertTrue(finalQueue.contains("a_$i"), "request a_$i was lost by a concurrent writer")
-            assertTrue(finalQueue.contains("b_$i"), "request b_$i was lost by a concurrent writer")
+        //finishes a send under way, so no request counts as both sent and still queued
+        testScheduler.runCurrent()
+
+        val written = (0 until perWriter).flatMap { listOf("a_$it", "b_$it") }
+        val queued = CountlyStore(storage, ModuleLog()).getRequests().toList()
+        val sent = server.received.flatMap { it.params.keys }.filter { it in written }
+        for (request in written) {
+            assertEquals(1, queued.count { it == request } + sent.count { it == request }, "request $request must be queued or sent exactly once")
         }
-        assertEquals(perWriter * 2, finalQueue.size, "no request may be duplicated either")
     }
 
     private companion object {
