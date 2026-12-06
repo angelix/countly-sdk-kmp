@@ -168,7 +168,7 @@ public open class CountlyConfig() {
     // If set to true, request queue cleaner will remove all overflow at once instead of gradually (loop limited) removing
     internal var disableGradualRequestCleaner: Boolean = false
 
-    // If set to true, the SDK will not store the default push consent state on initialization for not requiring consent
+    // Set by disableStoringDefaultPushConsent; the SDK has no push support and stores no push consent, so nothing reads it
     internal var disableStoringDefaultPushConsent: Boolean = false
 
     internal var enableAutomaticViewTracking: Boolean = false
@@ -758,7 +758,8 @@ public open class CountlyConfig() {
 
     /**
      * Disable storing the default push consent on initialization.
-     * By default, if consent is not required, the SDK stores push consent as given on initialization.
+     * The Android SDK stores push consent on initialization when consent is not required. This SDK has no push support
+     * and stores no push consent, so this setting has no effect.
      *
      * @return Returns the same config object for convenient linking
      */

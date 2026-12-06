@@ -110,6 +110,7 @@ compile.
 - **Push notifications**: the `messaging` package (`CountlyPush`, `CountlyConfigPush`, `CountlyPushActivity`,
   `CountlyNotificationButtonURLHandler`, `ModulePush`, `UtilsMessaging`), `Countly.CountlyMessagingMode`,
   `Countly.CountlyMessagingProvider`, `onRegistrationId`, `setPushIntentAddMetadata` and `Countly.CONSENT_BROADCAST`. The `push` consent can be given and removed, but nothing uses it yet.
+  The SDK stores no push consent, so `CountlyConfig.disableStoringDefaultPushConsent()` has no effect.
 - **Native crashes**: NDK crashes on Android and signal crashes on iOS. Kotlin, Java and Objective-C exceptions are
   reported.
 - **Automatic view tracking on iOS.**

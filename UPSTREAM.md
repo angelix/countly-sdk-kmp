@@ -47,7 +47,7 @@ JVM and Android, and `ServerTrustEvaluator.kt` does its work on iOS.
 
 | File | Left out |
 |---|---|
-| `Countly.java` | `contents()` and the content hooks; push: `onRegistrationId`, `CONSENT_BROADCAST` and the push token resend; `TAG`; the native crash dump checks |
+| `Countly.java` | `contents()` and the content hooks; push: `onRegistrationId`, `CONSENT_BROADCAST` and the push token resend; the native crash dump checks |
 | `CountlyConfig.java` | The content, push, web view and star-rating settings; `setCustomSSLSocketFactory` |
 | `CountlyStore.java` | The push data: the cached push action, the messaging provider and the push consent |
 | `ConfigurationProvider.java` | The content and journey members |

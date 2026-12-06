@@ -56,8 +56,9 @@ pinned certificates it can not read, ends the app.
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.
   Signal crashes (a bad memory access, for example) are not reported yet.
-- **Device metrics**: the device model, OS version, screen resolution and density, carrier, locale and app version are
-  read as the official iOS SDK reads them.
+- **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
+  official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,
+  where the official iOS SDK reports the size of the app's window, which differs in landscape and in Split View.
 - **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the process's start until the app
   is loaded.
 - **Networking**: requests go through Ktor with the Darwin engine. Certificate and public key pinning
