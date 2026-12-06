@@ -3,11 +3,14 @@
 // memory to its files when the JVM exits.
 package ly.count.kmp.sdk
 
+import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class JvmLifecycleTest {
     private val directory = Files.createTempDirectory("countly-kmp-lifecycle-test").toFile()
@@ -124,6 +127,37 @@ class JvmLifecycleTest {
         Countly.removeInstance(name)
         //the stopped instance's last writes reach the file before the directory is deleted
         createKeyValueStorage(PlatformContext(directory.path), countly.storageNamespace, TestUtils.commonAppKey, ModuleLog()).flush()
+    }
+
+    /** An app's shutdown hook that initialises the SDK while the JVM exits gets an initialised instance. */
+    @Test
+    fun initDuringShutdown_initialises() {
+        val output = runInOwnJvm(ShutdownScenarios.INIT_DURING_SHUTDOWN)
+
+        assertEquals("initialised: true", output.trim())
+    }
+
+    /** An exit called from a log listener while the SDK holds its store's lock still ends the JVM. */
+    @Test
+    fun exitFromALogListenerUnderTheStoreLock_endsTheJvm() {
+        val output = runInOwnJvm(ShutdownScenarios.EXIT_FROM_LOG_LISTENER)
+
+        assertEquals("exiting", output.trim())
+    }
+
+    /** Runs [scenario] of [ShutdownScenarios] in a JVM of its own and returns what it printed; fails when it does not exit. */
+    private fun runInOwnJvm(scenario: String): String {
+        val output = File(directory, "$scenario.out")
+        val java = File(System.getProperty("java.home"), "bin/java").path
+        val process = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), ShutdownScenarios::class.java.name, scenario, directory.path)
+            .redirectErrorStream(true)
+            .redirectOutput(output)
+            .start()
+        if (!process.waitFor(30, TimeUnit.SECONDS)) {
+            process.destroyForcibly().waitFor()
+            fail("the JVM of [$scenario] did not exit, it printed [${output.readText()}]")
+        }
+        return output.readText()
     }
 
     /** The requests stored in [file], read through a storage of its own. */

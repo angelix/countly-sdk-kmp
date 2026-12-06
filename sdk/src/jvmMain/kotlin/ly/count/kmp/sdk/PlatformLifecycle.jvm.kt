@@ -4,7 +4,7 @@
 package ly.count.kmp.sdk
 
 internal actual fun startPlatformLifecycle(context: PlatformContext, L: ModuleLog): Boolean {
-    JvmShutdownHook.install()
+    JvmShutdownHook.install(L)
     return false
 }
 
