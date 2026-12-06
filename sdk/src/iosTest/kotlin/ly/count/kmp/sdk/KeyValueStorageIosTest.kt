@@ -21,7 +21,7 @@ class KeyValueStorageIosTest : KeyValueStorageContractTest() {
     override fun create(namespace: String): KeyValueStorage {
         val unique = prefix + "_" + namespace
         namespaces += unique
-        return createKeyValueStorage(PlatformContext(), unique, ModuleLog())
+        return createKeyValueStorage(PlatformContext(), unique, TestUtils.commonAppKey, ModuleLog())
     }
 
     @Test
@@ -34,7 +34,7 @@ class KeyValueStorageIosTest : KeyValueStorageContractTest() {
     fun defaultStorageUsesBaseSuite() {
         val key = "test-key-$prefix"
         try {
-            createKeyValueStorage(PlatformContext(), "", ModuleLog()).apply { putString(key, "v"); flush() }
+            createKeyValueStorage(PlatformContext(), "", TestUtils.commonAppKey, ModuleLog()).apply { putString(key, "v"); flush() }
             assertEquals("v", NSUserDefaults(suiteName = "ly.count.kmp.sdk").stringForKey(key))
         } finally {
             NSUserDefaults(suiteName = "ly.count.kmp.sdk").removeObjectForKey(key)

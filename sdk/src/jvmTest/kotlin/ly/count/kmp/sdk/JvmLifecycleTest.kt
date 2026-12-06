@@ -87,7 +87,7 @@ class JvmLifecycleTest {
         val config = TestUtils.createBaseConfig(testScheduler).enableExplicitStorageMode().setStorageDirectory(directory.path)
         config.storageOverride = null
         val countly = Countly.instance(name).init(config)
-        val file = storageFile(PlatformContext(directory.path), countly.storageNamespace)
+        val file = storageFile(PlatformContext(directory.path), countly.storageNamespace, TestUtils.commonAppKey)
         countly.requestQueue().addDirectRequest(mapOf("written" to "at_exit"))
         assertTrue(storedRequests(file).none { it.contains("written=at_exit") })
 
@@ -96,7 +96,7 @@ class JvmLifecycleTest {
         assertEquals(1, storedRequests(file).count { it.contains("written=at_exit") })
         Countly.removeInstance(name)
         //the stopped instance's last writes reach the file before the directory is deleted
-        createKeyValueStorage(PlatformContext(directory.path), countly.storageNamespace, ModuleLog()).flush()
+        createKeyValueStorage(PlatformContext(directory.path), countly.storageNamespace, TestUtils.commonAppKey, ModuleLog()).flush()
     }
 
     /** The requests stored in [file], read through a storage of its own. */

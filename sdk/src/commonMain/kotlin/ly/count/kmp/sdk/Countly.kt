@@ -339,7 +339,7 @@ public class Countly internal constructor() {
 
         //set or create the CountlyStore
         val store = config.countlyStore ?: CountlyStore(
-            config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, L),
+            config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, config.appKey!!, L),
             L,
             config.explicitStorageModeEnabled,
             storeLock(storageNamespace),

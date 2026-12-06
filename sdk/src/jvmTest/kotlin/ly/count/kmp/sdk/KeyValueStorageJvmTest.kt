@@ -46,7 +46,7 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
 
     /** A storage read from its file on each call, so a second call sees what the first one wrote to disk. */
     private fun open(storageDirectory: File, namespace: String = "ns"): KeyValueStorage =
-        openPropertiesStorage(storageFile(PlatformContext(storageDirectory.path), namespace), log).also { opened += it }
+        openPropertiesStorage(storageFile(PlatformContext(storageDirectory.path), namespace, TestUtils.commonAppKey), log).also { opened += it }
 
     private fun open(namespace: String = "ns"): KeyValueStorage = open(directory, namespace)
 
@@ -70,9 +70,9 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
     @Test
     fun createKeyValueStorage_givesOneStoragePerFile() {
         val context = PlatformContext(directory.path)
-        val first = createKeyValueStorage(context, "shared", log).also { opened += it }
-        val second = createKeyValueStorage(PlatformContext(File(directory, ".").path), "shared", log).also { opened += it }
-        val other = createKeyValueStorage(context, "other", log).also { opened += it }
+        val first = createKeyValueStorage(context, "shared", TestUtils.commonAppKey, log).also { opened += it }
+        val second = createKeyValueStorage(PlatformContext(File(directory, ".").path), "shared", TestUtils.commonAppKey, log).also { opened += it }
+        val other = createKeyValueStorage(context, "other", TestUtils.commonAppKey, log).also { opened += it }
 
         assertSame(first, second)
         assertNotSame(first, other)

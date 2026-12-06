@@ -16,7 +16,7 @@ class CountlyStorePersistenceTest {
         directory.deleteRecursively()
     }
 
-    private fun openStorage(): KeyValueStorage = createKeyValueStorage(PlatformContext(directory.path), "ns", ModuleLog())
+    private fun openStorage(): KeyValueStorage = createKeyValueStorage(PlatformContext(directory.path), "ns", TestUtils.commonAppKey, ModuleLog())
 
     @Test
     fun survivesProcessRestart() {

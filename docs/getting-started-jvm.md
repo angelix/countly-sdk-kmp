@@ -7,7 +7,9 @@ shared module's `commonMain` as the [README](../README.md#installation) shows, o
 ## Initialising
 
 A JVM app tells the SDK two things it can not find out by itself: the directory to keep its files in, and the app's
-version. Without them the SDK uses `.countly-kmp` in the user's home directory and reports version `1.0`.
+version. Without them the SDK keeps its files in a directory of the app key's own under `.countly-kmp` in the user's
+home directory, and reports version `1.0`. Two processes that share a directory write over each other's files, so an
+app that runs more than one process at a time gives each its own directory.
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")

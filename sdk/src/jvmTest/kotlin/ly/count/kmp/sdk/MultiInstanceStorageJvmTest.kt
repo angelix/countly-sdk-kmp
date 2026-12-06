@@ -36,7 +36,7 @@ class MultiInstanceStorageJvmTest {
     /** The store over what the file of [namespace] holds now, read from the file. */
     private fun storeInFile(namespace: String): CountlyStore {
         flushOpenStorages()
-        return CountlyStore(openPropertiesStorage(storageFile(context, namespace), ModuleLog()), ModuleLog())
+        return CountlyStore(openPropertiesStorage(storageFile(context, namespace, TestUtils.commonAppKey), ModuleLog()), ModuleLog())
     }
 
     private fun requestsIn(store: CountlyStore): List<Map<String, String>> = store.getRequests().map(TestUtils::requestParams)
@@ -61,7 +61,7 @@ class MultiInstanceStorageJvmTest {
     /** The shared instance reads the device ID and requests an earlier SDK version left in the default file. */
     @Test
     fun defaultInstance_readsPreExistingLegacyData_noDataLoss() = runCountlyTest {
-        val legacyStorage = openPropertiesStorage(storageFile(context, ""), ModuleLog())
+        val legacyStorage = openPropertiesStorage(storageFile(context, "", TestUtils.commonAppKey), ModuleLog())
         val legacy = CountlyStore(legacyStorage, ModuleLog())
         legacy.setDeviceID("legacy_device")
         legacy.addRequest("app_key=$APP_KEY_A&device_id=legacy_device&legacy_marker=1", false)
@@ -77,7 +77,7 @@ class MultiInstanceStorageJvmTest {
     /** SDK behavior settings stored for one instance lower only that instance's limits, not another's from the same config. */
     @Test
     fun internalLimits_serverSettingsOfOneInstanceDoNotRetruncateAnother() = runCountlyTest {
-        val instB = openPropertiesStorage(storageFile(context, CountlyStore.sanitizeNamespace("instB")), ModuleLog())
+        val instB = openPropertiesStorage(storageFile(context, CountlyStore.sanitizeNamespace("instB"), TestUtils.commonAppKey), ModuleLog())
         CountlyStore(instB, ModuleLog()).setServerConfig(JSONObject().put("t", 1L).put("v", 1).put("c", JSONObject().put("lkl", 5)).toString())
         instB.flush()
 

@@ -4,7 +4,8 @@ package ly.count.kmp.sdk
 
 /**
  * Sets the directory the SDK keeps its files in. Each Countly instance keeps its own files there.
- * Without this, the SDK uses `.countly-kmp` in the user's home directory.
+ * Without this, the SDK uses a directory of the app key's own under `.countly-kmp` in the user's
+ * home directory.
  *
  * @param path the directory, which the SDK creates when it does not exist
  * @return Returns the same config object for convenient linking
@@ -22,6 +23,6 @@ public fun CountlyConfig.setStorageDirectory(path: String): CountlyConfig {
  * @return Returns the same config object for convenient linking
  */
 public fun CountlyConfig.setApplicationVersion(version: String): CountlyConfig {
-    platformContext = PlatformContext(platformContext?.storageDirectory ?: defaultStorageDirectory(), version)
+    platformContext = PlatformContext(platformContext?.storageDirectory, version)
     return this
 }

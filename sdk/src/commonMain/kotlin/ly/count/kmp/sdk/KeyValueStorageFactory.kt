@@ -3,6 +3,7 @@ package ly.count.kmp.sdk
 
 /**
  * The storage for the SDK instance whose storage namespace is [namespace]: empty for the default
- * instance, otherwise a file-name-safe name, so that each instance keeps separate state.
+ * instance, otherwise a file-name-safe name, so that each instance keeps separate state. [appKey] keeps apart the
+ * storage of different apps where they share a place to keep it: on the JVM, when the app chooses no directory.
  */
-internal expect fun createKeyValueStorage(context: PlatformContext, namespace: String, L: ModuleLog): KeyValueStorage
+internal expect fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage

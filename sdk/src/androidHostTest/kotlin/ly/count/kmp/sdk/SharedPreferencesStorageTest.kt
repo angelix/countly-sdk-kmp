@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 class SharedPreferencesStorageTest : KeyValueStorageContractTest() {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
-    override fun create(namespace: String): KeyValueStorage = createKeyValueStorage(PlatformContext(context), namespace, ModuleLog())
+    override fun create(namespace: String): KeyValueStorage = createKeyValueStorage(PlatformContext(context), namespace, TestUtils.commonAppKey, ModuleLog())
 
     @Test
     fun defaultStorageUsesBaseFile() {
