@@ -165,6 +165,22 @@ class CountlyStoreTests {
     }
 
     /**
+     * Event keys and segmentation values holding the event queue's delimiter, or a part of it, come back as recorded
+     */
+    @Test
+    fun getEventList_eventTextHoldingTheDelimiter() {
+        val event1 = CreateEvent("a:::b")
+        event1.segmentation = mutableMapOf("url" to "x::::y", "address" to "fe80::1:::")
+        val event2 = CreateEvent("::")
+        val event3 = CreateEvent("c:")
+        RecordEvent(event1, store)
+        RecordEvent(event2, store)
+        RecordEvent(event3, store)
+
+        assertEquals(listOf(event1, event2, event3), store.getEventList())
+    }
+
+    /**
      * Validating 'getEventList' to make sure events are correctly ordered by their timestamp
      */
     @Test

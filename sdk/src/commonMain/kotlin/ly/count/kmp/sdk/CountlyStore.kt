@@ -404,9 +404,14 @@ internal class CountlyStore(
         }
     }
 
-    /** Joins the JSON text of [collection] with [DELIMITER], which never occurs in that text. */
+    /**
+     * Joins the JSON text of [collection] with [DELIMITER]. An event's keys and values can hold colons in a row, so
+     * every second colon of such a run is written as the JSON escape `\u003a`, which reads back as a colon: no
+     * event's text then holds the delimiter. Outside strings a JSON colon never stands next to another, so only the
+     * strings change.
+     */
     private fun joinEvents(collection: List<Event>): String = timed("CountlyStore_joinEvents") {
-        Utils.joinCountlyStore(collection.map { it.toJSON(L).toString() }, DELIMITER)
+        Utils.joinCountlyStore(collection.map { it.toJSON(L).toString().replace("::", ":\\u003a") }, DELIMITER)
     }
 
     /** Removes every stored value and forgets the explicit storage cache. */
