@@ -23,6 +23,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CountlyTests {
+    /** The time of the tests that read session durations: its monotonic time starts at an hour, as on a device in use. */
     private val clock = TestClock(1_700_000_000_000L)
 
     /** The instances a test joined to the lifecycle dispatcher, halted after it so that they leave the dispatcher. */
@@ -564,6 +565,7 @@ class CountlyTests {
     /** The first screen to start is counted, starts the session's duration and begins the automatic session. */
     @Test
     fun testOnStart_firstCall() = runCountlyTest {
+        clock.install()
         val countly = joinedCountly()
         Screens().use { screens ->
             screens.start()
@@ -579,6 +581,7 @@ class CountlyTests {
     /** A second screen is counted and changes neither the session's duration start nor the session. */
     @Test
     fun testOnStart_subsequentCall() = runCountlyTest {
+        clock.install()
         val countly = joinedCountly()
         Screens().use { screens ->
             screens.start()
@@ -606,6 +609,7 @@ class CountlyTests {
     /** The last screen to stop ends the session; with no event queued, nothing but the session goes out. */
     @Test
     fun testOnStop_reallyStopping_emptyEventQueue() = runCountlyTest {
+        clock.install()
         val countly = joinedCountly()
         Screens().use { screens ->
             screens.start()
@@ -640,6 +644,7 @@ class CountlyTests {
     /** A stop that leaves a screen started ends nothing and sends nothing. */
     @Test
     fun testOnStop_notStopping() = runCountlyTest {
+        clock.install()
         val countly = joinedCountly()
         Screens().use { screens ->
             screens.start()
