@@ -81,9 +81,9 @@ class ConnectionQueueTests {
         )
     }
 
-    /** With public key pins the server URL has to start with "https"; certificate pins alone do not ask for it, as upstream. */
+    /** With certificate or public key pins the server URL has to start with "https", as changing the server URL asks. */
     @Test
-    fun checkInternalState_publicKeyPinsNeedAnHttpsServer() = runTest(env.dispatcher) {
+    fun checkInternalState_pinsNeedAnHttpsServer() = runTest(env.dispatcher) {
         val queue = ConnectionQueue(env.scope, env.httpClient).apply {
             L = env.log
             storageProvider = env.store
@@ -91,14 +91,22 @@ class ConnectionQueueTests {
         }
 
         queue.certificatePinCertificates = arrayOf(TestCertificates.SERVER)
-        assertTrue(queue.checkInternalState())
+        assertFalse(queue.checkInternalState())
+        queue.certificatePinCertificates = null
         queue.publicKeyPinCertificates = arrayOf(TestCertificates.SERVER)
         assertFalse(queue.checkInternalState())
+        queue.certificatePinCertificates = arrayOf(TestCertificates.SERVER)
         queue.baseInfoProvider = FixedBaseInfoProvider(APP_KEY, "https://server.count.ly")
         assertTrue(queue.checkInternalState())
 
         val errors = env.logLines.filter { it.first == ModuleLog.LogLevel.Error }.map { it.second }
-        assertEquals(listOf("[Connection Queue] server must start with https once you specified public keys"), errors)
+        assertEquals(
+            listOf(
+                "[Connection Queue] server must start with https once you specified certificates",
+                "[Connection Queue] server must start with https once you specified public keys",
+            ),
+            errors,
+        )
         queue.tearDown()
     }
 

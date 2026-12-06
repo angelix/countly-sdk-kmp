@@ -129,6 +129,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
             L.e("[Connection Queue] server must start with https once you specified public keys")
             return false
         }
+        if (certificatePinCertificates != null && !baseInfoProvider.getServerURL().startsWith("https")) {
+            L.e("[Connection Queue] server must start with https once you specified certificates")
+            return false
+        }
         return true
     }
 

@@ -52,6 +52,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   the next `init` starts sending after it.
 - **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
   on with `setLoggingEnabled` before `init`.
+- **Pinning with an http server URL.** With certificate or public key pins the SDK sends nothing over http, as
+  `changeServerUrl` already asks: the queued requests wait and the others fail. The Android SDK sends them without
+  checking the pins: every request with certificate pins, and those it waits for an answer to with public key pins.
 - **Request timeouts beyond 24 days.** A `setRequestTimeoutDuration` whose milliseconds do not fit an `Int` is the
   longest timeout that does, where the Android SDK fails every request.
 
