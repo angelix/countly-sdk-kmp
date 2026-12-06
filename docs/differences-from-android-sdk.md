@@ -35,6 +35,10 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   zones through kotlinx-datetime, which needs `java.time`.
 - **Sockets.** Android's `TrafficStats` socket tagging is not done, as the OkHttp engine opens its sockets on threads
   of its own. An app using StrictMode's `detectUntaggedSockets()` sees the SDK's sockets reported.
+- **The app's callbacks.** The remote config and feedback callbacks run on the main thread on Android and iOS; the
+  table under [Platforms](#platforms) says where they run on the JVM. A call made off the main thread hears a refusal
+  on the main thread too, after the call returns, where the Android SDK calls back on the calling thread at once. A
+  callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
 
@@ -92,6 +96,7 @@ the Android SDK.
 | Sessions | Automatic, or manual | Automatic, or manual | Manual, or from `onStart()`/`onStop()` with `disableManualSessionControl()` |
 | Automatic view tracking | Yes | No: `enableAutomaticViewTracking()` logs a warning | No: `enableAutomaticViewTracking()` logs a warning |
 | Orientation | Yes | Yes, the interface's | Not applicable |
+| Remote config and feedback callbacks | On the main thread | On the main thread | Where the SDK calls them: on its background thread, or on the calling thread for a refusal |
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | App start time | From the process's start | From the process's start | From the JVM's start |

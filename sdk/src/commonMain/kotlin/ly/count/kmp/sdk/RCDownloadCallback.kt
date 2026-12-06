@@ -1,7 +1,7 @@
 // The callback a remote config download reports its result to.
 package ly.count.kmp.sdk
 
-/** Hears how a remote config download ended. */
+/** Hears how a remote config download ended. On Android and iOS it is called on the main thread. */
 public fun interface RCDownloadCallback {
     /**
      * Called after a remote config download finished

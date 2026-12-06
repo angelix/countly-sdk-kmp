@@ -220,7 +220,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
             if (deviceIdProvider.isTemporaryIdEnabled() || requestQueueProvider.queueContainsTemporaryIdItems()) {
                 L.d("[ModuleRemoteConfig] Fetching all A/B test variants was aborted, temporary device ID mode is set or device ID is null.")
-                callback.callback(RequestResult.Error, "Temporary device ID mode is set or device ID is null.")
+                report(callback, RequestResult.Error, "Temporary device ID mode is set or device ID is null.")
                 return
             }
 
@@ -232,7 +232,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val cp = requestQueueProvider.createConnectionProcessor()
             val networkingIsEnabled = cp.configProvider.getNetworkingEnabled()
 
-            val waitingForAnswer = waitingCallbacks.await { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
+            val waitingForAnswer = waitingCallbacks.await { report(callback, RequestResult.Error, answerStoppedError) } ?: return
             waiting = waitingForAnswer
 
             iRGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, networkingIsEnabled, { checkResponse ->
@@ -242,7 +242,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                 }
                 L.d("[ModuleRemoteConfig] Processing Fetching all A/B test variants/info received response, received response is null:[${checkResponse == null}]")
                 if (checkResponse == null) {
-                    callback.callback(RequestResult.NetworkIssue, "Encountered problem while trying to reach the server, possibly no internet connection")
+                    report(callback, RequestResult.NetworkIssue, "Encountered problem while trying to reach the server, possibly no internet connection")
                     return@doWork
                 }
 
@@ -252,13 +252,13 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                     variantContainer = RemoteConfigHelper.convertVariantsJsonToMap(checkResponse, L)
                 }
 
-                callback.callback(RequestResult.Success, null)
+                report(callback, RequestResult.Success, null)
             }, L)
         } catch (ex: Exception) {
             L.e("[ModuleRemoteConfig] Encountered internal error while trying to fetch all A/B test variants/info. $ex")
             healthTracker.recordLogCode("e901")
             if (waiting == null || waiting.take()) {
-                callback.callback(RequestResult.Error, "Encountered internal error while trying to fetch all A/B test variants/info.")
+                report(callback, RequestResult.Error, "Encountered internal error while trying to fetch all A/B test variants/info.")
             }
         }
     }
@@ -270,7 +270,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
             if (deviceIdProvider.isTemporaryIdEnabled() || requestQueueProvider.queueContainsTemporaryIdItems()) {
                 L.d("[ModuleRemoteConfig] Enrolling A/B test variants was aborted, temporary device ID mode is set or device ID is null.")
-                callback.callback(RequestResult.Error, "Temporary device ID mode is set or device ID is null.")
+                report(callback, RequestResult.Error, "Temporary device ID mode is set or device ID is null.")
                 return
             }
 
@@ -278,7 +278,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             if (key.isEmpty() || variant.isEmpty()) {
                 L.w("[ModuleRemoteConfig] Enrolling A/B test variants, Key/Variant pair is invalid. Aborting.")
                 healthTracker.recordLogCode("w700")
-                callback.callback(RequestResult.Error, invalidVariantError)
+                report(callback, RequestResult.Error, invalidVariantError)
                 return
             }
 
@@ -290,7 +290,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val cp = requestQueueProvider.createConnectionProcessor()
             val networkingIsEnabled = cp.configProvider.getNetworkingEnabled()
 
-            val waitingForAnswer = waitingCallbacks.await { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
+            val waitingForAnswer = waitingCallbacks.await { report(callback, RequestResult.Error, answerStoppedError) } ?: return
             waiting = waitingForAnswer
 
             iRGenerator.CreateImmediateRequestMaker().doWork(requestData, "/i", cp, false, networkingIsEnabled, { checkResponse ->
@@ -300,29 +300,29 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                 }
                 L.d("[ModuleRemoteConfig] Processing Fetching all A/B test variants received response, received response is null:[${checkResponse == null}]")
                 if (checkResponse == null) {
-                    callback.callback(RequestResult.NetworkIssue, "Encountered problem while trying to reach the server, possibly no internet connection")
+                    report(callback, RequestResult.NetworkIssue, "Encountered problem while trying to reach the server, possibly no internet connection")
                     return@doWork
                 }
 
                 try {
                     if (!isResponseValid(checkResponse)) {
-                        callback.callback(RequestResult.NetworkIssue, "Bad response from the server:$checkResponse")
+                        report(callback, RequestResult.NetworkIssue, "Bad response from the server:$checkResponse")
                         return@doWork
                     }
 
                     RCAutomaticDownloadTrigger(true) //todo afterwards cache only that one key
 
-                    callback.callback(RequestResult.Success, null)
+                    report(callback, RequestResult.Success, null)
                 } catch (ex: Exception) {
                     L.e("[ModuleRemoteConfig] testingEnrollIntoVariantInternal - execute, Encountered internal issue while trying to enroll to the variant, [$ex]")
-                    callback.callback(RequestResult.Error, "Encountered internal error while trying to take care of the A/B test variant enrolment.")
+                    report(callback, RequestResult.Error, "Encountered internal error while trying to take care of the A/B test variant enrolment.")
                 }
             }, L)
         } catch (ex: Exception) {
             L.e("[ModuleRemoteConfig] Encountered internal error while trying to enroll A/B test variants. $ex")
             healthTracker.recordLogCode("e901")
             if (waiting == null || waiting.take()) {
-                callback.callback(RequestResult.Error, "Encountered internal error while trying to enroll A/B test variants.")
+                report(callback, RequestResult.Error, "Encountered internal error while trying to enroll A/B test variants.")
             }
         }
     }
@@ -441,12 +441,22 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
      */
     private fun NotifyDownloadCallbacks(devProvidedCallback: RCDownloadCallback?, requestResult: RequestResult, message: String?, fullUpdate: Boolean, downloadedValues: Map<String, RCData>?) {
         for (callback in downloadCallbacks) {
-            callback.callback(requestResult, message, fullUpdate, downloadedValues)
+            report(callback, requestResult, message, fullUpdate, downloadedValues)
         }
 
         downloadsFlow.tryEmit(RCDownloadResult(requestResult, message, fullUpdate, downloadedValues ?: emptyMap()))
 
-        devProvidedCallback?.callback(requestResult, message, fullUpdate, downloadedValues)
+        report(devProvidedCallback, requestResult, message, fullUpdate, downloadedValues)
+    }
+
+    /** Tells the app's download [callback] how its download ended, as [callApp] says. */
+    private fun report(callback: RCDownloadCallback?, result: RequestResult, error: String?, fullUpdate: Boolean, values: Map<String, RCData>?) {
+        callApp(callback, "A download callback") { it.callback(result, error, fullUpdate, values) }
+    }
+
+    /** Tells the app's A/B testing [callback] how its call ended, as [callApp] says. */
+    private fun report(callback: RCVariantCallback, result: RequestResult, error: String?) {
+        callApp(callback, "A variant callback") { it.callback(result, error) }
     }
 
     /**
@@ -536,7 +546,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                 L.i("[RemoteConfig] downloadOmittingKeys")
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
-                    callback?.callback(RequestResult.Error, null, false, null)
+                    report(callback, RequestResult.Error, null, false, null)
                     return
                 }
                 if (keysToOmit == null) {
@@ -565,7 +575,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] downloadSpecificKeys")
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
-                    callback?.callback(RequestResult.Error, null, false, null)
+                    report(callback, RequestResult.Error, null, false, null)
                     return
                 }
                 if (keysToInclude == null) {
@@ -593,7 +603,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                 L.i("[RemoteConfig] downloadAllKeys")
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
-                    callback?.callback(RequestResult.Error, null, true, null)
+                    report(callback, RequestResult.Error, null, true, null)
                     return
                 }
 
@@ -903,9 +913,13 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
         /** Starts a download with [start] and waits for what its callback hears. Every download path calls back once. */
         private suspend fun awaitDownload(start: (RCDownloadCallback) -> Unit): RCDownloadResult = suspendCancellableCoroutine { continuation ->
-            start { result, error, fullValueUpdate, downloadedValues ->
-                continuation.resume(RCDownloadResult(result, error, fullValueUpdate, downloadedValues ?: emptyMap()))
-            }
+            start(
+                object : RCDownloadCallback, ResumesACoroutine {
+                    override fun callback(downloadResult: RequestResult, error: String?, fullValueUpdate: Boolean, downloadedValues: Map<String, RCData>?) {
+                        continuation.resume(RCDownloadResult(downloadResult, error, fullValueUpdate, downloadedValues ?: emptyMap()))
+                    }
+                },
+            )
         }
 
         /**
@@ -913,7 +927,13 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          * returns when the callback will not be called.
          */
         private suspend fun awaitVariant(start: (RCVariantCallback) -> RCVariantResult?): RCVariantResult = suspendCancellableCoroutine { continuation ->
-            val refusal = start { result, error -> continuation.resume(RCVariantResult(result, error)) }
+            val refusal = start(
+                object : RCVariantCallback, ResumesACoroutine {
+                    override fun callback(rResult: RequestResult, error: String?) {
+                        continuation.resume(RCVariantResult(rResult, error))
+                    }
+                },
+            )
             if (refusal != null) {
                 continuation.resume(refusal)
             }

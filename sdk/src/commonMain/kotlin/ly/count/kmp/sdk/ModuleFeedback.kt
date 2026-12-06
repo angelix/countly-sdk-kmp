@@ -34,7 +34,10 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         val widgetVersion: String? = null,
     )
 
-    /** Hears the feedback widgets available for the device ID, or why they could not be retrieved. */
+    /**
+     * Hears the feedback widgets available for the device ID, or why they could not be retrieved. On Android and
+     * iOS it is called on the main thread.
+     */
     public fun interface RetrieveFeedbackWidgets {
         /**
          * Called once, when the widget list is retrieved or could not be.
@@ -45,7 +48,10 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         public fun onFinished(retrievedWidgets: List<CountlyFeedbackWidget>?, error: String?)
     }
 
-    /** Hears a feedback widget's data, or why it could not be retrieved. */
+    /**
+     * Hears a feedback widget's data, or why it could not be retrieved. On Android and iOS it is called on the main
+     * thread.
+     */
     public fun interface RetrieveFeedbackWidgetData {
         /**
          * Called once, when the widget's data is retrieved or could not be.
@@ -81,13 +87,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         }
 
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.feedback)) {
-            devCallback.onFinished(null, "Consent is not granted")
+            report(devCallback, null, "Consent is not granted")
             return
         }
 
         if (deviceIdProvider.isTemporaryIdEnabled()) {
             L.e("[ModuleFeedback] available feedback widget list can't be retrieved when in temporary device ID mode")
-            devCallback.onFinished(null, "[ModuleFeedback] available feedback widget list can't be retrieved when in temporary device ID mode")
+            report(devCallback, null, "[ModuleFeedback] available feedback widget list can't be retrieved when in temporary device ID mode")
             return
         }
 
@@ -96,7 +102,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
 
         val requestData = requestQueueProvider.prepareFeedbackListRequest()
 
-        val waiting = waitingCallbacks.await { devCallback.onFinished(null, listStoppedError) } ?: return
+        val waiting = waitingCallbacks.await { report(devCallback, null, listStoppedError) } ?: return
 
         iRGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, networkingIsEnabled, { checkResponse ->
             if (!waiting.take()) {
@@ -106,7 +112,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
 
             if (checkResponse == null) {
                 L.d("[ModuleFeedback] Not possible to retrieve widget list. Probably due to lack of connection to the server")
-                devCallback.onFinished(null, "Not possible to retrieve widget list. Probably due to lack of connection to the server")
+                report(devCallback, null, "Not possible to retrieve widget list. Probably due to lack of connection to the server")
                 return@doWork
             }
 
@@ -114,7 +120,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
 
             val feedbackEntries = parseFeedbackList(checkResponse, L)
 
-            devCallback.onFinished(feedbackEntries, null)
+            report(devCallback, feedbackEntries, null)
         }, L)
     }
 
@@ -139,13 +145,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         }
 
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.feedback)) {
-            devCallback.onFinished(null, "Consent is not granted")
+            report(devCallback, null, "Consent is not granted")
             return true
         }
 
         if (deviceIdProvider.isTemporaryIdEnabled()) {
             L.e("[ModuleFeedback] Feedback widget data can't be retrieved when in temporary device ID mode")
-            devCallback.onFinished(null, "[ModuleFeedback] Feedback widget data can't be retrieved when in temporary device ID mode")
+            report(devCallback, null, "[ModuleFeedback] Feedback widget data can't be retrieved when in temporary device ID mode")
             return true
         }
 
@@ -176,7 +182,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
 
         L.d("[ModuleFeedback] Using following request params for retrieving widget data:[$requestData]")
 
-        val waiting = waitingCallbacks.await { devCallback.onFinished(null, dataStoppedError) } ?: return true
+        val waiting = waitingCallbacks.await { report(devCallback, null, dataStoppedError) } ?: return true
 
         iRGenerator.CreateImmediateRequestMaker().doWork(requestData, widgetDataEndpoint, cp, false, networkingIsEnabled, { checkResponse ->
             if (!waiting.take()) {
@@ -186,13 +192,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
 
             if (checkResponse == null) {
                 L.d("[ModuleFeedback] Not possible to retrieve widget data. Probably due to lack of connection to the server")
-                devCallback.onFinished(null, "Not possible to retrieve widget data. Probably due to lack of connection to the server")
+                report(devCallback, null, "Not possible to retrieve widget data. Probably due to lack of connection to the server")
                 return@doWork
             }
 
             L.d("[ModuleFeedback] Retrieved widget data request: [$checkResponse]")
 
-            devCallback.onFinished(checkResponse.toJsonObject(), null)
+            report(devCallback, checkResponse.toJsonObject(), null)
         }, L)
         return true
     }
@@ -357,6 +363,16 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         eventProvider.recordEventInternal(usedEventKey, segm, 1, 0.0, 0.0, null, null)
     }
 
+    /** Tells the app's widget list [callback] the widgets, or why they could not be retrieved, as [callApp] says. */
+    private fun report(callback: RetrieveFeedbackWidgets, widgets: List<CountlyFeedbackWidget>?, error: String?) {
+        callApp(callback, "A feedback callback") { it.onFinished(widgets, error) }
+    }
+
+    /** Tells the app's widget data [callback] the data, or why it could not be retrieved, as [callApp] says. */
+    private fun report(callback: RetrieveFeedbackWidgetData, data: JsonObject?, error: String?) {
+        callApp(callback, "A feedback callback") { it.onFinished(data, error) }
+    }
+
     override fun halt() {
         feedbackInterface = null
 
@@ -383,7 +399,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          * would hear: the widgets, or why they could not be retrieved.
          */
         public suspend fun getAvailableFeedbackWidgets(): FeedbackWidgetsResult = suspendCancellableCoroutine { continuation ->
-            getAvailableFeedbackWidgets { widgets, error -> continuation.resume(FeedbackWidgetsResult(widgets, error)) }
+            getAvailableFeedbackWidgets(
+                object : RetrieveFeedbackWidgets, ResumesACoroutine {
+                    override fun onFinished(retrievedWidgets: List<CountlyFeedbackWidget>?, error: String?) {
+                        continuation.resume(FeedbackWidgetsResult(retrievedWidgets, error))
+                    }
+                },
+            )
         }
 
         /**
@@ -405,7 +427,14 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          * @param widgetInfo the widget, as the widget list gave it
          */
         public suspend fun getFeedbackWidgetData(widgetInfo: CountlyFeedbackWidget?): FeedbackWidgetDataResult = suspendCancellableCoroutine { continuation ->
-            val told = retrieveWidgetData(widgetInfo) { data, error -> continuation.resume(FeedbackWidgetDataResult(data, error)) }
+            val told = retrieveWidgetData(
+                widgetInfo,
+                object : RetrieveFeedbackWidgetData, ResumesACoroutine {
+                    override fun onFinished(retrievedWidgetData: JsonObject?, error: String?) {
+                        continuation.resume(FeedbackWidgetDataResult(retrievedWidgetData, error))
+                    }
+                },
+            )
             if (!told) {
                 continuation.resume(FeedbackWidgetDataResult(null, nullWidgetError))
             }

@@ -1008,6 +1008,28 @@ class ModuleRemoteConfigTests {
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "Countly.sharedInstance().init must be called before accessing remote config"))
     }
 
+    /**
+     * A global download callback that throws is logged, and the download's own callback and the flow of finished
+     * downloads still hear how the download ended.
+     */
+    @Test
+    fun throwingGlobalCallback_theDownloadsOwnCallbackStillHearsIt() = runCountlyTest {
+        rcAnswer = "{}"
+        val log = LogRecorder()
+        val config = config().setLogListener(log)
+        config.RemoteConfigRegisterGlobalCallback { _, _, _, _ -> error("global callback failure") }
+        val countly = Countly().init(config)
+        runCurrent()
+        val heard = mutableListOf<RequestResult>()
+
+        countly.remoteConfig().downloadAllKeys { result, _, _, _ -> heard += result }
+        runCurrent()
+
+        assertEquals(listOf(RequestResult.Success), heard)
+        assertTrue(log.messages(ModuleLog.LogLevel.Error).any { it.contains("global callback failure") }, "the failure must be logged")
+        countly.halt()
+    }
+
     /** Halt clears the module's reference from the instance. */
     @Test
     fun halt_clearsTheModule() = runCountlyTest {

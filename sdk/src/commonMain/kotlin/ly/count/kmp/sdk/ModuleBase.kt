@@ -41,6 +41,29 @@ public abstract class ModuleBase internal constructor(cly: Countly, config: Coun
         config.deviceInfo?.let { deviceInfo = it }
     }
 
+    /**
+     * Calls the app's [callback], when there is one, with [call] on the main thread ([runOnMainThread]); a callback of
+     * the SDK's suspend functions ([ResumesACoroutine]) where this is. A callback that throws is logged as [what] it
+     * is, and keeps no other callback from running.
+     */
+    internal fun <C : Any> callApp(callback: C?, what: String, call: (C) -> Unit) {
+        if (callback == null) {
+            return
+        }
+        val run = {
+            try {
+                call(callback)
+            } catch (ex: Exception) {
+                L.e("[${this::class.simpleName}] $what threw, [$ex]", ex)
+            }
+        }
+        if (callback is ResumesACoroutine) {
+            run()
+        } else {
+            runOnMainThread(run)
+        }
+    }
+
     /** Releases what the module holds when its instance stops or halts. Each module says what that is. */
     internal open fun halt() {
         throw UnsupportedOperationException()
