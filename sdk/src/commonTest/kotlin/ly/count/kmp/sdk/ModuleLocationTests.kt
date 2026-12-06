@@ -1,9 +1,9 @@
 // Tests for the location module: a location set before the first session goes with its begin request and one set
 // after it, or without the sessions consent, in a request of its own; the warning for a city without a country or the
-// other way around; erasing the location when it is disabled, when its consent is missing at init or removed, and
-// re-enabling it with another location; the location the config gives; the location sent when the sessions consent goes
-// before the first session; and the module's accessor and halt. The Countly Android SDK's ModuleLocationTests holds
-// no case, so these check what its ModuleLocation does.
+// other way around; erasing the location when it is disabled, when its consent is missing at init or removed, and when
+// the settings turn location tracking off, and re-enabling it with another location; the location the config gives;
+// the location sent when the sessions consent goes before the first session; and the module's accessor and halt. The
+// Countly Android SDK's ModuleLocationTests holds no case, so these check what its ModuleLocation does.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -197,12 +197,65 @@ class ModuleLocationTests {
         countly.halt()
     }
 
+    /** Any one location value the config gives is kept for the first session. */
+    @Test
+    fun init_withAnyOneLocationValue_keepsItForTheFirstSession() = runCountlyTest {
+        val values = listOf(
+            listOf("CC", null, null, null) to mapOf("country_code" to "CC"),
+            listOf(null, "city", null, null) to mapOf("city" to "city"),
+            listOf(null, null, "gps", null) to mapOf("location" to "gps"),
+            listOf(null, null, null, "ip") to mapOf("ip" to "ip"),
+        )
+        for ((given, sent) in values) {
+            val countly = initCountly { setLocation(given[0], given[1], given[2], given[3]) }
+
+            countly.sessions().beginSession()
+
+            assertEquals(sent, locationOf(TestUtils.getCurrentRQ(countly).single()), "the location $given")
+            countly.halt()
+        }
+    }
+
     /** Without the location consent, init erases the location, even one the config gives. */
     @Test
     fun init_withoutTheLocationConsent_erasesTheLocation() = runCountlyTest {
         val countly = initCountly {
             setRequiresConsent(true).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions)).setLocation("CC", "city", "gps", "ip")
         }
+
+        assertEquals(listOf(erasedLocation), locationRequests(countly).map { locationOf(it) })
+        countly.halt()
+    }
+
+    /** Settings that turn location tracking off disable the location and erase it, once. */
+    @Test
+    fun locationTrackingTurnedOff_erasesTheLocationOnce() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/o/sdk", body = ServerConfigBuilder().locationTracking(false).build())
+        // the server can not be reached, so the requests the settings change ticks the queue with stay in it
+        server.fail("/i", IllegalStateException("the server can not be reached"))
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl())
+        countly.location().setLocation("CC", "city", "gps", "ip")
+
+        runCurrent()
+
+        assertEquals(listOf(erasedLocation), locationRequests(countly).map { locationOf(it) })
+        assertTrue(countly.moduleLocation!!.locationDisabled)
+        assertNull(countly.moduleLocation!!.locationCity)
+        countly.halt()
+    }
+
+    /** Settings that turn location tracking off after the app disabled the location erase nothing more. */
+    @Test
+    fun locationTrackingTurnedOff_afterDisablingIt_erasesNothingMore() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/o/sdk", body = ServerConfigBuilder().locationTracking(false).build())
+        // the server can not be reached, so the requests the settings change ticks the queue with stay in it
+        server.fail("/i", IllegalStateException("the server can not be reached"))
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl())
+        countly.location().disableLocation()
+
+        runCurrent()
 
         assertEquals(listOf(erasedLocation), locationRequests(countly).map { locationOf(it) })
         countly.halt()

@@ -424,6 +424,29 @@ class CountlyTests {
 
     // ACCESSORS AND HEADERS
 
+    /**
+     * Each feature's accessor reached before init throws, and is counted as a w101 once the instance starts. The
+     * device ID's accessor logs an error without a code, as upstream's does.
+     */
+    @Test
+    fun accessors_beforeInit_eachCountAW101() = runCountlyTest {
+        val countly = Countly()
+        val accessors = listOf<() -> Any>(
+            countly::consent, countly::sessions, countly::remoteConfig, countly::apm, countly::location,
+            countly::attribution, countly::events, countly::crashes, countly::userProfile, countly::views,
+            countly::requestQueue,
+        )
+        for (accessor in accessors) {
+            assertFailsWith<IllegalStateException> { accessor() }
+        }
+        assertFailsWith<IllegalStateException> { countly.deviceId() }
+
+        countly.init(TestUtils.createBaseConfig(testScheduler))
+
+        assertEquals(accessors.size, TestUtils.logCode(countly, "w101"))
+        countly.halt()
+    }
+
     /** Custom headers given at init reach the queue as a copy, and can be added and overridden later. */
     @Test
     fun addCustomNetworkRequestHeaders_countsAddedAndOverridden() = runCountlyTest {

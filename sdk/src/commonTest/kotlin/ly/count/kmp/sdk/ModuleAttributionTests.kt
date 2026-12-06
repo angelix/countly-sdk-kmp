@@ -333,26 +333,35 @@ class ModuleAttributionTests {
 
     /**
      * A direct attribution without a type or data, of a type other than "countly" or "_special_test", or with data
-     * that is not a JSON object, is dropped with a warning and a w700 each.
+     * that is not a JSON object, is dropped with the warning for what is wrong with it and a w700 each.
      */
     @Test
     fun recordDirectAttribution_invalidCalls_sendNothing() = runCountlyTest {
-        val log = LogRecorder()
-        val mCountly = initWithAttribution(null, null, null) { setLogListener(log) }
+        val mCountly = initWithAttribution(null, null, null)
+        val typeNotValid = "[ModuleAttribution] recordDirectAttributionInternal, provided campaign type value is not valid. Execution will be aborted."
+        val dataNotValid = "[ModuleAttribution] recordDirectAttributionInternal, provided campaign data value is not valid. Execution will be aborted."
+        val typeNotSupported = "[ModuleAttribution] recordDirectAttributionInternal, recording direct attribution with a type other than 'countly' is currently not supported. Execution will be aborted."
+        val dataNotJson = "[ModuleAttribution] recordDirectAttributionInternal, recording direct attribution data is not in the correct format. Execution will be aborted."
+        val calls = listOf(
+            Triple(null, daValue_Countly, typeNotValid),
+            Triple("", daValue_Countly, typeNotValid),
+            Triple(daType_Countly, null, dataNotValid),
+            Triple(daType_Countly, "", dataNotValid),
+            Triple("other", daValue_Countly, typeNotSupported),
+            Triple(daType_Countly, "not json", dataNotJson),
+        )
 
-        mCountly.attribution().recordDirectAttribution(null, daValue_Countly)
-        mCountly.attribution().recordDirectAttribution("", daValue_Countly)
-        mCountly.attribution().recordDirectAttribution(daType_Countly, null)
-        mCountly.attribution().recordDirectAttribution(daType_Countly, "")
-        mCountly.attribution().recordDirectAttribution("other", daValue_Countly)
-        mCountly.attribution().recordDirectAttribution(daType_Countly, "not json")
+        for ((type, data, warning) in calls) {
+            val log = LogRecorder()
+            mCountly.L.SetListener(log)
+
+            mCountly.attribution().recordDirectAttribution(type, data)
+
+            assertTrue(log.has(ModuleLog.LogLevel.Warning, warning), "the warning for [$type] [$data]")
+        }
 
         assertTrue(TestUtils.getCurrentRQ(mCountly).isEmpty())
         assertEquals(6, TestUtils.logCode(mCountly, "w700"))
-        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] recordDirectAttributionInternal, provided campaign type value is not valid. Execution will be aborted."))
-        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] recordDirectAttributionInternal, provided campaign data value is not valid. Execution will be aborted."))
-        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] recordDirectAttributionInternal, recording direct attribution with a type other than 'countly' is currently not supported. Execution will be aborted."))
-        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] recordDirectAttributionInternal, recording direct attribution data is not in the correct format. Execution will be aborted."))
         mCountly.halt()
     }
 
@@ -384,16 +393,18 @@ class ModuleAttributionTests {
         mCountly.halt()
     }
 
-    /** A direct attribution in the config without a type is dropped with a warning and a w700. */
+    /** A direct attribution in the config without a type, or with an empty one, is dropped with a warning and a w700. */
     @Test
     fun init_directAttributionWithoutAType_warns() = runCountlyTest {
-        val log = LogRecorder()
-        val mCountly = initWithAttribution(null, daValue_Countly, null) { setLogListener(log) }
+        for (type in listOf(null, "")) {
+            val log = LogRecorder()
+            val mCountly = initWithAttribution(type, daValue_Countly, null) { setLogListener(log) }
 
-        assertTrue(TestUtils.getCurrentRQ(mCountly).isEmpty())
-        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] Can't record direct attribution can't be recorded with an invalid campaign id."))
-        assertEquals(1, TestUtils.logCode(mCountly, "w700"))
-        mCountly.halt()
+            assertTrue(TestUtils.getCurrentRQ(mCountly).isEmpty())
+            assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleAttribution] Can't record direct attribution can't be recorded with an invalid campaign id."), "the type [$type]")
+            assertEquals(1, TestUtils.logCode(mCountly, "w700"))
+            mCountly.halt()
+        }
     }
 
     /** A direct attribution in the config with empty data warns twice: once in the config's check and once in recording. */
