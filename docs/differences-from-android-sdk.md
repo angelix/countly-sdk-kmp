@@ -61,6 +61,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **NaN and infinite numbers.** A NaN or infinite number, or a list or array holding one, is an unsupported value in
   segmentation, user properties and feedback results: it is left out with a warning, as other unsupported values are.
   The Android SDK takes it, then can not write the request it belongs in.
+- **Trace names and metric keys JSON escapes.** A quote, a backslash or a control character in a trace's name or a
+  custom metric key is escaped in the trace's JSON. The Android SDK writes it as it is, and the server can not read
+  the trace.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every
   other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
   as another ID, or the request's other parameters wrong.

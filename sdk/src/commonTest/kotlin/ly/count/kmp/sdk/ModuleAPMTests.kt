@@ -292,6 +292,25 @@ class ModuleAPMTests {
         countly.halt()
     }
 
+    /** Trace names and custom metric keys holding characters JSON escapes, a quote and a backslash, reach the server as they are. */
+    @Test
+    fun traceNamesAndMetricKeys_withCharactersJsonEscapes() = runCountlyTest {
+        val countly = initCountly()
+        val traceName = "load \"home\" \\ page"
+        val metricKey = "\"quoted\" \\ metric"
+        val networkTraceName = "/api/\"items\""
+
+        countly.apm().startTrace(traceName)
+        clock.advanceBy(25)
+        countly.apm().endTrace(traceName, mapOf(metricKey to 3))
+        countly.apm().recordNetworkTrace(networkTraceName, 200, 1, 2, 7654, 8765)
+
+        val (custom, network) = apmRequests(countly)
+        validateCustomTrace(custom, traceName, 25, mapOf(metricKey to 3))
+        validateNetworkTrace(network, networkTraceName, 200, 1, 2, 7654, 8765)
+        countly.halt()
+    }
+
     /**
      * A custom trace's duration comes from the monotonic clock, and its start timestamp is its end timestamp minus
      * that duration; a change of the wall clock meanwhile does not change it

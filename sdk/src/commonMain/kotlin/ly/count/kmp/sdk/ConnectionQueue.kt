@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ly.count.kmp.sdk.internal.json.jsonString
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
@@ -489,7 +490,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &apm={"type":"device","name":"forLoopProfiling_1","apm_metrics":{"duration": 10, "memory": 200}, "stz": 1584698900, "etz": 1584699900}
         // &timestamp=1584698900&count=1
 
-        val apmData = "{\"type\":\"device\",\"name\":\"" + key + "\", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":" + jsonString(key) + ", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -524,7 +525,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &timestamp=1584698900&count=1
 
         val apmMetrics = "{\"response_time\": " + responseTimeMs + ", \"response_payload_size\":" + responsePayloadSize + ", \"response_code\":" + responseCode + ", \"request_payload_size\":" + requestPayloadSize + "}"
-        val apmData = "{\"type\":\"network\",\"name\":\"" + networkTraceKey + "\", \"apm_metrics\":" + apmMetrics + ", \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"network\",\"name\":" + jsonString(networkTraceKey) + ", \"apm_metrics\":" + apmMetrics + ", \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +

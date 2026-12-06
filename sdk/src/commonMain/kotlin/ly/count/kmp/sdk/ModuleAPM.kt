@@ -4,6 +4,7 @@
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.synchronized
+import ly.count.kmp.sdk.internal.json.jsonString
 
 /** The performance monitoring module of an SDK instance; the app reaches it through [Apm]. */
 public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -616,9 +617,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
             val ret = StringBuilder()
 
             for ((key, value) in customMetrics) {
-                ret.append(",\"")
-                ret.append(key)
-                ret.append("\":")
+                ret.append(",")
+                ret.append(jsonString(key))
+                ret.append(":")
                 ret.append(value)
             }
 

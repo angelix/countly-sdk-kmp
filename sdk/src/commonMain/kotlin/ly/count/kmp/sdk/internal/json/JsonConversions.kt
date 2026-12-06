@@ -25,6 +25,12 @@ internal fun JsonObject.toJSONObject(): JSONObject = JSONObject().also { putAllI
 /** Converts this kotlinx [JsonArray] to a [JSONArray]. */
 internal fun JsonArray.toJSONArray(): JSONArray = JSONArray().also { putAllInto(it) }
 
+/**
+ * [text] as a quoted JSON string, escaping only what JSON needs escaped: quotes, backslashes and control characters.
+ * A '/' stays as it is, where [JSONObject.quote] writes "\/".
+ */
+internal fun jsonString(text: String): String = JsonPrimitive(text).toString()
+
 /** Parses [text] into a kotlinx [JsonElement]. Throws [JSONException] when it is not valid JSON. */
 internal fun parseJsonElement(text: String): JsonElement = try {
     Json.parseToJsonElement(text)
