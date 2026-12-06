@@ -41,9 +41,8 @@ internal class AndroidMetricProvider(private val context: Context, private val L
      * string "" if resolution cannot be determined.
      */
     override fun getResolution(): String {
-        // user reported NPE in this method; that means either getSystemService or getDefaultDisplay
-        // were returning null, even though the documentation doesn't say they should do so; so now
-        // we catch Throwable and return empty string if that happens
+        // getSystemService or getDefaultDisplay can return null on some devices, though their documentation does
+        // not say so, and a user reported the NPE that follows; any Throwable here gives the empty string
         var resolution = ""
         try {
             val metrics = UtilsDevice.getDisplayMetrics(context)
@@ -208,7 +207,7 @@ internal class AndroidMetricProvider(private val context: Context, private val L
                 val level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                 val scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
 
-                // Error checking that probably isn't needed but I added just in case.
+                // a missing level or scale reads as -1, and a scale of 0 would divide by zero: no percentage then
                 if (level > -1 && scale > 0) {
                     return (level.toFloat() / scale.toFloat() * 100.0f).toString()
                 }
