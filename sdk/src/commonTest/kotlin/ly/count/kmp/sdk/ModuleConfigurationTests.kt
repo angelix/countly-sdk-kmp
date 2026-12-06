@@ -2387,6 +2387,36 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * A session ended while session tracking is off ends without a request; once the server turns tracking back on, the
+     * next foreground begins a session anew, whose duration counts from that begin.
+     */
+    @Test
+    fun sessionTrackingBackOn_afterASessionEndedWhileItWasOff_beginsANewSession() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults())
+        countly.dispatchScreenStarted(screen)
+
+        answerSettings(ServerConfigBuilder().defaults().sessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        countly.dispatchScreenStopped(screen)
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+
+        clock.advanceBy(3_600_000)
+        answerSettings(ServerConfigBuilder().defaults().build())
+        fetchSettings(countly, countly.config!!)
+        countly.dispatchScreenStarted(screen)
+        clock.advanceBy(10_000)
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+
+        val requests = sessionRequests(countly)
+        assertEquals(listOf("1", "1", null), requests.map { it["begin_session"] }, requests.toString())
+        assertEquals("1", requests.last()["end_session"])
+        assertEquals("10", requests.last()["session_duration"])
+        countly.halt()
+    }
+
+    /**
      * Tests that the server can disable automatic session tracking the developer relied on:
      * with ast=false the lifecycle does not start a session.
      */

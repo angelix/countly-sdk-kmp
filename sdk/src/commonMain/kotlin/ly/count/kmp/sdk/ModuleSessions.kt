@@ -149,6 +149,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         }
 
         if (!configProvider.getSessionTrackingEnabled()) {
+            //nothing goes out while session tracking is off, but the session ends, so that once it is back on the next
+            //session begins anew instead of carrying on this one
+            if (sessionIsRunning()) {
+                L.d("[ModuleSessions] endSessionInternal, session tracking is off, ending the session without a request")
+                runningState.value = false
+                _cly.moduleViews?.resetFirstView()
+            }
             return
         }
 
