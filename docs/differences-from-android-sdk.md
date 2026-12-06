@@ -74,6 +74,10 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Automatic session tracking turned off by the behavior settings.** A session that began automatically still ends
   when the app leaves the foreground. The Android SDK leaves it running, with the same outcome once automatic session
   tracking is back on.
+- **Views the app stops or pauses after the app went to the background.** The background already ended them, so the
+  app's stop only forgets the view and its pause records nothing; a paused view still comes back with the foreground.
+  The Android SDK records a second end, and a view the app stopped comes back with the foreground beside the one the
+  app starts itself, one more on every return.
 - **View tracking turned off by the behavior settings.** A view stopped while it is off ends without an event. The
   Android SDK keeps that view open, and a later stop, once view tracking is back on, reports a duration that includes
   the time in between.

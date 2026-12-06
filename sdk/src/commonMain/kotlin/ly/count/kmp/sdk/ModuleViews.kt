@@ -298,7 +298,11 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         stopViewWithIDInternal(viewID, customViewSegmentation)
     }
 
-    private fun stopViewWithIDInternal(providedViewID: String?, customViewSegmentation: Map<String, Any?>?) {
+    /**
+     * Ends the view the app holds [providedViewID] for. [byTheBackground] is set when the app going to the background
+     * ends it to start it again in the foreground; any other stop of such a view only forgets it, its end is recorded.
+     */
+    private fun stopViewWithIDInternal(providedViewID: String?, customViewSegmentation: Map<String, Any?>?, byTheBackground: Boolean = false) {
         if (providedViewID.isNullOrEmpty()) {
             L.w("[ModuleViews] stopViewWithIDInternal, Trying to record view with null or empty view ID, ignoring request")
             healthTracker.recordLogCode("w700", "views")
@@ -311,6 +315,13 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         if (vd == null) {
             L.w("[ModuleViews] stopViewWithIDInternal, there is no view with the provided view id to close")
             healthTracker.recordLogCode("w730", "views")
+            return
+        }
+
+        if (vd.willStartAgain && !byTheBackground) {
+            L.d("[ModuleViews] stopViewWithIDInternal, view [${vd.viewName}], id:[${vd.viewID}] already ended with the background, it will not start again")
+            viewDataMap.remove(vd.viewID)
+            forgetRestartedView(vd.viewID)
             return
         }
 
@@ -397,6 +408,12 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         val vd = viewToChange(providedViewID, "pauseViewWithIDInternal", "pause") ?: return
 
         L.d("[ModuleViews] pauseViewWithIDInternal, pausing view for ID:[${vd.viewID}], name:[${vd.viewName}]")
+
+        if (vd.willStartAgain) {
+            //the background already ended the view, so its end is recorded; it starts again with the foreground
+            L.d("[ModuleViews] pauseViewWithIDInternal, the view already ended with the background. ID:[${vd.viewID}], name:[${vd.viewName}]")
+            return
+        }
 
         if (vd.viewStartTimeSeconds == 0L) {
             L.w("[ModuleViews] pauseViewWithIDInternal, pausing a view that is already paused. ID:[${vd.viewID}], name:[${vd.viewName}]")
@@ -516,7 +533,7 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         L.d("[ModuleViews] stopRunningViewsAndSend, going to the background and stopping views")
         for (vd in viewDataMap.values.toList()) {
             vd.willStartAgain = true
-            stopViewWithIDInternal(vd.viewID, null)
+            stopViewWithIDInternal(vd.viewID, null, byTheBackground = true)
         }
     }
 

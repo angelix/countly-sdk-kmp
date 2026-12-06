@@ -2093,6 +2093,55 @@ class ModuleViewsTests {
         countly.halt()
     }
 
+    /**
+     * A view the app stops once the app went to the background, which already ended it, ends once: the app's stop
+     * records nothing more, and the view does not come back with the foreground beside the one the app starts itself
+     */
+    @Test
+    fun viewStoppedByTheAppAfterTheBackground_endsOnceAndDoesNotComeBack() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).enableManualSessionControl())
+        countly.dispatchScreenStarted(screen)
+        countly.views().startView("Home")
+
+        clock.advanceBy(1000)
+        countly.dispatchScreenStopped(screen)
+        clock.advanceBy(1000)
+        countly.views().stopViewWithName("Home")
+        clock.advanceBy(1000)
+        countly.dispatchScreenStarted(screen)
+        countly.views().startView("Home")
+
+        val viewEvents = countly.countlyStore!!.getEventList().filter { it.key == InternalEvents.viewEventKey }
+        assertEquals(listOf(true, false, true), viewEvents.map { it.segmentation?.containsKey("visit") == true })
+        assertEquals(listOf("Home"), countly.moduleViews!!.viewDataMap.values.map { it.viewName })
+        countly.halt()
+    }
+
+    /**
+     * A view the app pauses once the app went to the background, which already ended it, records no second end, and
+     * comes back with the foreground, where the app's resume finds it running
+     */
+    @Test
+    fun viewPausedByTheAppAfterTheBackground_endsOnceAndComesBack() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).enableManualSessionControl())
+        countly.dispatchScreenStarted(screen)
+        val id = countly.views().startView("Home")!!
+
+        clock.advanceBy(1000)
+        countly.dispatchScreenStopped(screen)
+        clock.advanceBy(1000)
+        countly.views().pauseViewWithID(id)
+        clock.advanceBy(1000)
+        countly.dispatchScreenStarted(screen)
+        countly.views().resumeViewWithID(id)
+
+        val viewEvents = countly.countlyStore!!.getEventList().filter { it.key == InternalEvents.viewEventKey }
+        assertEquals(listOf(true, false, true), viewEvents.map { it.segmentation?.containsKey("visit") == true })
+        assertEquals(listOf("Home"), countly.moduleViews!!.viewDataMap.values.map { it.viewName })
+        assertTrue(countly.moduleViews!!.viewDataMap.values.single().viewStartTimeSeconds > 0)
+        countly.halt()
+    }
+
     /** Halt drops the views module with the instance's other modules */
     @Test
     fun halt_dropsTheViewsModule() = runCountlyTest {
