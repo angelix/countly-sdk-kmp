@@ -150,9 +150,10 @@ class ChangeServerUrlAndAppKeyTests {
     }
 
     /**
-     * The view and the events recorded before the change, and the end of the session, go with the old key; the new
-     * session, the restarted view and the events recorded after it go with the new key. The device ID stays. The user
-     * profile step of the change comes with the user profile module.
+     * The view, the events and the user profile changes recorded before the change, and the end of the session, go
+     * with the old key; the new session, the restarted view and the events recorded after it go with the new key. The
+     * device ID stays. Setting a user property packs the events recorded before it, and recording the view end saves
+     * the pending property first.
      */
     @Test
     fun changeAppKey_closesTheOldAppAndBeginsTheNewOne() = runCountlyTest {
@@ -161,6 +162,7 @@ class ChangeServerUrlAndAppKeyTests {
         countly.sessions().beginSession()
         countly.views().startView("view_a")
         countly.events().recordEvent("before_change")
+        countly.userProfile().setProperty("name", "Old App User")
 
         countly.requestQueue().changeAppKey(newAppKey)
         assertEquals(newAppKey, countly.moduleRequestQueue!!.getAppKey())
@@ -169,15 +171,31 @@ class ChangeServerUrlAndAppKeyTests {
         countly.moduleRequestQueue!!.sendEventsIfNeeded(true)
 
         val rq = TestUtils.getCurrentRQ(countly)
-        assertEquals(5, rq.size, rq.toString())
+        assertEquals(7, rq.size, rq.toString())
         assertRequest(rq[0], TestUtils.commonAppKey, "begin_session")
-        assertEvents(rq[1], TestUtils.commonAppKey, "+view_a start", "before_change", "-view_a")
-        assertRequest(rq[2], TestUtils.commonAppKey, "end_session")
-        assertRequest(rq[3], newAppKey, "begin_session")
-        assertEvents(rq[4], newAppKey, "+view_a start", "after_change")
+        assertEvents(rq[1], TestUtils.commonAppKey, "+view_a start", "before_change")
+        assertRequest(rq[2], TestUtils.commonAppKey, "user_details")
+        assertEvents(rq[3], TestUtils.commonAppKey, "-view_a")
+        assertRequest(rq[4], TestUtils.commonAppKey, "end_session")
+        assertRequest(rq[5], newAppKey, "begin_session")
+        assertEvents(rq[6], newAppKey, "+view_a start", "after_change")
         assertTrue(countly.moduleSessions!!.sessionIsRunning())
         runCurrent()
         assertEquals(1, server.settingsRequests().count { it.params["app_key"] == newAppKey })
+        countly.halt()
+    }
+
+    /** User profile changes still pending when the app key changes belong to the app of the old key. */
+    @Test
+    fun changeAppKey_savesThePendingUserProfileUnderTheOldKey() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server()).enableManualSessionControl())
+        countly.userProfile().setProperty("name", "Old App User")
+
+        countly.requestQueue().changeAppKey(newAppKey)
+
+        val rq = TestUtils.getCurrentRQ(countly)
+        assertEquals(1, rq.size, rq.toString())
+        assertRequest(rq[0], TestUtils.commonAppKey, "user_details")
         countly.halt()
     }
 

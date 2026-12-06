@@ -3,8 +3,7 @@
 // held while nothing is decided, the consent a gathered line needs, how batches reach the request queue, and how a
 // device ID change, a stop from the server, the timer, the app leaving the foreground and halt end or flush a gather.
 // Ported from the Countly Android SDK's SdkLogGatheringTests, with the batches read from the requests the server
-// receives. Its cases that record events, views and user properties come with those modules; here the lines those
-// modules log are logged as they log them.
+// receives. Its case on blocked segmentation and location comes with the location module.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -410,8 +409,10 @@ class SdkLogGatheringTests {
     /**
      * A gathered line needs the consent of the feature it comes from, decided when it is logged. With only the
      * sessions consent, the session lines are uploaded, while the lines quoting event keys, segmentation and view
-     * names, and the consent lines, stay on the device; the developer's own log still gets them. Once the events and
-     * users consent are given, the event and consent lines are uploaded, while the view lines wait for their consent.
+     * names, and the consent lines, stay on the device; the developer's own log still gets the event key and the view
+     * name, but never the segmentation: an event refused for consent is not recorded, and only a recorded event logs
+     * it. Once the events and users consent are given, the event and consent lines are uploaded, while the view lines
+     * wait for their consent; an event recorded then logs its segmentation, and that line is uploaded.
      */
     @Test
     fun logGathering_onlySessionsConsent_uploadsOnlyTheLinesItCovers() = runCountlyTest {
@@ -419,18 +420,23 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.sessions), logListener = { message, _ -> localLogLines += message })
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
         assertSomeLineContains(uploadedLines(), "[ModuleSessions]")
         assertNoLineContains(uploadedLines(), secretEventKey, secretSegmentationValue, secretViewName, "[ModuleConsent]")
         assertSomeLineContains(localLogLines, secretEventKey)
         assertSomeLineContains(localLogLines, secretViewName)
+        assertNoLineContains(localLogLines, secretSegmentationValue)
 
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.events, Countly.CountlyFeatureNames.users))
         uploadEverythingGathered(countly)
         assertSomeLineContains(uploadedLines(), secretEventKey)
-        assertSomeLineContains(uploadedLines(), secretSegmentationValue)
         assertSomeLineContains(uploadedLines(), "[ModuleConsent]")
+        assertNoLineContains(uploadedLines(), secretViewName, secretSegmentationValue)
+
+        countly.events().recordEvent(secretEventKey, TestUtils.map("secret", secretSegmentationValue))
+        uploadEverythingGathered(countly)
+        assertSomeLineContains(uploadedLines(), secretSegmentationValue)
         assertNoLineContains(uploadedLines(), secretViewName)
 
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.views))
@@ -449,7 +455,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.events))
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
 
         assertSomeLineContains(uploadedLines(), secretEventKey)
@@ -463,7 +469,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.users))
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
 
         assertSomeLineContains(uploadedLines(), "[UserProfile]")
@@ -477,7 +483,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.events, Countly.CountlyFeatureNames.users))
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
 
         assertSomeLineContains(uploadedLines(), secretEventKey)
@@ -493,7 +499,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(null)
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
 
         assertSomeLineContains(uploadedLines(), secretEventKey)
@@ -508,7 +514,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.sessions))
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         uploadEverythingGathered(countly)
         assertNoLineContains(uploadedLines(), secretEventKey, secretViewName)
 
@@ -555,7 +561,7 @@ class SdkLogGatheringTests {
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringDefaultBatchSize)
         uploadEverythingGathered(countly)
 
-        repeat(40) { logLinesCarryingUserData(countly) }
+        repeat(40) { recordLinesCarryingUserData(countly) }
         countly.deviceId().changeWithoutMerge("cly_new_device_id")
 
         val queuedBatches = storedLogBatches(countly)
@@ -571,7 +577,7 @@ class SdkLogGatheringTests {
 
         runCurrent()
         val sentBatches = logBatches().size
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         countly.L.flushGatheredLogs()
         runCurrent()
         assertEquals(sentBatches, logBatches().size)
@@ -587,7 +593,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(arrayOf(Countly.CountlyFeatureNames.sessions))
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         assertTrue(countly.L.awaitingConsentLineCount() > 0)
 
         countly.deviceId().changeWithoutMerge("cly_new_device_id")
@@ -674,7 +680,7 @@ class SdkLogGatheringTests {
     @Test
     fun logGathering_deviceIdChangeWithoutMergeWhileTrackingIsOff_queuesNothing() = runCountlyTest {
         val countly = initGathering(null, gatheringResponse(false).tracking(false))
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         assertTrue(countly.L.heldLogLineCount() > 0)
 
         countly.deviceId().changeWithoutMerge("cly_new_device_id")
@@ -698,7 +704,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(null, gatheringResponse(false).tracking(false), logListener = { message, _ -> localLogLines += message })
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        repeat(5) { logLinesCarryingUserData(countly) }
+        repeat(5) { recordLinesCarryingUserData(countly) }
         countly.L.flushGatheredLogs()
         runCurrent()
 
@@ -723,7 +729,7 @@ class SdkLogGatheringTests {
         uploadEverythingGathered(countly)
         val batchesBefore = logBatches().size
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         assertTrue(countly.L.heldLogLineCount() > 0)
         runCurrent()
         assertEquals(batchesBefore, logBatches().size)
@@ -735,7 +741,7 @@ class SdkLogGatheringTests {
         assertSomeLineContains(linesOf(tail), secretEventKey)
         assertEquals(0, countly.L.heldLogLineCount())
 
-        logLinesCarryingUserData(countly)
+        recordLinesCarryingUserData(countly)
         countly.L.flushGatheredLogs()
         runCurrent()
         assertEquals(batchesBefore + 1, logBatches().size)
@@ -753,7 +759,7 @@ class SdkLogGatheringTests {
         val countly = initGathering(null)
         assertGathering(countly, gatherId, logGatheringAllLevels, logGatheringMinBatchSize)
 
-        repeat(5) { logLinesCarryingUserData(countly) }
+        repeat(5) { recordLinesCarryingUserData(countly) }
         countly.L.flushGatheredLogs()
         runCurrent()
         assertEquals(1, storedLogBatches(countly).size)
@@ -1025,7 +1031,7 @@ class SdkLogGatheringTests {
         countly.requestQueue().addDirectRequest(mapOf("marker" to "direct"))
         runCurrent()
         repeat(3) {
-            logLinesCarryingUserData(countly)
+            countly.L.d("[ModuleEvents] a line between the batches $it")
             uploadEverythingGathered(countly)
         }
 
@@ -1295,16 +1301,13 @@ class SdkLogGatheringTests {
     }
 
     /**
-     * Logs the lines the events, views, user profile and sessions modules log about calls carrying user data, and a
-     * line of the store that names no feature.
+     * Records an event with segmentation, starts a view and sets a user property, each carrying a secret value, and
+     * logs a line of the store that quotes one and names no feature.
      */
-    private fun logLinesCarryingUserData(countly: Countly) {
-        countly.L.d("[Events] Calling recordEvent: [$secretEventKey]")
-        countly.L.d("[ModuleEvents] recordEventInternal, key:[$secretEventKey] segmentation:[{secret=$secretSegmentationValue}]")
-        countly.L.d("[Views] Calling startView vn[$secretViewName]")
-        countly.L.d("[ModuleEvents] recordEventInternal, key:[[CLY]_view] segmentation:[{name=$secretViewName}]")
-        countly.L.d("[UserProfile] Calling 'setProperty', value:[$secretUserProperty]")
-        countly.L.d("[ModuleSessions] beginSessionInternal")
+    private fun recordLinesCarryingUserData(countly: Countly) {
+        countly.events().recordEvent(secretEventKey, TestUtils.map("secret", secretSegmentationValue))
+        countly.views().startView(secretViewName)
+        countly.userProfile().setProperty("secret", secretUserProperty)
         countly.L.d(unattributedLine)
     }
 

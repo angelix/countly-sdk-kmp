@@ -22,6 +22,7 @@ class ModuleBaseTests {
                 countly.moduleDeviceId,
                 countly.moduleCrash,
                 countly.moduleEvents,
+                countly.moduleUserProfile,
                 countly.moduleViews,
                 countly.moduleSessions,
                 countly.moduleConnectionTest,
@@ -43,7 +44,7 @@ class ModuleBaseTests {
         countly.init(config)
         assertSame(recording, countly.modules.last())
         assertSame<ModuleBase?>(countly.moduleHealthCheck, countly.modules[countly.modules.size - 2])
-        assertEquals(11, countly.modules.size)
+        assertEquals(12, countly.modules.size)
         assertEquals(listOf("initFinished"), recording.calls)
 
         countly.halt()

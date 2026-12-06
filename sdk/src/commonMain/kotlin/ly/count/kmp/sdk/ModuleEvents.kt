@@ -120,6 +120,7 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         //reading the field twice could return null after the check - and skip only the step that needs the
         //missing module: the event itself is still recorded to the event queue.
         val viewsModule = _cly.moduleViews
+        val userProfileModule = _cly.moduleUserProfile
 
         //a view event carries the previous view's ID, any other event the current view's
         val isViewEvent = key == InternalEvents.viewEventKey
@@ -127,6 +128,13 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         val cvid = if (isViewEvent) null else viewIdProvider.getCurrentViewId() // Current View ID
 
         pcc?.TrackCounterTimeNs("ModuleEvents_recordEventInternalGenID", UtilsTime.getNanoTime() - pccTsStartRecordEventInternal)
+
+        //before each event is recorded, check if user profile data needs to be saved
+        if (userProfileModule != null) {
+            userProfileModule.saveInternal()
+        } else {
+            L.w("[ModuleEvents] recordEventInternal, the user profile module is gone, not saving pending profile changes")
+        }
 
         if (visibilityTracking) {
             val visibilitySegmentation = eventSegmentation ?: LinkedHashMap<String, Any?>().also { eventSegmentation = it }

@@ -46,6 +46,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun setCOUNTLY_SDK_VERSION_STRING (Ljava/lang/String;)V
 	public final fun setLoggingEnabled (Z)V
 	public final fun stop ()V
+	public final fun userProfile ()Lly/count/kmp/sdk/ModuleUserProfile$UserProfile;
 	public final fun views ()Lly/count/kmp/sdk/ModuleViews$Views;
 }
 
@@ -364,6 +365,26 @@ public final class ly/count/kmp/sdk/ModuleSessions$Sessions {
 	public final fun endSession ()V
 	public final fun isRunning ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun updateSession ()V
+}
+
+public final class ly/count/kmp/sdk/ModuleUserProfile : ly/count/kmp/sdk/ModuleBase {
+	public final fun setData (Ljava/util/Map;)V
+}
+
+public final class ly/count/kmp/sdk/ModuleUserProfile$UserProfile {
+	public final fun clear ()V
+	public final fun increment (Ljava/lang/String;)V
+	public final fun incrementBy (Ljava/lang/String;I)V
+	public final fun multiply (Ljava/lang/String;I)V
+	public final fun pull (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun push (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun pushUnique (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun save ()V
+	public final fun saveMax (Ljava/lang/String;I)V
+	public final fun saveMin (Ljava/lang/String;I)V
+	public final fun setOnce (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun setProperties (Ljava/util/Map;)V
+	public final fun setProperty (Ljava/lang/String;Ljava/lang/Object;)V
 }
 
 public final class ly/count/kmp/sdk/ModuleViews : ly/count/kmp/sdk/ModuleBase {

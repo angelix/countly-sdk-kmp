@@ -73,6 +73,9 @@ public class Countly internal constructor() {
     internal var moduleEvents: ModuleEvents? = null
 
     @Volatile
+    internal var moduleUserProfile: ModuleUserProfile? = null
+
+    @Volatile
     internal var moduleViews: ModuleViews? = null
 
     @Volatile
@@ -385,6 +388,7 @@ public class Countly internal constructor() {
         val deviceIdModule = ModuleDeviceId(this, config)
         val crashModule = ModuleCrash(this, config)
         val eventsModule = ModuleEvents(this, config)
+        val userProfileModule = ModuleUserProfile(this, config)
         val viewsModule = ModuleViews(this, config)
         val sessionsModule = ModuleSessions(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
@@ -394,6 +398,7 @@ public class Countly internal constructor() {
         moduleDeviceId = deviceIdModule
         moduleCrash = crashModule
         moduleEvents = eventsModule
+        moduleUserProfile = userProfileModule
         moduleViews = viewsModule
         moduleSessions = sessionsModule
         moduleConnectionTest = connectionTestModule
@@ -406,6 +411,7 @@ public class Countly internal constructor() {
             deviceIdModule,
             crashModule,
             eventsModule,
+            userProfileModule,
             viewsModule,
             sessionsModule,
             connectionTestModule,
@@ -921,8 +927,8 @@ public class Countly internal constructor() {
     }
 
     /**
-     * Stops the open views, ends the running session, then writes the explicit storage mode caches, before a teardown
-     * that keeps the stored data.
+     * Stops the open views, ends the running session, saves the user profile, then writes the explicit storage mode
+     * caches, before a teardown that keeps the stored data.
      */
     private fun flushInFlightStateBeforeTeardown() {
         //Views FIRST. Stopping a view records its duration into the EVENT queue, and ending the session is
@@ -948,6 +954,18 @@ public class Countly internal constructor() {
             }
         } catch (t: Throwable) {
             L.w("[Countly] tearDown, failed to end the open session, [$t]")
+        }
+
+        try {
+            //endSessionInternal already saves the profile when a session was running; this covers the case where none
+            //was. saveInternal is a no-op when there is nothing pending.
+            val userProfileModule = moduleUserProfile
+            if (userProfileModule != null) {
+                L.d("[Countly] tearDown, saving pending user profile changes")
+                userProfileModule.saveInternal()
+            }
+        } catch (t: Throwable) {
+            L.w("[Countly] tearDown, failed to save the pending user profile changes, [$t]")
         }
 
         try {
@@ -1020,6 +1038,7 @@ public class Countly internal constructor() {
         moduleDeviceId = null
         moduleCrash = null
         moduleEvents = null
+        moduleUserProfile = null
         moduleViews = null
         moduleSessions = null
         moduleRequestQueue = null
@@ -1075,6 +1094,9 @@ public class Countly internal constructor() {
 
             //on every timer tick we collect all events and attempt to send requests
             moduleRequestQueue?.sendEventsIfNeeded(true)
+
+            //on every timer tick we save the user profile if it was changed
+            moduleUserProfile?.saveInternal()
 
             config?.healthTracker?.saveState()
 
@@ -1213,6 +1235,22 @@ public class Countly internal constructor() {
         }
 
         return moduleCrash!!.crashesInterface
+    }
+
+    /**
+     * The user profile: the user's predefined and custom properties and the changes to custom properties, sent with
+     * the next save.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun userProfile(): ModuleUserProfile.UserProfile {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing user profile")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing user profile")
+        }
+
+        return moduleUserProfile!!.userProfileInterface!!
     }
 
     /**

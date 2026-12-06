@@ -1,9 +1,9 @@
 // Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
 // the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
 // the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
-// ModuleConfigurationTests; the cases that need the crashes, user profile or location modules come with those modules,
-// and the content cases with content. The automatic view tracking cases need the activities' names, which only Android
-// reports, so they are AutomaticViewTrackingTest's.
+// ModuleConfigurationTests; the cases that need the location module come with that module, and the content cases with
+// content. The automatic view tracking cases need the activities' names, which only Android reports, so they are
+// AutomaticViewTrackingTest's.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -1655,6 +1655,374 @@ class ModuleConfigurationTests {
         countly.events().recordEvent("test_event")
         assertEquals(0, store.getEventQueueSize()) // assert that no event is added when tracking disabled
         assertEquals(1, TestUtils.logCode(countly, "w505"))
+        countly.halt()
+    }
+
+    // ================ User profile ================
+
+    /** Initialises an instance with sessions left to the test, with the server's [settings] in use. */
+    private fun TestScope.initWithUserProfileSettings(settings: ServerConfigBuilder): Countly {
+        answerSettings(settings.build())
+        val countly = Countly().init(config().enableManualSessionControl())
+        runCurrent()
+        return countly
+    }
+
+    /**
+     * Tests that an empty user property filter allows all properties.
+     * When no filter rules are defined, all properties should pass through.
+     */
+    @Test
+    fun userPropertyFilter_emptyFilter_allowsAllProperties() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyFilterList(emptySet(), false))
+
+        // All properties should be allowed with empty filter
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2", "any_prop", "value3"))
+
+        val custom = countly.moduleUserProfile!!.custom!!
+        assertEquals(3, custom.size)
+        assertTrue(custom.containsKey("prop1"))
+        assertTrue(custom.containsKey("prop2"))
+        assertTrue(custom.containsKey("any_prop"))
+
+        countly.userProfile().save()
+        ModuleUserProfileTests.validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("prop1", "value1", "prop2", "value2", "any_prop", "value3"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that user property blacklist properly blocks filtered properties.
+     * Properties in the blacklist should not be recorded.
+     */
+    @Test
+    fun userPropertyFilter_blacklist_blocksFilteredProperties() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyFilterList(setOf("blocked_prop", "another_blocked"), false))
+
+        // Set properties - blocked ones should be filtered
+        countly.userProfile().setProperties(TestUtils.map("blocked_prop", "value1", "another_blocked", "value2", "allowed_prop", "value3"))
+
+        // Only allowed_prop should be set in custom properties
+        val custom = countly.moduleUserProfile!!.custom
+        assertNotNull(custom)
+        assertTrue(custom.containsKey("allowed_prop"))
+        assertFalse(custom.containsKey("blocked_prop"))
+        assertFalse(custom.containsKey("another_blocked"))
+
+        // Save and verify request only contains allowed property
+        countly.userProfile().save()
+        ModuleUserProfileTests.validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("allowed_prop", "value3"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that user property whitelist only allows specified properties.
+     */
+    @Test
+    fun userPropertyFilter_whitelist_onlyAllowsSpecifiedProperties() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyFilterList(setOf("allowed_prop"), true))
+
+        countly.userProfile().setProperties(TestUtils.map("allowed_prop", "value1", "not_allowed", "value2"))
+
+        val custom = countly.moduleUserProfile!!.custom
+        assertNotNull(custom)
+        assertTrue(custom.containsKey("allowed_prop"))
+        assertFalse(custom.containsKey("not_allowed"))
+
+        // Save and verify request only contains allowed property
+        countly.userProfile().save()
+        ModuleUserProfileTests.validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("allowed_prop", "value1"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that named user properties bypass filters.
+     * Named properties like name, email, username should not be filtered.
+     */
+    @Test
+    fun userPropertyFilter_namedPropertiesBypassFilter() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyFilterList(setOf("name", "email", "custom_blocked"), false))
+
+        countly.userProfile().setProperties(TestUtils.map("name", "John Doe", "email", "john@example.com", "custom_blocked", "blocked_value"))
+
+        // Named properties should be set despite being in blacklist
+        assertEquals("John Doe", countly.moduleUserProfile!!.name)
+        assertEquals("john@example.com", countly.moduleUserProfile!!.email)
+
+        // Save and verify named properties are in request but custom_blocked is not
+        countly.userProfile().save()
+        ModuleUserProfileTests.validateUserProfileRequest(countly, 0, 1, TestUtils.map("name", "John Doe", "email", "john@example.com"), TestUtils.map())
+        countly.halt()
+    }
+
+    /**
+     * Tests that modifyCustomData respects user property filters.
+     */
+    @Test
+    fun userPropertyFilter_modifyCustomData_respectsFilter() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyFilterList(setOf("blocked_prop"), false))
+
+        // Try to increment a blocked property - should be ignored
+        countly.userProfile().incrementBy("blocked_prop", 5)
+        assertNull(countly.moduleUserProfile!!.customMods)
+
+        // Increment an allowed property - should work
+        countly.userProfile().incrementBy("allowed_prop", 5)
+        val customMods = countly.moduleUserProfile!!.customMods
+        assertNotNull(customMods)
+        assertTrue(customMods.containsKey("allowed_prop"))
+
+        // Save and verify request only contains allowed property with increment
+        countly.userProfile().save()
+        ModuleUserProfileTests.validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("allowed_prop", JSONObject().put("\$inc", 5)))
+        countly.halt()
+    }
+
+    /**
+     * Tests that user property cache limit enforcement removes oldest properties when exceeded.
+     * When more custom properties are set than the limit, oldest ones should be removed.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesLimitOnSetProperties() = runCountlyTest {
+        // Set a small cache limit
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(3))
+
+        assertEquals(3, countly.moduleConfiguration!!.getUserPropertyCacheLimit())
+
+        // Set more properties than the limit
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2", "prop3", "value3", "prop4", "value4", "prop5", "value5"))
+
+        // Only the 3 properties set last remain
+        assertEquals(listOf("prop3", "prop4", "prop5"), countly.moduleUserProfile!!.custom!!.keys.toList())
+        countly.halt()
+    }
+
+    /**
+     * Tests that user property cache limit does not affect properties when under limit.
+     */
+    @Test
+    fun userPropertyCacheLimit_allowsPropertiesUnderLimit() = runCountlyTest {
+        // Set a cache limit higher than properties we'll add
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(10))
+
+        // Set fewer properties than the limit
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2", "prop3", "value3"))
+
+        // All properties should remain
+        val custom = countly.moduleUserProfile!!.custom!!
+        assertEquals(3, custom.size)
+        assertTrue(custom.containsKey("prop1"))
+        assertTrue(custom.containsKey("prop2"))
+        assertTrue(custom.containsKey("prop3"))
+        countly.halt()
+    }
+
+    /**
+     * Tests that named properties are not affected by user property cache limit.
+     * Named properties (name, email, etc.) should be separate from custom properties limit.
+     */
+    @Test
+    fun userPropertyCacheLimit_namedPropertiesNotAffected() = runCountlyTest {
+        // Set a small cache limit for custom properties
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        // Set named properties plus custom properties exceeding limit
+        countly.userProfile().setProperties(
+            TestUtils.map(
+                "name", "John Doe",
+                "email", "john@example.com",
+                "username", "johndoe",
+                "custom1", "value1",
+                "custom2", "value2",
+                "custom3", "value3",
+            ),
+        )
+
+        // Named properties should be set regardless of limit
+        assertEquals("John Doe", countly.moduleUserProfile!!.name)
+        assertEquals("john@example.com", countly.moduleUserProfile!!.email)
+        assertEquals("johndoe", countly.moduleUserProfile!!.username)
+
+        // Custom properties should be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.custom!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit enforcement works across multiple setProperties calls.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesAcrossMultipleCalls() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(3))
+
+        // First call - add 2 properties
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2"))
+
+        assertEquals(2, countly.moduleUserProfile!!.custom!!.size)
+
+        // Second call - add 2 more (total 4, but limit is 3)
+        countly.userProfile().setProperties(TestUtils.map("prop3", "value3", "prop4", "value4"))
+
+        // Should be limited to 3, the oldest is dropped
+        assertEquals(listOf("prop2", "prop3", "prop4"), countly.moduleUserProfile!!.custom!!.keys.toList())
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit of 1 only keeps one property.
+     */
+    @Test
+    fun userPropertyCacheLimit_limitOfOne() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(1))
+
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2", "prop3", "value3"))
+
+        // Only 1 property should remain
+        assertEquals(1, countly.moduleUserProfile!!.custom!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit of 0 is treated as invalid and the default limit (100) is used.
+     * The SDK validation requires values > 0, so 0 is rejected.
+     */
+    @Test
+    fun userPropertyCacheLimit_limitOfZero_usesDefault() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(0))
+
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2"))
+
+        // Limit of 0 is invalid (SDK requires > 0), so default (100) is used
+        // Both properties should be stored
+        assertEquals(2, countly.moduleUserProfile!!.custom!!.size)
+
+        // Verify default limit is applied
+        assertEquals(100, countly.moduleConfiguration!!.getUserPropertyCacheLimit())
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit is enforced on modification operations (incrementBy).
+     * When using incrementBy on multiple properties exceeding the limit, oldest should be removed.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesOnIncrementBy() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        // Add multiple increment operations exceeding the limit
+        countly.userProfile().incrementBy("counter1", 1)
+        assertEquals(1, countly.moduleUserProfile!!.customMods!!.size)
+
+        countly.userProfile().incrementBy("counter2", 2)
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+
+        countly.userProfile().incrementBy("counter3", 3)
+        // Should be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+
+        countly.userProfile().incrementBy("counter4", 4)
+        // Still limited to 2, the oldest are dropped
+        assertEquals(listOf("counter3", "counter4"), countly.moduleUserProfile!!.customMods!!.keys.toList())
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit is enforced on multiply operations.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesOnMultiply() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        countly.userProfile().multiply("value1", 2)
+        countly.userProfile().multiply("value2", 3)
+        countly.userProfile().multiply("value3", 4)
+
+        // Should be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit is enforced on push operations.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesOnPush() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        countly.userProfile().push("array1", "item1")
+        countly.userProfile().push("array2", "item2")
+        countly.userProfile().push("array3", "item3")
+
+        // Should be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that cache limit is enforced on mixed modification operations.
+     */
+    @Test
+    fun userPropertyCacheLimit_enforcesOnMixedMods() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(3))
+
+        countly.userProfile().incrementBy("counter", 1)
+        countly.userProfile().multiply("multiplier", 2)
+        countly.userProfile().push("array", "item")
+        countly.userProfile().saveMax("maxValue", 100)
+        countly.userProfile().saveMin("minValue", 1)
+
+        // Should be limited to 3
+        assertEquals(3, countly.moduleUserProfile!!.customMods!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that updating the same property doesn't increase count.
+     */
+    @Test
+    fun userPropertyCacheLimit_samePropertyUpdateDoesNotIncreaseCount() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        // Increment same property multiple times
+        countly.userProfile().incrementBy("counter", 1)
+        assertEquals(1, countly.moduleUserProfile!!.customMods!!.size)
+
+        countly.userProfile().incrementBy("counter", 2)
+        assertEquals(1, countly.moduleUserProfile!!.customMods!!.size)
+
+        countly.userProfile().incrementBy("counter", 3)
+        assertEquals(1, countly.moduleUserProfile!!.customMods!!.size)
+
+        // Add a different property
+        countly.userProfile().incrementBy("otherCounter", 1)
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+        countly.halt()
+    }
+
+    /**
+     * Tests that custom properties and customMods have separate limits.
+     * Both should respect the same cache limit independently.
+     */
+    @Test
+    fun userPropertyCacheLimit_separateLimitsForCustomAndMods() = runCountlyTest {
+        val countly = initWithUserProfileSettings(ServerConfigBuilder().defaults().userPropertyCacheLimit(2))
+
+        // Add properties via setProperties
+        countly.userProfile().setProperties(TestUtils.map("prop1", "value1", "prop2", "value2", "prop3", "value3"))
+
+        // Custom should be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.custom!!.size)
+
+        // Add modifications
+        countly.userProfile().incrementBy("counter1", 1)
+        countly.userProfile().incrementBy("counter2", 2)
+        countly.userProfile().incrementBy("counter3", 3)
+
+        // CustomMods should also be limited to 2
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
+
+        // Both limits are independent
+        assertEquals(2, countly.moduleUserProfile!!.custom!!.size)
+        assertEquals(2, countly.moduleUserProfile!!.customMods!!.size)
         countly.halt()
     }
 

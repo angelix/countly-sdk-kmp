@@ -165,12 +165,18 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         L.d("[ModuleRequestQueue] flushQueuesInternal removed [${storedRequests.size}] requests and [${storedEvents.size}] events")
     }
 
-    /** Combines the events of the event queue into a request and starts sending the stored requests. */
+    /**
+     * Combines the events of the event queue into a request, saves the user profile changes, and starts sending the
+     * stored requests.
+     */
     internal fun attemptToSendStoredRequestsInternal() {
         L.i("[ModuleRequestQueue] Calling attemptToSendStoredRequests")
 
         //combine all available events into a request
         sendEventsIfNeeded(true)
+
+        //save the user profile changes if any
+        _cly.moduleUserProfile?.saveInternal()
 
         //trigger the processing of the request queue
         requestQueueProvider.tick()
@@ -337,6 +343,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         //read once into a local: a teardown on another thread nulls the module fields
         val viewsModule = _cly.moduleViews
         val sessionsModule = _cly.moduleSessions
+        val userProfileModule = _cly.moduleUserProfile
 
         //views stopped for the background were ended already, they start again under the new key with the foreground
         val stopViews = viewsModule != null && !viewsModule.hasViewsWaitingToStartAgain()
@@ -351,8 +358,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             viewsModule.stopAllViewsInternal(null)
         }
 
-        //the events recorded so far belong to the app of the current key
+        //the events and the user profile changes recorded so far belong to the app of the current key
         sendEventsIfNeeded(true)
+        userProfileModule?.saveInternal()
 
         //the running session belongs to the app of the current key: it ends there and begins again under the new key
         if (sessionWasRunning) {

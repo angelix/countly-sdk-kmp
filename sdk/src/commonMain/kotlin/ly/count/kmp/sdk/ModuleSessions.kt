@@ -67,14 +67,20 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             healthTracker.recordUsage("sessions", "begin:a")
         }
 
-        //The views module is reached through _cly and teardown nulls that field, so it is read once into a local.
-        //When it is gone only the orientation is not recorded: the session itself still begins.
+        //The views and user profile modules are reached through _cly and teardown nulls those fields, so each is read
+        //once into a local. When one is gone only its step is skipped: the session itself still begins.
         val viewsModule = _cly.moduleViews
+        val userProfileModule = _cly.moduleUserProfile
 
         //prepare metrics
         val preparedMetrics = deviceInfo.getMetrics(metricOverride, L)
         runningState.value = true
         prevSessionDurationStartTime = UtilsTime.monotonicTimeMs()
+        if (userProfileModule != null) {
+            userProfileModule.saveInternal()
+        } else {
+            L.w("[ModuleSessions] beginSessionInternal, the user profile module is gone, not saving pending profile changes")
+        }
 
         //these location values are "no location information": the begin request carries no location for them
         requestQueueProvider.beginSession(false, null, null, null, null, preparedMetrics)
@@ -111,6 +117,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
                 healthTracker.recordUsage("sessions", "update:a")
             }
 
+            val userProfileModule = _cly.moduleUserProfile
+            if (userProfileModule != null) {
+                userProfileModule.saveInternal()
+            } else {
+                L.w("[ModuleSessions] updateSessionInternal, the user profile module is gone, not saving pending profile changes")
+            }
+
             requestQueueProvider.updateSession(roundedSecondsSinceLastSessionDurationUpdate())
         }
     }
@@ -142,15 +155,22 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             healthTracker.recordUsage("sessions", "end:a")
         }
 
-        //The request queue and views modules are reached through _cly and teardown nulls those fields, so each is
-        //read once into a local. When one is gone only its step is skipped: a session left open forever is worse
-        //than one that ends without its trailing bookkeeping.
+        //The request queue, user profile and views modules are reached through _cly and teardown nulls those fields,
+        //so each is read once into a local. When one is gone only its step is skipped: a session left open forever is
+        //worse than one that ends without its trailing bookkeeping.
         val requestQueueModule = _cly.moduleRequestQueue
+        val userProfileModule = _cly.moduleUserProfile
         val viewsModule = _cly.moduleViews
         if (requestQueueModule != null) {
             requestQueueModule.sendEventsIfNeeded(true)
         } else {
             L.w("[ModuleSessions] endSessionInternal, the request queue module is gone, not flushing events")
+        }
+
+        if (userProfileModule != null) {
+            userProfileModule.saveInternal()
+        } else {
+            L.w("[ModuleSessions] endSessionInternal, the user profile module is gone, not saving pending profile changes")
         }
 
         requestQueueProvider.endSession(roundedSecondsSinceLastSessionDurationUpdate())

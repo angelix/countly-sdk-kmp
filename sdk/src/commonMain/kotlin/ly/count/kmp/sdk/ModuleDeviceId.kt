@@ -170,6 +170,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         //The device ID change itself still goes through, because that is what the developer asked for; only the
         //follow-up work a missing module owned is dropped.
         val requestQueueModule = _cly.moduleRequestQueue
+        val userProfileModule = _cly.moduleUserProfile
         val sessionsModule = _cly.moduleSessions
         val consentModule = _cly.moduleConsent
         val configurationModule = _cly.moduleConfiguration
@@ -179,6 +180,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             requestQueueModule.sendEventsIfNeeded(true)
         } else {
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the request queue module is gone, not flushing events")
+        }
+
+        //send user profile data because we are flushing the event queue
+        if (userProfileModule != null) {
+            userProfileModule.saveInternal()
+        } else {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the user profile module is gone, not saving pending profile changes")
         }
 
         if (sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {

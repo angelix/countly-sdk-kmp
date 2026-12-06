@@ -31,8 +31,7 @@ private val objectiveCExceptionsReceived = mutableListOf<NSException?>()
 
 /** A Foundation handler of uncaught exceptions that only keeps what it receives. */
 private val recordingObjectiveCHandler: CPointer<NSUncaughtExceptionHandler> = staticCFunction { exception: NSException? ->
-    objectiveCExceptionsReceived.add(exception)
-    Unit
+    objectiveCExceptionsReceived += exception
 }
 
 class UncaughtExceptionHandlingIosTest {
