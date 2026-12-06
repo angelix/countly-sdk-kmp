@@ -1,7 +1,7 @@
 // Tests for the thread the app's callbacks run on in Android: the remote config and feedback answers arrive on the
 // SDK's background thread, and the app hears them on the main thread, where the Android SDK calls them. A remote config
 // download is heard there in one step, so its listeners hear it in the documented order, unless none of them needs the
-// main thread.
+// main thread. A caller that waits for its download gets the result where the answer arrived.
 package ly.count.kmp.sdk
 
 import android.app.Application
@@ -23,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
@@ -81,24 +82,38 @@ class AppCallbackThreadAndroidTest {
     }
 
     /**
-     * A download is heard by the global download callbacks first, then by the flow of downloads, then by the caller
-     * that waits for it, also when its answer arrives on the SDK's background thread.
+     * A download is heard by the global download callbacks first, then by the flow of downloads, then by the callback
+     * of the call that started it, also when its answer arrives on the SDK's background thread.
      */
     @Test
-    fun remoteConfigDownload_isHeardByTheGlobalCallbacksThenTheFlowThenItsCaller() {
+    fun remoteConfigDownload_isHeardByTheGlobalCallbacksThenTheFlowThenItsCallback() {
         val heardBy = CopyOnWriteArrayList<String>()
         initOnBackgroundThreads { it.RemoteConfigRegisterGlobalCallback { _, _, _, _ -> heardBy.add("global callback") } }
         val listeners = CoroutineScope(Dispatchers.Unconfined)
         listeners.launch { countly.remoteConfig().downloads.collect { heardBy.add("flow") } }
 
-        listeners.launch {
-            countly.remoteConfig().downloadAllKeys()
-            heardBy.add("caller")
-        }
+        countly.remoteConfig().downloadAllKeys { _, _, _, _ -> heardBy.add("callback") }
         idleMainUntil { heardBy.size == 3 }
         listeners.cancel()
 
-        assertEquals(listOf("global callback", "flow", "caller"), heardBy.toList())
+        assertEquals(listOf("global callback", "flow", "callback"), heardBy.toList())
+    }
+
+    /**
+     * A caller that waits for its download gets the result where the answer arrived, so one that holds the main
+     * thread up while it waits gets it also while a global download callback is registered, which the main thread
+     * runs once it is free.
+     */
+    @Test
+    fun remoteConfigDownloadAwaitedWhileTheMainThreadIsHeldUp_returnsBeforeTheGlobalCallbackRuns() {
+        initOnBackgroundThreads { it.RemoteConfigRegisterGlobalCallback { _, _, _, _ -> noteThread() } }
+
+        val result = runBlocking { withTimeoutOrNull(5.seconds) { countly.remoteConfig().downloadAllKeys() } }
+
+        assertNotNull(result)
+        assertNull(onMainThread.get())
+        idleMainUntilTheCallbackRan()
+        assertEquals(true, onMainThread.get())
     }
 
     /**

@@ -455,11 +455,13 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     /**
      * Tells the global download callbacks, then the flow of finished downloads, then [devProvidedCallback], how a
      * download ended. They hear it in one step on the main thread, where the app's callbacks are called, so the order
-     * holds wherever the answer arrived. With no callback to call there, they hear it where this is: a coroutine that
-     * waits for its download may be what holds the main thread up.
+     * holds wherever the answer arrived; with no callback to call there, they hear it where this is. A coroutine that
+     * waits for its download is resumed where this is, once that step was handed to the main thread: it may be what
+     * holds the main thread up, so it does not wait for it.
      */
     private fun NotifyDownloadCallbacks(devProvidedCallback: RCDownloadCallback?, requestResult: RequestResult, message: String?, fullUpdate: Boolean, downloadedValues: Map<String, RCData>?) {
         val globalCallbacks = downloadCallbacks
+        val resumesItsCaller = devProvidedCallback is ResumesACoroutine
         val notify = {
             for (callback in globalCallbacks) {
                 report(callback, requestResult, message, fullUpdate, downloadedValues)
@@ -467,13 +469,18 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
             downloadsFlow.tryEmit(RCDownloadResult(requestResult, message, fullUpdate, downloadedValues ?: emptyMap()))
 
-            report(devProvidedCallback, requestResult, message, fullUpdate, downloadedValues)
+            if (!resumesItsCaller) {
+                report(devProvidedCallback, requestResult, message, fullUpdate, downloadedValues)
+            }
         }
 
-        if (globalCallbacks.isEmpty() && (devProvidedCallback == null || devProvidedCallback is ResumesACoroutine)) {
+        if (globalCallbacks.isEmpty() && (devProvidedCallback == null || resumesItsCaller)) {
             notify()
         } else {
             runOnMainThread(notify)
+        }
+        if (resumesItsCaller) {
+            report(devProvidedCallback, requestResult, message, fullUpdate, downloadedValues)
         }
     }
 
@@ -561,9 +568,8 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         /**
          * The result of every finished download, emitted after the global download callbacks heard it and before the
          * download's own callback does. A download refused for missing consent is not emitted. Results are not
-         * replayed to later collectors. A suspend download returns where its own callback would be called, so while a
-         * global download callback is registered, it returns only once the main thread ran that callback on Android
-         * and iOS.
+         * replayed to later collectors. A suspend download does not wait for them: on Android and iOS, where the
+         * global download callbacks run on the main thread, it can return before they and this flow heard of it.
          */
         public val downloads: SharedFlow<RCDownloadResult> = downloadsFlow.asSharedFlow()
 
