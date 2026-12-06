@@ -81,6 +81,10 @@ internal interface ConfigurationProvider {
     /** @return how many lines to buffer before uploading a batch, always within [10, 500] */
     fun getLogGatheringBatchSize(): Int = ModuleConfiguration.logGatheringDefaultBatchSize
 
-    /** A listing filter: the names in [filterList] are the only ones allowed when [isWhitelist], otherwise the ones blocked. */
-    class FilterList<T>(var filterList: T, var isWhitelist: Boolean)
+    /**
+     * A listing filter: the names in [filterList] are the only ones allowed when [isWhitelist], otherwise the ones
+     * blocked. It never changes: new settings bring a filter of their own, so a list and a type read together always
+     * belong together.
+     */
+    class FilterList<T>(val filterList: T, val isWhitelist: Boolean)
 }

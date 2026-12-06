@@ -997,6 +997,37 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * A filter handed out keeps its list and its type through a later answer, which hands out a filter of its own, so
+     * a thread filtering while the answer arrives never filters with the list of one and the type of the other.
+     */
+    @Test
+    fun filterHandedOut_keepsItsListAndTypeThroughALaterAnswer() = runCountlyTest {
+        val config = config()
+        answerSettings(ServerConfigBuilder().eventFilterList(setOf("allowed_event"), true).segmentationFilterList(setOf("allowed_key"), true).build())
+        val countly = Countly().init(config)
+        runCurrent()
+        val configuration = countly.moduleConfiguration!!
+        val eventFilter = configuration.getEventFilterList()
+        val userPropertyFilter = configuration.getUserPropertyFilterList()
+        val segmentationFilter = configuration.getSegmentationFilterList()
+        val eventSegmentationFilter = configuration.getEventSegmentationFilterList()
+
+        answerSettings(
+            ServerConfigBuilder().eventFilterList(setOf("blocked_event"), false).userPropertyFilterList(setOf("blocked_property"), false)
+                .segmentationFilterList(setOf("blocked_key"), false).eventSegmentationFilterMap(mapOf("e" to setOf("k")), true).build(),
+        )
+        fetchSettings(countly, config)
+
+        assertEquals(setOf("allowed_event") to true, eventFilter.filterList to eventFilter.isWhitelist)
+        assertEquals(emptySet<String>() to false, userPropertyFilter.filterList to userPropertyFilter.isWhitelist)
+        assertEquals(setOf("allowed_key") to true, segmentationFilter.filterList to segmentationFilter.isWhitelist)
+        assertEquals(emptyMap<String, Set<String>>() to false, eventSegmentationFilter.filterList to eventSegmentationFilter.isWhitelist)
+        assertEquals(setOf("blocked_event") to false, configuration.getEventFilterList().let { it.filterList to it.isWhitelist })
+        assertEquals(mapOf("e" to setOf("k")) to true, configuration.getEventSegmentationFilterList().let { it.filterList to it.isWhitelist })
+        countly.halt()
+    }
+
+    /**
      * Starting with stored settings that match what the developer configured, and getting the same answer again, is
      * not a configuration change: the event queue size and the session update interval the developer left unset
      * resolve to the SDK defaults the SDK already uses.

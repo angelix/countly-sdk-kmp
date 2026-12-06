@@ -87,6 +87,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   thread. The Android SDK copies the live list, which can fail and lose the report of the crash.
 - **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
   per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
+- **Listing filters changed by the behavior settings.** Each new filter replaces the one before whole, so a thread
+  filtering while the settings arrive uses the list and type of one of them. The Android SDK writes the list and the
+  type apart, so such a thread can filter with the new list as the old type: a whitelist read as a blacklist.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
 - **Remote config downloads given empty key arrays.** They replace the stored values, as a download of every value

@@ -49,10 +49,18 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     var currentVUserPropertyCacheLimit = userPropertyCacheLimitDefault
 
     // FILTERS
-    val currentVEventFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
-    val currentVUserPropertyFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
-    val currentVSegmentationFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
-    val currentVEventSegmentationFilterList = ConfigurationProvider.FilterList<Map<String, Set<String>>>(emptyMap(), false)
+    //a settings answer replaces them on a background thread while app threads filter with them
+    @Volatile
+    var currentVEventFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
+
+    @Volatile
+    var currentVUserPropertyFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
+
+    @Volatile
+    var currentVSegmentationFilterList = ConfigurationProvider.FilterList<Set<String>>(emptySet(), false)
+
+    @Volatile
+    var currentVEventSegmentationFilterList = ConfigurationProvider.FilterList<Map<String, Set<String>>>(emptyMap(), false)
 
     // Settings resolved per instance, so that a config shared by several instances does not carry one instance's
     // settings into another. The instance and the modules read these, not the config.
@@ -342,21 +350,18 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
     private fun updateListingFilters(configuration: JSONObject) {
         L.d("[ModuleConfiguration] updateListingFilters, current listing filters before updating: \n" + describeListingFilters())
 
-        updateFilter(currentVEventFilterList, configuration.optJSONArray(keyREventBlacklist), configuration.optJSONArray(keyREventWhitelist))
-        updateFilter(currentVUserPropertyFilterList, configuration.optJSONArray(keyRUserPropertyBlacklist), configuration.optJSONArray(keyRUserPropertyWhitelist))
-        updateFilter(currentVSegmentationFilterList, configuration.optJSONArray(keyRSegmentationBlacklist), configuration.optJSONArray(keyRSegmentationWhitelist))
+        currentVEventFilterList = filterOf(configuration.optJSONArray(keyREventBlacklist), configuration.optJSONArray(keyREventWhitelist))
+        currentVUserPropertyFilterList = filterOf(configuration.optJSONArray(keyRUserPropertyBlacklist), configuration.optJSONArray(keyRUserPropertyWhitelist))
+        currentVSegmentationFilterList = filterOf(configuration.optJSONArray(keyRSegmentationBlacklist), configuration.optJSONArray(keyRSegmentationWhitelist))
 
         val eventSegmentationBlacklist = configuration.optJSONObject(keyREventSegmentationBlacklist)
         val eventSegmentationWhitelist = configuration.optJSONObject(keyREventSegmentationWhitelist)
-        if (eventSegmentationBlacklist != null) {
-            currentVEventSegmentationFilterList.filterList = extractFilterMap(eventSegmentationBlacklist)
-            currentVEventSegmentationFilterList.isWhitelist = false
+        currentVEventSegmentationFilterList = if (eventSegmentationBlacklist != null) {
+            ConfigurationProvider.FilterList(extractFilterMap(eventSegmentationBlacklist), false)
         } else if (eventSegmentationWhitelist != null) {
-            currentVEventSegmentationFilterList.filterList = extractFilterMap(eventSegmentationWhitelist)
-            currentVEventSegmentationFilterList.isWhitelist = true
+            ConfigurationProvider.FilterList(extractFilterMap(eventSegmentationWhitelist), true)
         } else {
-            currentVEventSegmentationFilterList.filterList = emptyMap()
-            currentVEventSegmentationFilterList.isWhitelist = false
+            ConfigurationProvider.FilterList(emptyMap(), false)
         }
 
         L.d("[ModuleConfiguration] updateListingFilters, current listing filters after updating: \n" + describeListingFilters())
@@ -368,19 +373,15 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             "Segmentation Filter List: " + currentVSegmentationFilterList.filterList + ", isWhitelist: " + currentVSegmentationFilterList.isWhitelist + "\n" +
             "Event Segmentation Filter List: " + currentVEventSegmentationFilterList.filterList + ", isWhitelist: " + currentVEventSegmentationFilterList.isWhitelist
 
-    /** Sets [filter] to [blacklist] when there is one, else to [whitelist], else turns it off: an empty blacklist lets everything through. */
-    private fun updateFilter(filter: ConfigurationProvider.FilterList<Set<String>>, blacklist: JSONArray?, whitelist: JSONArray?) {
+    /** The filter of [blacklist] when there is one, else of [whitelist], else no filter: an empty blacklist lets everything through. */
+    private fun filterOf(blacklist: JSONArray?, whitelist: JSONArray?): ConfigurationProvider.FilterList<Set<String>> =
         if (blacklist != null) {
-            filter.filterList = extractFilterSet(blacklist)
-            filter.isWhitelist = false
+            ConfigurationProvider.FilterList(extractFilterSet(blacklist), false)
         } else if (whitelist != null) {
-            filter.filterList = extractFilterSet(whitelist)
-            filter.isWhitelist = true
+            ConfigurationProvider.FilterList(extractFilterSet(whitelist), true)
         } else {
-            filter.filterList = emptySet()
-            filter.isWhitelist = false
+            ConfigurationProvider.FilterList(emptySet(), false)
         }
-    }
 
     /** The names in [jsonArray]; a null entry names nothing and is skipped. */
     private fun extractFilterSet(jsonArray: JSONArray): Set<String> {
