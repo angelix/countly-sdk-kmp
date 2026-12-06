@@ -42,6 +42,12 @@ public class Countly internal constructor() {
     internal var config: CountlyConfig? = null
     internal var connectionQueue: ConnectionQueue? = null
 
+    /** The request queue of this instance's init, which its timer ticks; a config shared with a later init names that init's. */
+    private var requestQueueProvider: RequestQueueProvider? = null
+
+    /** The health check counters of this instance's init, which its timer stores. */
+    private var healthTracker: HealthTracker? = null
+
     @Volatile
     internal var countlyStore: CountlyStore? = null
 
@@ -431,6 +437,8 @@ public class Countly internal constructor() {
         //initialise modules
         val healthCheckModule = ModuleHealthCheck(this, config)
         val healthTracker = config.healthTracker!!
+        this.healthTracker = healthTracker
+        this.requestQueueProvider = config.requestQueueProvider
         val configurationModule = ModuleConfiguration(this, config)
         val requestQueueModule = ModuleRequestQueue(this, config)
         val consentModule = ModuleConsent(this, config)
@@ -1093,6 +1101,8 @@ public class Countly internal constructor() {
         }
         connectionQueue = null
         connectionQueueRelease = null
+        requestQueueProvider = null
+        healthTracker = null
 
         activityCount.value = 0
         calledAtLeastOnceOnStart = false
@@ -1185,14 +1195,14 @@ public class Countly internal constructor() {
             //on every timer tick we save the user profile if it was changed
             moduleUserProfile?.saveInternal()
 
-            config?.healthTracker?.saveState()
+            healthTracker?.saveState()
 
             //partial batches go out on foreground ticks; the platform's lifecycle covers screens the SDK does not see
             if (lifecycleAtLeastStarted()) {
                 L.flushGatheredLogs()
             }
 
-            config?.requestQueueProvider?.tick()
+            requestQueueProvider?.tick()
         }
     }
 

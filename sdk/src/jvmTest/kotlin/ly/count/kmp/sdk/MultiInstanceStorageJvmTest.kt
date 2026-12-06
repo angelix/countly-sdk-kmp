@@ -4,7 +4,10 @@
 // the Countly Android SDK's MultiInstanceTests, whose instances keep their data in SharedPreferences files the same way.
 package ly.count.kmp.sdk
 
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.internal.json.JSONObject
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -127,6 +130,26 @@ class MultiInstanceStorageJvmTest {
         assertNotNull(def.moduleConsent)
         assertTrue(def.moduleConsent!!.requiresConsent, "the first instance keeps the consent requirement it was configured with")
         assertTrue(named.moduleConsent!!.requiresConsent, "the second instance takes the consent requirement the config carries")
+    }
+
+    /** With one config initialising two instances, the timer of each sends what its own queue holds. */
+    @Test
+    fun sharedConfigObject_eachTimerSendsItsOwnQueue() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/i", status = 500)
+        val shared = TestUtils.createBaseConfig(testScheduler, server, DEVICE_A).setAppKey(APP_KEY_A).enableManualSessionControl()
+        shared.platformContext = context
+        shared.storageOverride = null
+        val def = Countly.sharedInstance().init(shared)
+        Countly.instance("instTimer").init(shared)
+        def.requestQueue().addDirectRequest(mapOf("queued" to "default"))
+        runCurrent()
+        server.respond("/i")
+
+        advanceTimeBy(def.timerPeriodMs)
+        runCurrent()
+
+        assertEquals(2, server.received.count { it.params["queued"] == "default" }, "the default instance's request must be sent again on its timer")
     }
 
     private companion object {
