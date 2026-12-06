@@ -10,8 +10,9 @@ import kotlin.test.assertTrue
 
 class ModuleBaseTests {
     /**
-     * Init adds the configuration, request queue, consent, device ID, crash, events, user profile, views, sessions,
-     * remote config, APM, location, attribution, connection test and health check modules, in that order.
+     * Init adds the configuration, request queue, consent, device ID, crash, events, user profile, views, ratings,
+     * sessions, remote config, APM, location, feedback, attribution, connection test and health check modules, in that
+     * order.
      */
     @Test
     fun checkup() = runCountlyTest {
