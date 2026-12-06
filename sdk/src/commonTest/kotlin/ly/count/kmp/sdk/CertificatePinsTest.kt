@@ -62,6 +62,15 @@ class CertificatePinsTest {
         assertFalse(pins.matches(ByteArray(0)))
     }
 
+    /** A pinned certificate's base64 without its padding is read, as the Android SDK's decoder reads it. */
+    @Test
+    fun pinWithoutPadding_isRead() {
+        val unpadded = SERVER.trimEnd('=')
+
+        assertTrue(CertificatePins.parse(arrayOf(unpadded), null)!!.matches(server))
+        assertTrue(CertificatePins.parse(null, arrayOf(unpadded))!!.matches(server))
+    }
+
     @Test
     fun spkiFromTestCertificateMatchesExpected() {
         assertContentEquals(der(SERVER_PUBLIC_KEY), CertificatePins.subjectPublicKeyInfo(server))

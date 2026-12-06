@@ -47,12 +47,13 @@ internal class CertificatePins(private val publicKeys: List<ByteArray>, private 
         }
 
         /**
-         * The DER of the base64 [certificate], line breaks ignored, and its SubjectPublicKeyInfo.
+         * The DER of the base64 [certificate], line breaks ignored and its padding optional, and its
+         * SubjectPublicKeyInfo.
          *
          * @throws IllegalArgumentException when it is no base64 DER certificate
          */
         private fun read(certificate: String): Pair<ByteArray, ByteArray> {
-            val der = Base64.Mime.decode(certificate)
+            val der = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(certificate)
             val publicKey = subjectPublicKeyInfo(der) ?: throw IllegalArgumentException("The pinned certificate [$certificate] is not a DER X.509 certificate")
             return der to publicKey
         }
