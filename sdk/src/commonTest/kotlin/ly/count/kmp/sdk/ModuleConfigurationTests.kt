@@ -2360,6 +2360,28 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * A device ID change without merge ends a session that began automatically, also once the server turned automatic
+     * session tracking off: the session ends under the device ID it ran for, and the next stop ends none under the
+     * next device ID.
+     */
+    @Test
+    fun automaticSessionTracking_turnedOffByTheServer_deviceIdChangeWithoutMergeEndsTheSession() = runCountlyTest {
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults())
+        countly.dispatchScreenStarted(screen)
+        answerSettings(ServerConfigBuilder().defaults().automaticSessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+
+        countly.deviceId().changeWithoutMerge("next_user")
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+
+        val sessionEnds = sessionRequests(countly).filter { it.containsKey("end_session") }
+        assertEquals(listOf<String?>(TestUtils.commonDeviceId), sessionEnds.map { it["device_id"] })
+        countly.halt()
+    }
+
+    /**
      * Removing the sessions consent while session tracking is off leaves the session unended; once tracking is back
      * the end still needs the consent, so nothing goes out without it.
      */

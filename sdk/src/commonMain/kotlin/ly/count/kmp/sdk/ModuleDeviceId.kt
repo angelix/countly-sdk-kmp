@@ -211,8 +211,8 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the remote config module is gone, not clearing remote config")
         }
 
-        if (sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {
-            //if automatic session tracking is active, end the current session
+        if (sessionsModule != null && sessionsModule.sessionEndsWithTheForeground()) {
+            //end the session the app leaving the foreground would end, so that it ends under the device ID it ran for
             sessionsModule.endSessionInternal() // this will check consent
         }
 
