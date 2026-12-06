@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.0
+
+The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on Android, iOS and the JVM.
+
+- The Android SDK's features that need no UI: sessions, events and timed events, views, crash reporting, consent,
+  user profiles, remote config and A/B testing, performance monitoring, device ID management, location, attribution,
+  feedback widget listing, data and reporting, the request queue and explicit storage mode, the SDK behavior settings
+  from the server, the health check, the SDK connection test, server-requested log gathering, certificate and public
+  key pinning, request compression and multiple SDK instances.
+- The Android SDK's API, with Kotlin types where Java's have no common counterpart.
+- `suspend` counterparts of the callback-based calls, and flows of the SDK's state: whether it is initialised, its log
+  lines, the remote config values and downloads, the device ID, consent and whether a session is running.
+- Android: the activity lifecycle, automatic view tracking and orientation tracking, as the Android SDK.
+- iOS: the app's lifecycle from the system's notifications, Kotlin and Objective-C crash reporting, orientation
+  tracking and the iOS device metrics.
+- JVM: file storage in a directory the app chooses, the app's `onStart`/`onStop`, a shutdown hook that saves the SDK's
+  state, and the JVM's device metrics.
+
+Not supported yet: widget and star-rating presentation, content and journeys, push notifications and native crashes.
+See [differences from the Android SDK](docs/differences-from-android-sdk.md).

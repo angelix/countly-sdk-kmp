@@ -169,21 +169,40 @@ public class Countly internal constructor() {
 
     /** The names of the features consent is given to. */
     public object CountlyFeatureNames {
+        /** Sessions: their begin, update and end requests. */
         public const val sessions: String = "sessions"
+        /** The events the app records, timed ones included. */
         public const val events: String = "events"
+        /** Views, recorded by the app or tracked automatically. */
         public const val views: String = "views"
+        /** Scrolls; with [clicks], the action events reported for heatmaps. */
         public const val scrolls: String = "scrolls"
+        /** Clicks; with [scrolls], the action events reported for heatmaps. */
         public const val clicks: String = "clicks"
+        /**
+         * The user's location. Without this consent the SDK sends no location and asks the server to erase the one it
+         * has.
+         */
         public const val location: String = "location"
+        /** Crash reports, of handled and unhandled exceptions. */
         public const val crashes: String = "crashes"
+        /** Campaign attribution, direct and indirect. */
         public const val attribution: String = "attribution"
+        /** The user's profile, and the orientation the app is in. */
         public const val users: String = "users"
+        /** Push notifications, which the SDK does not support yet. */
         public const val push: String = "push"
+        /** Ratings: the results of rating widgets and the rating events. */
         public const val starRating: String = "star-rating"
+        /** Performance monitoring: custom traces, network traces and the app start time. */
         public const val apm: String = "apm"
+        /** Feedback widgets: surveys, NPS and rating widgets. */
         public const val feedback: String = "feedback"
+        /** Remote config and A/B testing. */
         public const val remoteConfig: String = "remote-config"
+        /** Content and journeys, which the SDK does not support yet. */
         public const val content: String = "content"
+        /** The device metrics sent on their own, through `requestQueue().recordMetrics`, and with the health check. */
         public const val metrics: String = "metrics"
     }
 
@@ -1449,6 +1468,7 @@ public class Countly internal constructor() {
         return moduleDeviceId!!.deviceIdInterface!!
     }
 
+    /** The shared instance, the instances registered by name, and their shared constants. */
     public companion object {
         internal const val TAG = "Countly"
 

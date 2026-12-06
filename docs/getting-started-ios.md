@@ -1,0 +1,67 @@
+# Getting started on iOS
+
+On iOS the SDK runs in your app's shared Kotlin module, on devices (`iosArm64`) and on simulators on Apple silicon
+(`iosSimulatorArm64`). Add it to the shared module's `commonMain` as the [README](../README.md#installation) shows. The
+SDK has no Swift API of its own: your Kotlin code calls it, and your Swift code calls your Kotlin code.
+
+## Initialising
+
+Write a function in your shared module that initialises the SDK:
+
+```kotlin
+fun startCountly() {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+    Countly.sharedInstance().init(config)
+}
+```
+
+Call it once, when the app starts. If the function is in a file named `CountlyStart.kt` of a framework named `Shared`,
+a SwiftUI app calls it like this:
+
+```swift
+import SwiftUI
+import Shared
+
+@main
+struct ExampleApp: App {
+    init() {
+        CountlyStartKt.startCountly()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+```
+
+A UIKit app calls it from `application(_:didFinishLaunchingWithOptions:)`.
+
+Keep the SDK's calls in Kotlin. An exception thrown by Kotlin code that Swift called, such as the one `init` throws for
+pinned certificates it can not read, ends the app.
+
+## What the SDK does on iOS
+
+- **Lifecycle**: from the first init on, the SDK follows the system's notifications. A session begins when the app
+  becomes active and ends when it enters the background, and when the app is about to terminate the SDK writes what it
+  holds in memory to storage. The app's calls `onStart`, `onStop` and `onConfigurationChanged` exist on Android and the
+  JVM only.
+- **Views**: the app records its views through `Countly.sharedInstance().views()`. Automatic view tracking is not
+  available on iOS: `enableAutomaticViewTracking()` logs a warning at init and changes nothing.
+- **Orientation**: the SDK records the orientation of the app's interface, portrait or landscape, as it changes.
+- **Storage**: each SDK instance keeps its data in a `NSUserDefaults` suite of its own. The suites are not the official
+  iOS SDK's, so an app moving from it starts with a new device ID unless it sets one.
+- **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports Kotlin exceptions nothing caught and
+  Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
+  report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.
+  Signal crashes (a bad memory access, for example) are not reported yet.
+- **Device metrics**: the device model, OS version, screen resolution and density, carrier, locale and app version are
+  read as the official iOS SDK reads them.
+- **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the process's start until the app
+  is loaded.
+- **Networking**: requests go through Ktor with the Darwin engine. Certificate and public key pinning
+  (`enableCertificatePinning`, `enablePublicKeyPinning`) answer the server trust challenge: the system's evaluation
+  first, then the pins.
+
+Next: [Kotlin additions](kotlin-additions.md), [differences from the Android SDK](differences-from-android-sdk.md).

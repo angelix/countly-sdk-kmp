@@ -16,3 +16,64 @@ Repositories:
 - iOS: https://github.com/Countly/countly-sdk-ios
 - Java: https://github.com/Countly/countly-sdk-java
 - C++: https://github.com/Countly/countly-sdk-cpp
+
+## File mapping
+
+Each source file of the Android SDK, `sdk/src/main/java/ly/count/android/sdk/X.java`, is ported to a Kotlin file of
+the same name, `X.kt`, in the package `ly.count.kmp.sdk`; the files of its `internal` package go to
+`ly.count.kmp.sdk.internal`. A file lives in `sdk/src/commonMain` unless it is bound to a platform: then it is in
+`androidMain`, `iosMain`, `jvmMain` or `jvmAndAndroidMain`, or split between them through `expect` and `actual`
+declarations. A change to an upstream file is ported to the file of the same name.
+
+### Ported
+
+`AttributionIndirectKey`, `BaseInfoProvider`, `BreadcrumbHelper`, `CertificateTrustManager`, `ConfigApm`,
+`ConfigCrashes`, `ConfigExperimental`, `ConfigSdkInternalLimits`, `ConfigurationValueValidator`, `ConnectionQueue`,
+`ConsentProvider`, `CountlyInitProvider`, `CountlyLifecycleDispatcher`, `CountlyTimer`, `CrashData`,
+`CrashFilterCallback`, `DeviceId`, `DeviceIdProvider`, `DeviceIdType`, `DeviceInfo`, `DiskMetric`, `Event`,
+`EventProvider`, `EventQueueProvider`, `ExperimentInformation`, `ExplicitStorageCallback`, `GlobalCrashFilterCallback`,
+`HealthCheckCounter`, `HealthTracker`, `ImmediateRequestGenerator`, `ImmediateRequestI`, `ImmediateRequestMaker`,
+`InternalRequestCallback`, `ModuleAPM`, `ModuleAttribution`, `ModuleBase`, `ModuleConnectionTest`, `ModuleHealthCheck`,
+`ModuleLocation`, `ModuleLog`, `ModuleRemoteConfig`, `ModuleRequestQueue`, `ModuleViews`, `OpenUDIDProvider`,
+`PerformanceCounterCollector`, `PreflightRequestMaker`, `RCData`, `RCDownloadCallback`, `RCVariantCallback`,
+`RemoteConfigCallback`, `RequestInfoProvider`, `RequestResult`, `SafeIDGenerator`, `StorageProvider`, `UtilsDevice`,
+`UtilsInternalLimits`, `UtilsListingFilters`, `UtilsNetworking`, `UtilsTime`, `ViewIdProvider`,
+`internal/RemoteConfigHelper`, `internal/RemoteConfigValueStore`.
+
+`CertificateTrustManager`'s pin matching is common code, in `CertificatePins.kt`; the trust manager itself serves the
+JVM and Android, and `ServerTrustEvaluator.kt` does its work on iOS.
+
+### Partially ported
+
+| File | Left out |
+|---|---|
+| `Countly.java` | `contents()` and the content hooks; push: `onRegistrationId`, `CONSENT_BROADCAST` and the push token resend; `TAG`; the native crash dump checks |
+| `CountlyConfig.java` | The content, push, web view and star-rating settings; `setCustomSSLSocketFactory` |
+| `CountlyStore.java` | The push data: the cached push action, the messaging provider and the push consent |
+| `ConfigurationProvider.java` | The content and journey members |
+| `ModuleConfiguration.java` | Applying the content settings, which are read and ignored |
+| `RequestQueueProvider.java` | `tokenSession` (push) and `prepareFetchContents` (content) |
+| `ConnectionProcessor.java` | `TrafficStats` socket tagging |
+| `MetricProvider.java` | The `Context` parameters and `getDisplayMetrics` |
+| `ModuleConsent.java` | The push consent broadcast and the content trigger on consent changes |
+| `ModuleCrash.java` | Native crash dumps and the content trigger on a crash |
+| `ModuleDeviceId.java` | Resuming the content zone after temporary ID mode |
+| `ModuleEvents.java` | Recording the cached push action event and the content triggers of events |
+| `ModuleFeedback.java` | Presenting widgets (`presentFeedbackWidget`, `presentNPS`, `presentSurvey`, `presentRating`, `FeedbackCallback`) and the global content segmentation of widget events |
+| `ModuleRatings.java` | The star-rating dialog and its session counting, and `presentRatingWidgetWithID` |
+| `ModuleSessions.java` | The content trigger on a session's begin |
+| `ModuleUserProfile.java` | The content trigger on save |
+| `Utils.java` | The helpers nothing in this SDK calls: stream reading, `runInBackground`, the web view helpers |
+
+### Not ported
+
+| Files | Why |
+|---|---|
+| `ConfigContent`, `ContentCallback`, `ContentOverlayView`, `ContentStatus`, `ContentTriggers`, `ContentUrlHandler`, `ModuleContent`, `CountlyWebView`, `CountlyWebViewClient`, `WebViewDisplayOption`, `WebViewPageLoadedListener`, `WebViewUrlListener`, `SafeAreaCalculator`, `SafeAreaDimensions`, `TransparentActivityConfig`, `CountlyActivityHolder` | Content, journeys and web views come with the web view features |
+| `StarRatingCallback`, `FeedbackRatingCallback` | They serve the star-rating dialog and widget presentation, which come with the web view features |
+| `messaging/CountlyConfigPush`, `messaging/CountlyNotificationButtonURLHandler`, `messaging/CountlyPush`, `messaging/CountlyPushActivity`, `messaging/ModulePush`, `messaging/UtilsMessaging` | Push notifications come later |
+| `MigrationHelper` | The SDK reads no data the official SDKs stored, so nothing needs migrating; `CountlyStore` records the storage schema version as `MigrationHelper` does, for a later version's migrations |
+
+The Android SDK's tests are ported into `sdk/src/commonTest` under the same names, as far as they test what this SDK
+ports. The requests its request scenarios record, `sdk/api/requests/*.json`, are kept in `RequestRecords.kt`, and
+`scRQ_RequestScenarioTests` checks that this SDK queues the same requests.

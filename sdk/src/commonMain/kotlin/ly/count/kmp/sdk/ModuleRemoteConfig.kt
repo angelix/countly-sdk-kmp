@@ -920,6 +920,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         }
     }
 
+    /** The constants of the remote config API. */
     public companion object {
         /** The key of a variant's name in the variants the server answers with. */
         public const val variantObjectNameKey: String = "name"

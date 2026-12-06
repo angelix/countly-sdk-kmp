@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <countly-sdk-kmp:sdk>
+// Library unique name: <ly.count.kmp:sdk>
 final enum class ly.count.kmp.sdk/DeviceIdType : kotlin/Enum<ly.count.kmp.sdk/DeviceIdType> { // ly.count.kmp.sdk/DeviceIdType|null[0]
     enum entry DEVELOPER_SUPPLIED // ly.count.kmp.sdk/DeviceIdType.DEVELOPER_SUPPLIED|null[0]
     enum entry OPEN_UDID // ly.count.kmp.sdk/DeviceIdType.OPEN_UDID|null[0]

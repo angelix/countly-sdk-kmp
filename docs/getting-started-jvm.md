@@ -1,0 +1,74 @@
+# Getting started on the JVM
+
+On the JVM the SDK runs on Java 17 and later, in desktop apps and in other long-running JVM processes. Add it to your
+shared module's `commonMain` as the [README](../README.md#installation) shows, or to a JVM-only project as
+`ly.count.kmp:sdk-jvm:0.1.0`.
+
+## Initialising
+
+A JVM app tells the SDK two things it can not find out by itself: the directory to keep its files in, and the app's
+version. Without them the SDK uses `.countly-kmp` in the user's home directory and reports version `1.0`.
+
+```kotlin
+val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+    .setStorageDirectory(System.getProperty("user.home") + "/.example-app/countly")
+    .setApplicationVersion("1.4.0")
+val countly = Countly.sharedInstance().init(config)
+
+countly.onStart()
+// ... the app is in use
+countly.onStop()
+```
+
+## The app's lifecycle
+
+Nothing on the JVM tells the SDK when the app is in use, so the app does. Call `onStart()` when the app comes to the
+foreground, such as when its window gains focus, and `onStop()` when it leaves it. The calls come in pairs: the app is
+in the foreground from the first `onStart()` until the `onStop()` that balances every `onStart()` before it, and an
+`onStop()` without an `onStart()` is ignored.
+
+A session begins with the first `onStart()` and ends with the balancing `onStop()`. A process without a foreground,
+such as a server, turns on manual session control and begins and ends its sessions itself:
+
+```kotlin
+val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+    .setStorageDirectory("/var/lib/example-service/countly")
+    .enableManualSessionControl()
+val countly = Countly.sharedInstance().init(config)
+
+countly.sessions().beginSession()
+```
+
+## Device metrics
+
+The SDK reads the operating system and its version, the CPU architecture, the locale, the time zone, the memory and
+disk space and, when the JVM has a display, the screen resolution. It never opens a window to read them, so it also
+runs on a headless JVM. A JVM can not tell the device's model or manufacturer; give them, or replace any other metric,
+with a metric provider:
+
+```kotlin
+val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+    .setMetricProvider(object : MetricProvider {
+        override fun getDevice(): String = "Example Workstation"
+        override fun getManufacturer(): String = "Example Computers"
+    })
+Countly.sharedInstance().init(config)
+```
+
+## What the SDK does on the JVM
+
+- **Storage**: each SDK instance keeps its data in a properties file of its own in the storage directory.
+- **Exit**: on its first init the SDK registers a shutdown hook. When the JVM exits, the hook writes what the SDK holds
+  in memory to its files. It sends nothing: requests still queued are sent after the app's next init.
+- **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports uncaught exceptions through the default
+  uncaught exception handler and then hands them on to the handler that was in place before it. With no handler in
+  place before it, the exception is printed as the JVM prints it. `enableRecordAllThreadsWithCrash()` adds every
+  thread's stack trace to a crash report.
+- **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the JVM's start until the app is
+  loaded.
+- **Views**: the app records its views through `Countly.sharedInstance().views()`; automatic view tracking is not
+  available on the JVM.
+- **Networking**: requests go through Ktor with the OkHttp engine. Certificate and public key pinning
+  (`enableCertificatePinning`, `enablePublicKeyPinning`) check the server's certificate after the JVM's own checks.
+
+Next: [Kotlin additions](kotlin-additions.md), [differences from the Android SDK](differences-from-android-sdk.md).

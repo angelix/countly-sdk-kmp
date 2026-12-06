@@ -1,5 +1,5 @@
 // Build script for the Countly Kotlin Multiplatform SDK library: its Android, JVM and iOS targets,
-// source sets and dependencies, public ABI validation and API documentation.
+// source sets and dependencies, public ABI validation, API documentation and publishing.
 
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
@@ -10,7 +10,12 @@ plugins {
     alias(libs.plugins.kotlinxSerialization)
     alias(libs.plugins.dokka)
     alias(libs.plugins.atomicfu)
+    `maven-publish`
 }
+
+// The coordinates the library is published under: ly.count.kmp:sdk, with a variant per target.
+group = "ly.count.kmp"
+version = "0.1.0"
 
 kotlin {
     jvmToolchain(libs.versions.jvm.toolchain.get().toInt())
@@ -109,4 +114,27 @@ kotlin {
 // JVM tests run without a display, as on a server, so they never open the desktop's graphics.
 tasks.named<Test>("jvmTest") {
     systemProperty("java.awt.headless", "true")
+    // DocumentationSnippetsTest reads the documentation and the sample files of every test source set, so a change to
+    // them runs the JVM tests again instead of reusing their last result.
+    inputs.files(
+        rootProject.file("README.md"),
+        fileTree(rootProject.file("docs")) { include("*.md") },
+        fileTree("src") { include("*Test/**/ReadmeSamples*.kt") },
+    ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documentation")
+}
+
+// The API reference documents every public declaration: an undocumented one is a warning, and a warning fails it.
+dokka {
+    dokkaPublications.html {
+        failOnWarning.set(true)
+    }
+    dokkaSourceSets.configureEach {
+        reportUndocumented.set(true)
+    }
+    // Dokka refuses a directory shared by two source sets, and jvmAndAndroidMain is compiled into both the JVM and the
+    // Android targets. It declares nothing public, so the JVM source set alone analyses it.
+    dokkaSourceSets.named("androidMain") {
+        val sharedWithJvm = file("src/jvmAndAndroidMain/kotlin")
+        sourceRoots.setFrom(kotlin.sourceSets.getByName("androidMain").kotlin.sourceDirectories.filter { it != sharedWithJvm })
+    }
 }
