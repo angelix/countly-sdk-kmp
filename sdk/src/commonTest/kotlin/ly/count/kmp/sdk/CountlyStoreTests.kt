@@ -390,6 +390,55 @@ class CountlyStoreTests {
         assertContentEquals(arrayOf(requestEntries[0], requestEntries[1]), store.getRequests())
     }
 
+    /** A request being sent that an update rewrites in its place is removed as the update left it. */
+    @Test
+    fun removeSentRequest_rewrittenInItsPlace_removesTheRewrite() {
+        store.addRequest("a=1", false)
+        store.addRequest("b=1", false)
+        assertTrue(store.markRequestBeingSent("a=1"))
+
+        store.updateRequests { requests -> requests.map { it.replace("=1", "=2") } }
+        store.removeSentRequest("a=1")
+
+        assertContentEquals(arrayOf("b=2"), store.getRequests())
+    }
+
+    /** An update that leaves out a request before the one being sent does not move the removal to another request. */
+    @Test
+    fun removeSentRequest_anEarlierRequestLeftOut_removesTheRequestItself() {
+        store.addRequest("a=1", false)
+        store.addRequest("b=1", false)
+        store.addRequest("c=1", false)
+        assertTrue(store.markRequestBeingSent("b=1"))
+
+        store.updateRequests { requests -> requests.filter { it != "a=1" } }
+        store.removeSentRequest("b=1")
+
+        assertContentEquals(arrayOf("c=1"), store.getRequests())
+    }
+
+    /** A request being sent that an update leaves out is gone, and its removal removes nothing else. */
+    @Test
+    fun removeSentRequest_leftOut_removesNothingElse() {
+        store.addRequest("a=1", false)
+        store.addRequest("b=1", false)
+        assertTrue(store.markRequestBeingSent("a=1"))
+
+        store.updateRequests { requests -> requests.filter { it != "a=1" } }
+        store.addRequest("a=1", false)
+        store.removeSentRequest("a=1")
+
+        assertContentEquals(arrayOf("b=1", "a=1"), store.getRequests())
+    }
+
+    /** A request the queue no longer holds can not be marked as being sent. */
+    @Test
+    fun markRequestBeingSent_notQueued_isRefused() {
+        store.addRequest("a=1", false)
+
+        assertFalse(store.markRequestBeingSent("b=1"))
+    }
+
     /**
      * Validating that 'replaceRequests' and 'replaceRequestList' work as intended
      */

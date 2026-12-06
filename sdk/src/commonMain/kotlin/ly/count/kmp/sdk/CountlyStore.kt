@@ -25,6 +25,14 @@ internal class SharedStoreState {
 
     /** In explicit storage mode, whether [esCache] holds queue changes not yet written to storage. Guarded by [lock]. */
     var esDirtyFlag = false
+
+    /** The request a processor over the storage is sending, while it is on its way. Guarded by [lock]. */
+    var requestOnItsWay: RequestOnItsWay? = null
+}
+
+/** A request being sent: as the processor read it, and as the queue holds it now, null when the queue left it out. */
+internal class RequestOnItsWay(val read: String) {
+    var queued: String? = read
 }
 
 /** The version of the stored data's layout that this SDK writes. */
@@ -332,9 +340,44 @@ internal class CountlyStore(
 
     override fun updateRequests(update: (List<String>) -> List<String>?) = timed("CountlyStore_updateRequests") {
         synchronized(lock) {
-            val updated = update(getRequests().asList())
+            val requests = getRequests().asList()
+            val updated = update(requests)
             if (updated != null) {
+                shared.requestOnItsWay?.let { onItsWay -> onItsWay.queued = onItsWay.queued?.let { rewritten(it, requests, updated) } }
                 replaceRequestList(updated)
+            }
+        }
+    }
+
+    /**
+     * What [request], one of [before], is in [after], which an update made of them by rewriting each request in its
+     * place or by leaving some out unchanged. Null when the update left it out, or [before] did not hold it.
+     */
+    private fun rewritten(request: String, before: List<String>, after: List<String>): String? {
+        val at = before.indexOf(request)
+        return when {
+            at < 0 -> null
+            after.size == before.size -> after[at]
+            else -> request.takeIf { it in after }
+        }
+    }
+
+    override fun markRequestBeingSent(requestStr: String): Boolean = synchronized(lock) {
+        val queued = requestStr in getRequests()
+        if (queued) {
+            shared.requestOnItsWay = RequestOnItsWay(requestStr)
+        }
+        queued
+    }
+
+    override fun removeSentRequest(requestStr: String) {
+        synchronized(lock) {
+            val onItsWay = shared.requestOnItsWay
+            if (onItsWay != null && onItsWay.read == requestStr) {
+                shared.requestOnItsWay = null
+                onItsWay.queued?.let { removeRequest(it) }
+            } else {
+                removeRequest(requestStr)
             }
         }
     }

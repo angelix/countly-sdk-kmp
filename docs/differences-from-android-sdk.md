@@ -122,7 +122,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   Android SDK downloads them twice, and calls the download callbacks twice.
 - **Rewriting the stored requests.** Overwriting or erasing the app keys of the stored requests, and putting the
   device ID in place of the temporary one, read and write the queue as one step, so a request sent and removed in
-  between is not written back and sent again. The Android SDK reads and writes the queue apart.
+  between is not written back and sent again. The Android SDK reads and writes the queue apart. A request on its way
+  while the app keys are overwritten is removed as the queue holds it after the answer, so it is not sent again to
+  the app of the current key; the Android SDK leaves the rewritten copy in the queue.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every
   other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
   as another ID, or the request's other parameters wrong.

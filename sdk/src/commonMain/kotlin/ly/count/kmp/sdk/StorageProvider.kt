@@ -35,8 +35,22 @@ internal interface StorageProvider {
     /**
      * Replaces the request queue with what [update] makes of the stored requests, with no other change to the queue
      * in between, so a request removed once sent is not written back. A null from [update] leaves the queue as it is.
+     * [update] either rewrites each request in its place or leaves some out unchanged, so the request being sent is
+     * followed through it.
      */
     fun updateRequests(update: (List<String>) -> List<String>?)
+
+    /**
+     * Marks [requestStr], the request at the head of the queue as it was read, as the one being sent, so a rewrite of
+     * the queue while it is on its way is followed. False when the queue no longer holds it.
+     */
+    fun markRequestBeingSent(requestStr: String): Boolean
+
+    /**
+     * Removes [requestStr], a request that was sent, as the queue holds it now: when it is the request marked as being
+     * sent, what a rewrite of the queue made of it.
+     */
+    fun removeSentRequest(requestStr: String)
 
     /** Removes the queued events equal to any of [eventsToRemove]. */
     fun removeEvents(eventsToRemove: List<Event>)

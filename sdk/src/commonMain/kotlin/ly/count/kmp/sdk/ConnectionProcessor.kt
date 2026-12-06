@@ -318,6 +318,10 @@ internal class ConnectionProcessor(
 
             // get first request in a separate variable to modify and keep the original intact
             val originalRequest = storedRequests[0]
+            //a rewrite of the queue since it was read leaves the request read out of date: the queue is read again
+            if (!storageProvider.markRequestBeingSent(originalRequest)) {
+                continue
+            }
             var requestData = originalRequest
 
             //lines logged while sending a log batch are not gathered, or every tick would upload a batch about the last one
@@ -404,7 +408,7 @@ internal class ConnectionProcessor(
 
                         // successfully submitted event data to Count.ly server, so remove
                         // this one from the stored events collection
-                        storageProvider.removeRequest(originalRequest)
+                        storageProvider.removeSentRequest(originalRequest)
 
                         if (configProvider.getBOMEnabled() && backoff(responseTime, storedRequestCount - 1, requestData)) {
                             backoffCallback()
@@ -457,7 +461,7 @@ internal class ConnectionProcessor(
                 }
 
                 //remove stored data
-                storageProvider.removeRequest(originalRequest)
+                storageProvider.removeSentRequest(originalRequest)
             }
 
             pcc?.TrackCounterTimeNs("ConnectionProcessorRun_10_NetworkWholeQueue", UtilsTime.getNanoTime() - pccTsStartWholeQueue)

@@ -374,6 +374,31 @@ class ChangeServerUrlAndAppKeyTests {
         countly.halt()
     }
 
+    /**
+     * "overwriteAppKeys" while a request of the old key is on its way gives the stored copy the new key; the answer to
+     * the request removes that copy, so the request reaches only the old key's app, once.
+     */
+    @Test
+    fun overwriteAppKeys_whileARequestIsOnItsWay_theRequestIsSentOnce() = runCountlyTest {
+        val server = server()
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.isMarker("on_its_way")) gate.await() }
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, server))
+        addMarker(countly, "on_its_way")
+        runCurrent()
+
+        countly.requestQueue().changeAppKey(newAppKey)
+        countly.requestQueue().overwriteAppKeys()
+        gate.complete(Unit)
+        runCurrent()
+        countly.requestQueue().attemptToSendStoredRequests()
+        runCurrent()
+
+        assertEquals(listOf(TestUtils.commonAppKey), server.received.filter { it.isMarker("on_its_way") }.map { it.params["app_key"] })
+        assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        countly.halt()
+    }
+
     /** After the change, the new app gets the consent state, and its behavior settings are fetched, with the new key. */
     @Test
     fun changeAppKey_catchesTheNewAppUp() = runCountlyTest {
