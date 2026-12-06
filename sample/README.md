@@ -35,8 +35,8 @@ The server needs Docker. From the repository's root:
 docker compose -f sample/server/docker-compose.yml up -d
 ```
 
-The dashboard is at <http://localhost:8080> once its containers are up, a minute or two at the first start. On the
-first visit:
+The dashboard is at <http://localhost:8080> once its containers are up, a minute or two at the first start. The
+server answers this computer only; a phone needs it open to the network, as its section shows. On the first visit:
 
 1. Create the admin account the dashboard asks for.
 2. Create an application. **Management > Applications** shows its **App Key**, which the sample needs.
@@ -77,9 +77,16 @@ and without it every request to a server on your network times out.
 
 ### Android phone over the local network
 
+Open the server to your network: until you finish the dashboard's first-run setup, anyone on the network can create
+its admin account.
+
+```shell
+SAMPLE_SERVER_LISTEN_ADDRESS=0.0.0.0 docker compose -f sample/server/docker-compose.yml up -d
+```
+
 Install the same way, with the phone on the same network as your computer, and set the server URL to your computer's
 address on that network, such as `http://192.168.1.20:8080`. The sample allows plain `http`, which a real app should
-not.
+not. Running `docker compose -f sample/server/docker-compose.yml up -d` again closes the server to the network.
 
 ### iOS simulator
 
@@ -94,8 +101,9 @@ open iosApp.xcodeproj
 Run the `iosApp` scheme on a simulator. Its build runs Gradle to compile the shared Kotlin code into the `Shared`
 framework. The server URL starts as `http://localhost:8080`, which the simulator shares with your computer.
 
-To run on an iPhone, choose your team under the target's **Signing & Capabilities**, and set the server URL to your
-computer's address on the network, as on an Android phone. iOS asks once for access to the local network.
+To run on an iPhone, open the server to your network and set the server URL to your computer's address on it, as on
+an Android phone, and choose your team under the target's **Signing & Capabilities**. iOS asks once for access to the
+local network.
 
 ## Launch options
 
@@ -112,8 +120,9 @@ at once. The values it is given replace what Setup holds.
 # Desktop
 ./gradlew -p sample :desktopApp:run --args="--server http://localhost:8080 --app-key YOUR_APP_KEY --autorun"
 
-# Android: the options are the extras server, appKey and autorun
-adb shell am start -n ly.count.kmp.sample/.android.MainActivity \
+# Android: the options are the extras server, appKey and autorun; -S stops the app first, as it reads them
+# only when it starts
+adb shell am start -S -n ly.count.kmp.sample/.android.MainActivity \
     --es server http://10.0.2.2:8080 --es appKey YOUR_APP_KEY --ez autorun true
 
 # iOS simulator, once the app is installed
