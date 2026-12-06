@@ -88,6 +88,15 @@ abstract interface ly.count.kmp.sdk/MetricProvider { // ly.count.kmp.sdk/MetricP
 
 abstract class ly.count.kmp.sdk/ModuleBase // ly.count.kmp.sdk/ModuleBase|null[0]
 
+final class ly.count.kmp.sdk/ConfigApm { // ly.count.kmp.sdk/ConfigApm|null[0]
+    constructor <init>() // ly.count.kmp.sdk/ConfigApm.<init>|<init>(){}[0]
+
+    final fun enableAppStartTimeTracking(): ly.count.kmp.sdk/ConfigApm // ly.count.kmp.sdk/ConfigApm.enableAppStartTimeTracking|enableAppStartTimeTracking(){}[0]
+    final fun enableForegroundBackgroundTracking(): ly.count.kmp.sdk/ConfigApm // ly.count.kmp.sdk/ConfigApm.enableForegroundBackgroundTracking|enableForegroundBackgroundTracking(){}[0]
+    final fun enableManualAppLoadedTrigger(): ly.count.kmp.sdk/ConfigApm // ly.count.kmp.sdk/ConfigApm.enableManualAppLoadedTrigger|enableManualAppLoadedTrigger(){}[0]
+    final fun setAppStartTimestampOverride(kotlin/Long): ly.count.kmp.sdk/ConfigApm // ly.count.kmp.sdk/ConfigApm.setAppStartTimestampOverride|setAppStartTimestampOverride(kotlin.Long){}[0]
+}
+
 final class ly.count.kmp.sdk/ConfigCrashes { // ly.count.kmp.sdk/ConfigCrashes|null[0]
     constructor <init>() // ly.count.kmp.sdk/ConfigCrashes.<init>|<init>(){}[0]
 
@@ -131,6 +140,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
         final fun <get-COUNTLY_SDK_VERSION_STRING>(): kotlin/String // ly.count.kmp.sdk/Countly.COUNTLY_SDK_VERSION_STRING.<get-COUNTLY_SDK_VERSION_STRING>|<get-COUNTLY_SDK_VERSION_STRING>(){}[0]
         final fun <set-COUNTLY_SDK_VERSION_STRING>(kotlin/String) // ly.count.kmp.sdk/Countly.COUNTLY_SDK_VERSION_STRING.<set-COUNTLY_SDK_VERSION_STRING>|<set-COUNTLY_SDK_VERSION_STRING>(kotlin.String){}[0]
 
+    final fun apm(): ly.count.kmp.sdk/ModuleAPM.Apm // ly.count.kmp.sdk/Countly.apm|apm(){}[0]
     final fun consent(): ly.count.kmp.sdk/ModuleConsent.Consent // ly.count.kmp.sdk/Countly.consent|consent(){}[0]
     final fun crashes(): ly.count.kmp.sdk/ModuleCrash.Crashes // ly.count.kmp.sdk/Countly.crashes|crashes(){}[0]
     final fun deviceId(): ly.count.kmp.sdk/ModuleDeviceId.DeviceId // ly.count.kmp.sdk/Countly.deviceId|deviceId(){}[0]
@@ -275,6 +285,19 @@ final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/LogMessage.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/LogMessage.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ly.count.kmp.sdk/LogMessage.toString|toString(){}[0]
+}
+
+final class ly.count.kmp.sdk/ModuleAPM : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleAPM|null[0]
+    final inner class Apm { // ly.count.kmp.sdk/ModuleAPM.Apm|null[0]
+        final fun cancelAllTraces() // ly.count.kmp.sdk/ModuleAPM.Apm.cancelAllTraces|cancelAllTraces(){}[0]
+        final fun cancelTrace(kotlin/String?) // ly.count.kmp.sdk/ModuleAPM.Apm.cancelTrace|cancelTrace(kotlin.String?){}[0]
+        final fun endNetworkRequest(kotlin/String?, kotlin/String?, kotlin/Int, kotlin/Int, kotlin/Int) // ly.count.kmp.sdk/ModuleAPM.Apm.endNetworkRequest|endNetworkRequest(kotlin.String?;kotlin.String?;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+        final fun endTrace(kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin/Int?>?) // ly.count.kmp.sdk/ModuleAPM.Apm.endTrace|endTrace(kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.Int?>?){}[0]
+        final fun recordNetworkTrace(kotlin/String?, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Long, kotlin/Long) // ly.count.kmp.sdk/ModuleAPM.Apm.recordNetworkTrace|recordNetworkTrace(kotlin.String?;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Long){}[0]
+        final fun setAppIsLoaded() // ly.count.kmp.sdk/ModuleAPM.Apm.setAppIsLoaded|setAppIsLoaded(){}[0]
+        final fun startNetworkRequest(kotlin/String?, kotlin/String?) // ly.count.kmp.sdk/ModuleAPM.Apm.startNetworkRequest|startNetworkRequest(kotlin.String?;kotlin.String?){}[0]
+        final fun startTrace(kotlin/String?) // ly.count.kmp.sdk/ModuleAPM.Apm.startTrace|startTrace(kotlin.String?){}[0]
+    }
 }
 
 final class ly.count.kmp.sdk/ModuleConsent : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleConsent|null[0]
@@ -528,6 +551,8 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     constructor <init>() // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(){}[0]
     constructor <init>(kotlin/String, kotlin/String) // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(kotlin.String;kotlin.String){}[0]
 
+    final val apm // ly.count.kmp.sdk/CountlyConfig.apm|{}apm[0]
+        final fun <get-apm>(): ly.count.kmp.sdk/ConfigApm // ly.count.kmp.sdk/CountlyConfig.apm.<get-apm>|<get-apm>(){}[0]
     final val crashes // ly.count.kmp.sdk/CountlyConfig.crashes|{}crashes[0]
         final fun <get-crashes>(): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/CountlyConfig.crashes.<get-crashes>|<get-crashes>(){}[0]
     final val experimental // ly.count.kmp.sdk/CountlyConfig.experimental|{}experimental[0]

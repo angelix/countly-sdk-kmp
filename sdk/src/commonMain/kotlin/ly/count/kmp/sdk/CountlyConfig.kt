@@ -775,6 +775,11 @@ public open class CountlyConfig() {
     public val crashes: ConfigCrashes = ConfigCrashes()
 
     /**
+     * APM configuration interface to be used with CountlyConfig
+     */
+    public val apm: ConfigApm = ConfigApm()
+
+    /**
      * Experimental configuration interface to be used with CountlyConfig
      *
      * This is an EXPERIMENTAL feature, and it can have breaking changes.

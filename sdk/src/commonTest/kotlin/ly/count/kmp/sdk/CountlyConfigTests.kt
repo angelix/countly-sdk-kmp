@@ -88,6 +88,10 @@ class CountlyConfigTests {
             .enrollABOnRCDownload()
             .enableRemoteConfigValueCaching()
             .RemoteConfigRegisterGlobalCallback(rcc2)
+        config.apm.enableAppStartTimeTracking()
+        config.apm.setAppStartTimestampOverride(123L)
+        config.apm.enableManualAppLoadedTrigger()
+        config.apm.enableForegroundBackgroundTracking()
 
         assertSame(config, returned)
         assertEquals(s[0], config.serverURL)
@@ -141,6 +145,10 @@ class CountlyConfigTests {
         assertTrue(config.enableAutoEnrollFlag)
         assertTrue(config.enableRemoteConfigValueCaching)
         assertEquals(listOf(rcc2), config.remoteConfigGlobalCallbackList)
+        assertTrue(config.apm.trackAppStartTime)
+        assertEquals(123L, config.apm.appStartTimestampOverride)
+        assertTrue(config.apm.appLoadedManualTrigger)
+        assertTrue(config.apm.trackForegroundBackground)
     }
 
     @Test
@@ -305,6 +313,10 @@ class CountlyConfigTests {
         assertFalse(config.enableAutoEnrollFlag)
         assertFalse(config.enableRemoteConfigValueCaching)
         assertTrue(config.remoteConfigGlobalCallbackList.isEmpty())
+        assertFalse(config.apm.trackAppStartTime)
+        assertNull(config.apm.appStartTimestampOverride)
+        assertFalse(config.apm.appLoadedManualTrigger)
+        assertFalse(config.apm.trackForegroundBackground)
         assertNull(config.safeViewIDGenerator)
         assertNull(config.orientationOverride)
         assertNull(config.storageProvider)

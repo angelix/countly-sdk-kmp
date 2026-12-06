@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class ModuleBaseTests {
     /**
      * Init adds the configuration, request queue, consent, device ID, crash, events, user profile, views, sessions,
-     * remote config, connection test and health check modules, in that order.
+     * remote config, APM, connection test and health check modules, in that order.
      */
     @Test
     fun checkup() = runCountlyTest {
@@ -29,6 +29,7 @@ class ModuleBaseTests {
                 countly.moduleViews,
                 countly.moduleSessions,
                 countly.moduleRemoteConfig,
+                countly.moduleAPM,
                 countly.moduleConnectionTest,
                 countly.moduleHealthCheck,
             ),
@@ -48,7 +49,7 @@ class ModuleBaseTests {
         countly.init(config)
         assertSame(recording, countly.modules.last())
         assertSame<ModuleBase?>(countly.moduleHealthCheck, countly.modules[countly.modules.size - 2])
-        assertEquals(13, countly.modules.size)
+        assertEquals(14, countly.modules.size)
         assertEquals(listOf("initFinished"), recording.calls)
 
         countly.halt()

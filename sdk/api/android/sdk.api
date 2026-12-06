@@ -1,3 +1,11 @@
+public final class ly/count/kmp/sdk/ConfigApm {
+	public fun <init> ()V
+	public final fun enableAppStartTimeTracking ()Lly/count/kmp/sdk/ConfigApm;
+	public final fun enableForegroundBackgroundTracking ()Lly/count/kmp/sdk/ConfigApm;
+	public final fun enableManualAppLoadedTrigger ()Lly/count/kmp/sdk/ConfigApm;
+	public final fun setAppStartTimestampOverride (J)Lly/count/kmp/sdk/ConfigApm;
+}
+
 public final class ly/count/kmp/sdk/ConfigCrashes {
 	public fun <init> ()V
 	public final fun enableCrashReporting ()Lly/count/kmp/sdk/ConfigCrashes;
@@ -26,6 +34,7 @@ public final class ly/count/kmp/sdk/ConfigSdkInternalLimits {
 public final class ly/count/kmp/sdk/Countly {
 	public static final field Companion Lly/count/kmp/sdk/Countly$Companion;
 	public static final field DEFAULT_NAME Ljava/lang/String;
+	public final fun apm ()Lly/count/kmp/sdk/ModuleAPM$Apm;
 	public final fun consent ()Lly/count/kmp/sdk/ModuleConsent$Consent;
 	public final fun crashes ()Lly/count/kmp/sdk/ModuleCrash$Crashes;
 	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
@@ -104,6 +113,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun enableRequestCompression ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableTemporaryDeviceIdMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enrollABOnRCDownload ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun getApm ()Lly/count/kmp/sdk/ConfigApm;
 	public final fun getCrashes ()Lly/count/kmp/sdk/ConfigCrashes;
 	public final fun getExperimental ()Lly/count/kmp/sdk/ConfigExperimental;
 	public final fun getSdkInternalLimits ()Lly/count/kmp/sdk/ConfigSdkInternalLimits;
@@ -264,6 +274,20 @@ public abstract interface class ly/count/kmp/sdk/MetricProvider {
 	public fun isMuted ()Ljava/lang/String;
 	public fun isOnline ()Ljava/lang/String;
 	public fun isRooted ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/ModuleAPM : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleAPM$Apm {
+	public final fun cancelAllTraces ()V
+	public final fun cancelTrace (Ljava/lang/String;)V
+	public final fun endNetworkRequest (Ljava/lang/String;Ljava/lang/String;III)V
+	public final fun endTrace (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun recordNetworkTrace (Ljava/lang/String;IIIJJ)V
+	public final fun setAppIsLoaded ()V
+	public final fun startNetworkRequest (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun startTrace (Ljava/lang/String;)V
 }
 
 public abstract class ly/count/kmp/sdk/ModuleBase {

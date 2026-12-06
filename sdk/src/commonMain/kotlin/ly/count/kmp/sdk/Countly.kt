@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlin.concurrent.Volatile
 import kotlin.math.max
+import kotlin.time.Clock
 
 /**
  * An instance of the Countly SDK. Get the shared instance with [sharedInstance], or a named one with [instance],
@@ -83,6 +84,9 @@ public class Countly internal constructor() {
 
     @Volatile
     internal var moduleRemoteConfig: ModuleRemoteConfig? = null
+
+    @Volatile
+    internal var moduleAPM: ModuleAPM? = null
 
     @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
@@ -395,6 +399,7 @@ public class Countly internal constructor() {
         val viewsModule = ModuleViews(this, config)
         val sessionsModule = ModuleSessions(this, config)
         val remoteConfigModule = ModuleRemoteConfig(this, config)
+        val apmModule = ModuleAPM(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
@@ -406,6 +411,7 @@ public class Countly internal constructor() {
         moduleViews = viewsModule
         moduleSessions = sessionsModule
         moduleRemoteConfig = remoteConfigModule
+        moduleAPM = apmModule
         moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
@@ -420,6 +426,7 @@ public class Countly internal constructor() {
             viewsModule,
             sessionsModule,
             remoteConfigModule,
+            apmModule,
             connectionTestModule,
             healthCheckModule,
             config.testModuleListener,
@@ -1048,6 +1055,7 @@ public class Countly internal constructor() {
         moduleViews = null
         moduleSessions = null
         moduleRemoteConfig = null
+        moduleAPM = null
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
@@ -1231,6 +1239,22 @@ public class Countly internal constructor() {
     }
 
     /**
+     * Performance monitoring: custom traces, network request traces, and the moment the app finished loading for the
+     * app start time.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun apm(): ModuleAPM.Apm {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing apm")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing apm")
+        }
+
+        return moduleAPM!!.apmInterface
+    }
+
+    /**
      * The events: custom events, past events and timed events.
      *
      * @throws IllegalStateException before [init]
@@ -1336,6 +1360,13 @@ public class Countly internal constructor() {
         internal const val maxBreadcrumbCountDefault = 100
         internal const val maxStackTraceLinesPerThreadDefault = 30
         internal const val maxStackTraceLineLengthDefault = 200
+
+        /**
+         * When this class was loaded, as a unix timestamp in milliseconds: the time the app start is measured from
+         * where the platform cannot tell when the app's process started. Read from the system clock, which the
+         * SDK's own time source does not replace.
+         */
+        internal val applicationStart: Long = Clock.System.now().toEpochMilliseconds()
 
         private val registryLock = SynchronizedObject()
 
