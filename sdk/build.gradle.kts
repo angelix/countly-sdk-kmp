@@ -74,8 +74,9 @@ kotlin {
         jvmTest { kotlin.srcDir("src/jvmAndAndroidTest/kotlin") }
 
         commonMain.dependencies {
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.serialization.json)
+            // The SDK's API has their types, its flows and JSON objects, so apps compile against them.
+            api(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.serialization.json)
             implementation(libs.multiplatform.settings)
             implementation(libs.okio)
             implementation(libs.kotlinx.datetime)
