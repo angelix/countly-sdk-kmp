@@ -1097,6 +1097,18 @@ public class Countly internal constructor() {
         }
     }
 
+    /**
+     * In explicit storage mode, writes the caches of [store] once its torn down instance's processor has ended, unless
+     * another instance uses the storage: the request sent after the teardown wrote the caches is gone from storage too.
+     */
+    private fun writeCachesAfterTheLastRequest(store: CountlyStore?) {
+        try {
+            store?.esWriteCacheToStorageWhenUnused()
+        } catch (t: Throwable) {
+            L.w("[Countly] tearDown, failed to persist the explicit storage mode caches after the last request, [$t]")
+        }
+    }
+
     private fun tearDown(clearStoredData: Boolean) = synchronized(lock) {
         //lifecycle reports from now on no longer reach this instance, and the dispatcher no longer holds it
         CountlyLifecycleDispatcher.deregister(this)
@@ -1120,13 +1132,21 @@ public class Countly internal constructor() {
         val store = countlyStore
         val clearStore = clearStoredData && store != null
 
+        store?.endUse()
         connectionQueue?.let { queue ->
-            //nothing persists a late processor's removals in explicit storage mode, so it stops and the next init sends the rest
+            //in explicit storage mode a late processor's removals reach storage only when it has ended, so it stops after
+            //the request on its way, and the next init sends the rest
             if (config?.explicitStorageModeEnabled == true) {
                 queue.stopProcessor()
             }
             queue.tearDown()
-            connectionQueueRelease?.let { queue.releaseWhenProcessorEnds(it) }
+            val release = connectionQueueRelease
+            queue.releaseWhenProcessorEnds {
+                if (!clearStoredData) {
+                    writeCachesAfterTheLastRequest(store)
+                }
+                release?.invoke()
+            }
         }
         connectionQueue = null
         connectionQueueRelease = null

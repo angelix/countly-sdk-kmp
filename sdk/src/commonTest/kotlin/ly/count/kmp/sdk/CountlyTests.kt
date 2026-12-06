@@ -541,6 +541,89 @@ class CountlyTests {
         countly.halt()
     }
 
+    /**
+     * In explicit storage mode, a request on its way at a stop is gone from storage once it was answered, though no
+     * instance is there to be told to write the caches: the app's next launch does not send it again.
+     */
+    @Test
+    fun testStop_explicitStorageMode_requestAnsweredAfterTheStopIsGoneFromStorage() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.stop()
+        assertEquals(1, requestsANextLaunchFinds(config, "n=on_its_way"))
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, server.received.count { it.params["n"] == "on_its_way" })
+        assertEquals(0, requestsANextLaunchFinds(config, "n=on_its_way"))
+    }
+
+    /**
+     * The same when the storage's next instance was stopped as well before the answer: its stop wrote the caches while
+     * the request was still on its way.
+     */
+    @Test
+    fun testStop_explicitStorageMode_requestAnsweredAfterTheNextInstanceStoppedIsGoneFromStorage() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val next = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        next.storageOverride = config.storageOverride
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+        countly.stop()
+        countly.init(next)
+
+        countly.stop()
+        assertEquals(1, requestsANextLaunchFinds(config, "n=on_its_way"))
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, server.received.count { it.params["n"] == "on_its_way" })
+        assertEquals(0, requestsANextLaunchFinds(config, "n=on_its_way"))
+    }
+
+    /**
+     * While the storage's next instance runs in explicit storage mode, the answer to a request on its way at the stop
+     * writes nothing: that instance's app says when its caches are written, and its next write takes the request out.
+     */
+    @Test
+    fun testStop_explicitStorageMode_requestAnsweredWhileTheNextInstanceRunsIsWrittenWhenItsAppSays() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way" || it.params["n"] == "held_by_the_next") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val next = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        next.storageOverride = config.storageOverride
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+        countly.stop()
+        countly.init(next)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "held_by_the_next"))
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, requestsANextLaunchFinds(config, "n=on_its_way"))
+        assertEquals(0, requestsANextLaunchFinds(config, "n=held_by_the_next"))
+        countly.requestQueue().esWriteCachesToPersistence()
+
+        assertEquals(0, requestsANextLaunchFinds(config, "n=on_its_way"))
+        countly.halt()
+    }
+
+    /** How many requests holding [text] an instance of the app's next launch reads from the storage of [config]. */
+    private fun requestsANextLaunchFinds(config: CountlyConfig, text: String): Int =
+        CountlyStore(config.storageOverride!!, ModuleLog()).getRequests().count { text in it }
+
     /** In explicit storage mode, stop writes the requests held in memory to storage, so a later init has them. */
     @Test
     fun testStop_explicitStorageModeWritesTheCaches() = runCountlyTest {

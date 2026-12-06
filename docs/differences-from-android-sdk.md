@@ -68,7 +68,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   push, a broadcast or a job, and the user opened the app later. The Android SDK records the whole time between, which
   can be hours.
 - **Stop and a later init.** A request on its way when the instance stops is sent once, in explicit storage mode too:
-  the next `init` starts sending after it.
+  the next `init` starts sending after it, and when no instance uses the storage at its answer, the caches are written
+  once more, so the app's next launch does not find it in storage.
 - **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
   on with `setLoggingEnabled` before `init`.
 - **Pinning with an http server URL.** With certificate or public key pins the SDK sends nothing over http, as

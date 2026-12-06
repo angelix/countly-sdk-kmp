@@ -32,6 +32,9 @@ internal class SharedStoreState {
     /** In explicit storage mode, whether [esCache] holds queue changes not yet written to storage. Guarded by [lock]. */
     var esDirtyFlag = false
 
+    /** How many of the stores over the storage an instance still uses ([CountlyStore.endUse]). Guarded by [lock]. */
+    var storesInUse = 0
+
     /** The request a processor over the storage is sending, while it is on its way. Guarded by [lock]. */
     var requestOnItsWay: RequestOnItsWay? = null
 }
@@ -95,8 +98,12 @@ internal class CountlyStore(
     /** Whether [erase] emptied the storage, after which this store writes nothing. */
     private var erased = false
 
+    /** Whether the store's instance stopped or halted ([endUse]). Guarded by [lock]. */
+    private var useEnded = false
+
     init {
         synchronized(lock) {
+            shared.storesInUse++
             if (shared.explicitStorageMode != explicitStorageMode) {
                 //storage gets what a store leaving the mode still held in the cache, and one entering it reads storage
                 if (shared.explicitStorageMode) {
@@ -205,6 +212,32 @@ internal class CountlyStore(
             }
             //signal the caller about the write that was potentially done
             callback?.WriteToStorageFinished(writePerformed)
+        }
+    }
+
+    /**
+     * Tells the store that its instance stopped or halted. A processor the instance started may still take the request
+     * it is sending out of the queue through this store.
+     */
+    fun endUse() {
+        synchronized(lock) {
+            if (!useEnded) {
+                useEnded = true
+                shared.storesInUse--
+            }
+        }
+    }
+
+    /**
+     * Writes the explicit storage cache when no instance uses a store over the storage any more: a stopped instance's
+     * processor took the request it sent after the stop out of the queue, and no instance is left to be told to write
+     * that. While an instance uses the storage, its app says when the caches are written.
+     */
+    fun esWriteCacheToStorageWhenUnused() {
+        synchronized(lock) {
+            if (shared.storesInUse == 0) {
+                esWriteCacheToStorage(null)
+            }
         }
     }
 
