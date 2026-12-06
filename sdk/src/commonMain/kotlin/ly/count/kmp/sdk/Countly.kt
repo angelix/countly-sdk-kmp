@@ -804,6 +804,9 @@ public class Countly internal constructor() {
     /**
      * Hears that [screen] stopped; [registration] is the joining the dispatcher counted the stop for. A stop counted for
      * an earlier joining is left out only of an exact count, which started from the dispatcher's and holds it already.
+     * A count that is not exact can not tell whose stop that is, and takes it as the last screen's: left out, the
+     * foreground would never end. When it is the stop of a screen that another one replaced already, the foreground
+     * ends with that screen up, until the next screen starts.
      */
     internal fun dispatchScreenStopped(screen: AppScreen?, registration: Any? = lifecycleRegistration) = synchronized(lock) {
         if (!sdkIsInitialised || (startedScreenCountExact && registration !== lifecycleRegistration)) {
