@@ -259,6 +259,12 @@ fun CoroutineScope.observeCountly() {
 
 [Kotlin additions](docs/kotlin-additions.md) lists them all.
 
+## Sample app
+
+[`sample`](sample/README.md) holds an Android, an iOS and a desktop app that share one Compose Multiplatform screen,
+with a section for each feature of the SDK, and a local Countly server to report to. The sample builds the SDK from
+this repository.
+
 ## Documentation
 
 - Getting started on [Android](docs/getting-started-android.md), [iOS](docs/getting-started-ios.md) and the
