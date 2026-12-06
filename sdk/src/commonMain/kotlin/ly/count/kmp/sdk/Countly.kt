@@ -156,6 +156,10 @@ public class Countly internal constructor() {
     @Volatile
     private var lifecycleObservedAutomatically = false
 
+    /** Whether this run counts the started screens exactly, from the dispatcher's count when it joined the lifecycle. */
+    @Volatile
+    private var startedScreenCountExact = false
+
     /** The dispatcher the instance's background work runs on, unless the config sets one. */
     private val ownBackgroundDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
@@ -721,6 +725,7 @@ public class Countly internal constructor() {
         lifecycleObservedAutomatically = startPlatformLifecycle(context, L)
         //taken in the same step as joining: this instance hears exactly the reports after the count
         val exactStartedScreenCount = if (lifecycleObservedAutomatically) CountlyLifecycleDispatcher.register(this) else -1
+        startedScreenCountExact = exactStartedScreenCount >= 0
 
         if (exactStartedScreenCount >= 0) {
             L.d("[Countly] Seeding the activity counter from the lifecycle dispatcher: [$exactStartedScreenCount] activities are started.")
@@ -736,10 +741,13 @@ public class Countly internal constructor() {
     }
 
     /**
-     * Whether the app is in the foreground: a screen this instance counted is started, or the platform's lifecycle
-     * reports the app started, which covers screens the instance does not see.
+     * Whether the app is in the foreground: a screen this instance counted is started, or, when the count is not
+     * exact, the platform's lifecycle reports the app started, which covers screens the instance does not see. An
+     * exact count decides alone: Android's process lifecycle reports the app stopped only 700 ms after the last
+     * activity paused.
      */
-    internal fun lifecycleAtLeastStarted(): Boolean = activityCount.value > 0 || appAtLeastStarted()
+    internal fun lifecycleAtLeastStarted(): Boolean =
+        activityCount.value > 0 || (!startedScreenCountExact && appAtLeastStarted())
 
     /** How many of the app's screens are started, as this instance counted them. */
     internal fun getActivityCount(): Int = activityCount.value

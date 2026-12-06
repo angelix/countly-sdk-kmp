@@ -10,6 +10,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.pm.ProviderInfo
 import android.content.res.Configuration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.test.TestScope
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -39,6 +42,9 @@ class ModuleLifecycleDispatchTests {
     private val instances = mutableListOf<Countly>()
     private val activities = mutableListOf<ActivityController<Activity>>()
 
+    /** Whether the running test moved the process's lifecycle, which outlives the test. */
+    private var processLifecycleMoved = false
+
     /**
      * Halts what the test left initialised and destroys the activities it left alive. The lifecycle is process-wide,
      * and a live activity would be the next test's current activity, seeding its modules.
@@ -54,6 +60,10 @@ class ModuleLifecycleDispatchTests {
             if (!controller.get().isDestroyed) {
                 controller.destroy()
             }
+        }
+        if (processLifecycleMoved) {
+            //the next tests find the app stopped
+            (ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry).currentState = Lifecycle.State.CREATED
         }
     }
 
@@ -82,6 +92,15 @@ class ModuleLifecycleDispatchTests {
     private fun runInitProvider() {
         val info = ProviderInfo().apply { authority = "${application.packageName}.countlykmpinitprovider" }
         Robolectric.buildContentProvider(CountlyInitProvider::class.java).create(info)
+    }
+
+    /**
+     * Has the process's lifecycle report the app started, as it does for 700 ms after the last activity paused.
+     * Robolectric runs no androidx.startup provider, so the process's lifecycle hears no activity by itself.
+     */
+    private fun processLifecycleReportsStarted() {
+        (ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry).currentState = Lifecycle.State.STARTED
+        processLifecycleMoved = true
     }
 
     private fun landscape(): Configuration = Configuration(application.resources.configuration).apply { orientation = Configuration.ORIENTATION_LANDSCAPE }
@@ -198,6 +217,24 @@ class ModuleLifecycleDispatchTests {
         activity.stop().destroy()
         assertFalse(countly.moduleSessions!!.sessionIsRunning())
         assertEquals("1", TestUtils.getCurrentRQ(countly).last()["end_session"])
+        countly.halt()
+    }
+
+    /**
+     * When the init provider registered before the first activity, the count of started activities decides the
+     * foreground: an init just after the last activity stopped begins no session, while the process's lifecycle still
+     * reports the app started, as it does for 700 ms after the last activity paused.
+     */
+    @Test
+    fun initRightAfterTheLastActivityStopped_beginsNoSession() = runCountlyTest {
+        runInitProvider()
+        createdActivity().start().resume().pause().stop()
+        processLifecycleReportsStarted()
+
+        val countly = initInstance(applicationConfig())
+
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        assertTrue(TestUtils.getCurrentRQ(countly).none { it.containsKey("begin_session") }, "no session begins")
         countly.halt()
     }
 
