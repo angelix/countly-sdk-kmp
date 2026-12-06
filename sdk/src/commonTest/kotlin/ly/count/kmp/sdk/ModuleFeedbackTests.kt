@@ -160,6 +160,30 @@ class ModuleFeedbackTests {
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleFeedback] parseFeedbackList, response does not have a valid 'result' entry. No widgets retrieved."))
     }
 
+    /** A widget without tags is kept with none, and the missing tags are warned about. */
+    @Test
+    fun parseFeedbackList_withoutTags_warnsAndKeepsTheWidget() {
+        val log = LogRecorder()
+        val L = ModuleLog().also { it.SetListener(log) }
+
+        val ret = ModuleFeedback.parseFeedbackList(JSONObject("{\"result\":[{\"_id\":\"a\",\"type\":\"survey\",\"name\":\"s\"}]}"), L)
+
+        assertEquals(listOf(widget(FeedbackWidgetType.survey, "s", "a", emptyList())), ret)
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleFeedback] parseFeedbackList, no tags received"))
+    }
+
+    /** An entry that is no object is skipped with an error, and the entries after it are still read. */
+    @Test
+    fun parseFeedbackList_entryThatIsNoObject_isSkipped() {
+        val log = LogRecorder()
+        val L = ModuleLog().also { it.SetListener(log) }
+
+        val ret = ModuleFeedback.parseFeedbackList(JSONObject("{\"result\":[\"text\",{\"_id\":\"a\",\"type\":\"nps\",\"name\":\"n\",\"tg\":[]}]}"), L)
+
+        assertEquals(listOf(widget(FeedbackWidgetType.nps, "n", "a", emptyList())), ret)
+        assertEquals(1, log.messages(ModuleLog.LogLevel.Error).count { it.startsWith("[ModuleFeedback] parseFeedbackList, failed to parse json, [") })
+    }
+
     @Test
     fun reportFeedbackWidgetManuallyNPSReported() = runCountlyTest {
         val countly = initCountly()
@@ -579,6 +603,27 @@ class ModuleFeedbackTests {
         countly.halt()
     }
 
+    /** The result's null values are dropped before the checks: a null rating is a missing one, a null comment none. */
+    @Test
+    fun reportFeedbackWidgetManually_nullValues_areDroppedBeforeTheChecks() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = initCountly { setLogListener(log) }
+        val nps = createFeedbackWidget(FeedbackWidgetType.nps)
+
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", null, "comment", "c"))
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", 5, "comment", null))
+
+        assertEquals(
+            listOf(
+                "Provided NPS widget result does not have a 'rating' field, result can't be reported",
+                "Provided NPS widget result does not have a 'comment' field",
+            ),
+            log.messages(ModuleLog.LogLevel.Warning).filter { it.startsWith("Provided") },
+        )
+        validateEventInRQ(countly, InternalEvents.npsEventKey, widgetSegmentation(TestUtils.map("rating", 5)), idx = 0)
+        countly.halt()
+    }
+
     /** A null widget is reported with a warning and records nothing. */
     @Test
     fun reportFeedbackWidgetManually_nullWidget_warnsAndRecordsNothing() = runCountlyTest {
@@ -831,6 +876,30 @@ class ModuleFeedbackTests {
         assertEquals(listOf<Pair<List<CountlyFeedbackWidget>?, String?>>(null to "The instance was stopped before the widget list arrived"), heard)
     }
 
+    /**
+     * A widget list whose answer arrives after halt is dropped: halt told the callback already. The module is halted
+     * on its own here, as the teardown that halts it also stops the answer arriving.
+     */
+    @Test
+    fun getAvailableFeedbackWidgets_answerAfterHalt_isDropped() = runCountlyTest {
+        val release = CompletableDeferred<Unit>()
+        server().onRequest = { if (it.params["method"] == "feedback") release.await() }
+        listAnswer = "{\"result\":[{\"_id\":\"a\",\"type\":\"nps\",\"name\":\"n\",\"tg\":[]}]}"
+        val countly = initCountly()
+
+        val heard = mutableListOf<Pair<List<CountlyFeedbackWidget>?, String?>>()
+        countly.feedback().getAvailableFeedbackWidgets { widgets, error -> heard += widgets to error }
+        runCurrent()
+        assertEquals(1, listRequests().size, "the list must still be in flight")
+
+        countly.moduleFeedback!!.halt()
+        release.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf<Pair<List<CountlyFeedbackWidget>?, String?>>(null to "The instance was stopped before the widget list arrived"), heard)
+        countly.halt()
+    }
+
     /** A widget's data is asked from its type's endpoint with the widget's parameters, and handed over as JSON. */
     @Test
     fun getFeedbackWidgetData_asksTheTypesEndpoint() = runCountlyTest {
@@ -939,6 +1008,30 @@ class ModuleFeedbackTests {
         runCurrent()
 
         assertEquals(listOf<Pair<JsonObject?, String?>>(null to "The instance was stopped before the widget data arrived"), heard)
+    }
+
+    /**
+     * A widget's data whose answer arrives after halt is dropped: halt told the callback already. The module is halted
+     * on its own here, as the teardown that halts it also stops the answer arriving.
+     */
+    @Test
+    fun getFeedbackWidgetData_answerAfterHalt_isDropped() = runCountlyTest {
+        val release = CompletableDeferred<Unit>()
+        server().onRequest = { if (it.path.startsWith("/o/surveys/")) release.await() }
+        dataAnswer = "{\"_id\":\"1234\"}"
+        val countly = initCountly()
+
+        val heard = mutableListOf<Pair<JsonObject?, String?>>()
+        countly.feedback().getFeedbackWidgetData(createFeedbackWidget(FeedbackWidgetType.nps)) { data, error -> heard += data to error }
+        runCurrent()
+        assertEquals(1, dataRequests().size, "the data must still be in flight")
+
+        countly.moduleFeedback!!.halt()
+        release.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf<Pair<JsonObject?, String?>>(null to "The instance was stopped before the widget data arrived"), heard)
+        countly.halt()
     }
 
     /** Halt lets go of the interface the app reaches the module through. */

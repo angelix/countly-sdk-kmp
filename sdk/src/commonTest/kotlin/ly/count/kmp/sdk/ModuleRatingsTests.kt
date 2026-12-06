@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.ModuleEventsTests.Companion.validateEventInEQ
 import ly.count.kmp.sdk.ModuleEventsTests.Companion.validateEventInRQ
+import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -119,6 +120,20 @@ class ModuleRatingsTests {
 
         ratingSegmentation = prepareRatingSegmentation("5", "B", "a", "v", false)
         validateEventInRQ(countly, InternalEvents.ratingEventKey, ratingSegmentation, idx = 1)
+    }
+
+    /** The ratings just outside 1 to 5 are brought to its ends, and its ends are kept. */
+    @Test
+    fun recordRatingWidgetWithID_atAndJustOutsideTheRange() = runCountlyTest {
+        val countly = initCountly()
+
+        for (rating in listOf(0, 1, 5, 6)) {
+            countly.ratings().recordRatingWidgetWithID("A", rating, null, null, false)
+        }
+
+        val ratings = countly.countlyStore!!.getEvents().map { JSONObject(it).getJSONObject(Event.SEGMENTATION_KEY).getString("rating") }
+        assertEquals(listOf("1", "1", "5", "5"), ratings)
+        countly.halt()
     }
 
     /** An empty or null email or comment is left out of the rating. */
