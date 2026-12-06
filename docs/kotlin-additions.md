@@ -35,6 +35,11 @@ suspend fun refreshRemoteConfig() {
 }
 ```
 
+A download is heard by the global download callbacks first, then by the `downloads` flow below, then by the call that
+started it. On Android and iOS the global callbacks run on the main thread, so while any is registered a suspend
+download returns only once the main thread has run them: a coroutine that blocks the main thread while it waits, as
+`runBlocking` does there, never gets its result.
+
 ```kotlin
 suspend fun loadFirstSurvey() {
     val feedback = Countly.sharedInstance().feedback()
