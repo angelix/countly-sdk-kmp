@@ -17,14 +17,15 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 | `org.json.JSONObject` and `JSONArray` in feedback widget data (`getFeedbackWidgetData`, `RetrieveFeedbackWidgetData`, `reportFeedbackWidgetManually`) | kotlinx.serialization `JsonObject` and `JsonArray` |
 | Remote config values holding JSON: `JSONObject`, `JSONArray`, `JSONObject.NULL` | `JsonObject`, `JsonArray`, `JsonNull` |
 | Java callback interfaces, such as `RCDownloadCallback` | `fun interface`s with the same names and methods, so a lambda can stand for them |
+| Classes of constants with a constructor: `AttributionIndirectKey`, `Countly.CountlyFeatureNames` | Kotlin `object`s, with no constructor |
+| `ModuleFeedback.CountlyFeedbackWidget`, built empty and filled field by field, its `tags` a `String[]` | Built with its values, `CountlyFeedbackWidget(widgetId, type, name, tags)`, which can not be changed after; its `tags` a `List<String>` |
 
 ## Behavior
 
 - **Module accessors before init.** `events()`, `views()` and the other module accessors log the same warning as the
   Android SDK before `init`, then throw `IllegalStateException` where the Android SDK returns null.
-- **`MetricProvider`** has no `Context` parameters (`getResolution`, `getDensity` and `getCarrier` take none) and no
-  `getDisplayMetrics`. Every method returns null by default, which leaves that metric to the SDK, so a provider
-  overrides only the metrics it replaces.
+- **`MetricProvider`**: none of its methods takes a `Context`, and it has no `getDisplayMetrics`. Every method returns
+  null by default, which leaves that metric to the SDK, so a provider overrides only the metrics it replaces.
 - **SDK identity.** Requests carry `sdk_name` `kmp-native-android`, `kmp-native-ios` or `kmp-native-jvm`, and this
   SDK's own version, `0.1.0`, as `sdk_version`. The server tells this SDK's data from the official SDKs' by them.
 - **Storage.** The SDK keeps its data apart from the official SDKs' and does not read what they stored. An app moving
@@ -36,11 +37,40 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   of its own. An app using StrictMode's `detectUntaggedSockets()` sees the SDK's sockets reported.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
-- **Internal classes.** Classes the Android SDK leaves public for its own use, such as `CountlyStore`,
-  `ConnectionProcessor`, `DeviceId`, `BreadcrumbHelper`, `HealthCheckCounter`, `PerformanceCounterCollector` and the
-  `Utils` classes, are internal, as are the modules' internal methods and `ModuleLog.trackLogCode`. Apps reach the SDK
-  through `Countly`, `CountlyConfig` and the module accessors, as with the Android SDK. `Countly.TAG` is not available:
-  the SDK logs under the tag `Countly`.
+
+## The Android SDK's own API
+
+The Android SDK leaves public, for its own code, much that apps have no use for. Here all of it is internal: apps reach
+the SDK through `Countly`, `CountlyConfig`, the `Config` classes and the interfaces the module accessors return, as with
+the Android SDK.
+
+- **Every protected member** of the Android SDK's classes, such as the fields behind `CountlyConfig`'s and the `Config`
+  classes' setters, `Countly`'s session state and `CrashData`'s change tracking.
+- **These classes**: `BreadcrumbHelper`, `CertificateTrustManager`, `ConfigurationProvider.FilterList`,
+  `ConnectionProcessor`, `CountlyInitProvider`, `CountlyStore`, `DeviceId`, `HealthCheckCounter`,
+  `ImmediateRequestMaker.InternalImmediateRequestCallback`, `ModuleConsent.ConsentChangeSource`,
+  `PerformanceCounterCollector`, `Utils`, `UtilsInternalLimits`, `UtilsNetworking`, `UtilsTime` and `UtilsTime.Instant`.
+- **The constructors of the module interfaces** that the accessors return: `ModuleAPM.Apm`,
+  `ModuleAttribution.Attribution`, `ModuleConsent.Consent`, `ModuleCrash.Crashes`, `ModuleDeviceId.DeviceId`,
+  `ModuleEvents.Events`, `ModuleFeedback.Feedback`, `ModuleLocation.Location`, `ModuleRatings.Ratings`,
+  `ModuleRemoteConfig.RemoteConfig`, `ModuleRequestQueue.RequestQueue`, `ModuleSessions.Sessions`,
+  `ModuleUserProfile.UserProfile` and `ModuleViews.Views`.
+- **These members**:
+
+| Class | Members |
+|---|---|
+| `Countly` | `onConfigurationChangedInternal`; `TAG`, as the SDK logs under the tag `Countly`; `L` can be read but not replaced |
+| `CountlyConfig` | `pcc` |
+| `ModuleAttribution` | `halt` |
+| `ModuleConsent` | `anyConsentGiven`, `checkAllConsentInternal`, `getConsent`, `getConsentSilently`, `removeConsentAllInternal`, `removeConsentInternal` |
+| `ModuleCrash` | `sendCrashReportToQueue` |
+| `ModuleDeviceId` | `PREFS_NAME`, `PREF_KEY`, `getDeviceId`, `getDeviceIdInstance`, `getUUID`, `initFinished`, `isTemporaryIdEnabled` |
+| `ModuleEvents` | `recordEventInternal` |
+| `ModuleLog` | `trackLogCode` |
+| `ModuleRemoteConfig` | `halt`, `initFinished` |
+| `ModuleRequestQueue` | `addDirectRequestInternal`, `attemptToSendStoredRequestsInternal`, `flushQueuesInternal`, `getAppKey`, `getServerURL`, `requestQueueEraseAppKeysRequestsInternal`, `requestQueueOverwriteAppKeysInternal` |
+| `ModuleSessions` | `sessionIsRunning` |
+| `ModuleViews` | `addSegmentationToViewWithIDInternal`, `addSegmentationToViewWithNameInternal`, `getCurrentViewId`, `getPreviousViewId`, `resetFirstView`, `updateGlobalViewSegmentationInternal` |
 
 ## Platforms
 
@@ -66,7 +96,7 @@ These parts of the Android SDK are left for later releases. Their API is not in 
 compile.
 
 - **Feedback widget and rating presentation**: `presentFeedbackWidget`, `presentNPS`, `presentSurvey`,
-  `presentRating`, `presentRatingWidgetWithID` and `FeedbackRatingCallback`. Listing the widgets, reading a widget's
+  `presentRating`, `presentRatingWidgetWithID`, `ModuleFeedback.FeedbackCallback` and `FeedbackRatingCallback`. Listing the widgets, reading a widget's
   data and reporting a widget's result (`getAvailableFeedbackWidgets`, `getFeedbackWidgetData`,
   `reportFeedbackWidgetManually`, `recordRatingWidgetWithID`) are supported.
 - **The star-rating dialog**: `showStarRating`, the automatic star-rating dialog and the session counting behind it
@@ -74,10 +104,12 @@ compile.
   `StarRatingCallback`, and the config's star-rating settings (`setStarRatingTextTitle`, `setStarRatingTextMessage`,
   `setStarRatingTextDismiss`, `setStarRatingSessionLimit`, `setStarRatingCallback`, `setIfStarRatingShownAutomatically`,
   `setIfStarRatingDialogIsCancellable`, `setStarRatingDisableAskingForEachAppVersion`).
-- **Content and journeys**: `contents()`, the config's `content` settings, `setWebviewDisplayOption` and
-  `disableWebView`. The server's content settings are read and ignored.
-- **Push notifications**: `CountlyPush`, `CountlyConfigPush`, `onRegistrationId`, `setPushIntentAddMetadata` and
-  `Countly.CONSENT_BROADCAST`. The `push` consent can be given and removed, but nothing uses it yet.
+- **Content and journeys**: `contents()`, its `ModuleContent.Content` and `ModuleContent`, the config's `content` settings (`ConfigContent`),
+  `ContentCallback`, `ContentStatus`, `ContentUrlHandler`, `setWebviewDisplayOption` with `WebViewDisplayOption`,
+  `WebViewPageLoadedListener` and `disableWebView`. The server's content settings are read and ignored.
+- **Push notifications**: the `messaging` package (`CountlyPush`, `CountlyConfigPush`, `CountlyPushActivity`,
+  `CountlyNotificationButtonURLHandler`, `ModulePush`, `UtilsMessaging`), `Countly.CountlyMessagingMode`,
+  `Countly.CountlyMessagingProvider`, `onRegistrationId`, `setPushIntentAddMetadata` and `Countly.CONSENT_BROADCAST`. The `push` consent can be given and removed, but nothing uses it yet.
 - **Native crashes**: NDK crashes on Android and signal crashes on iOS. Kotlin, Java and Objective-C exceptions are
   reported.
 - **Automatic view tracking on iOS.**
