@@ -69,7 +69,8 @@ internal class DeviceInfo(private val mpOverride: MetricProvider?, private val p
         override fun getDiskSpaces(): DiskMetric? = mpOverride?.getDiskSpaces() ?: platformProvider.getDiskSpaces()
     }
 
-    private fun appVersion(): String = mpOverride?.getAppVersion() ?: platformProvider.getAppVersion() ?: DEFAULT_APP_VERSION
+    /** The app's version, from the app's metric provider, the platform's, or [DEFAULT_APP_VERSION] when neither has one. */
+    fun appVersion(): String = mpOverride?.getAppVersion() ?: platformProvider.getAppVersion() ?: DEFAULT_APP_VERSION
 
     /**
      * Returns the common metrics that would be shared with session, remote config and crash metrics.

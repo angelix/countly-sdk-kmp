@@ -434,7 +434,7 @@ class CountlyTests {
         val accessors = listOf<() -> Any>(
             countly::consent, countly::sessions, countly::remoteConfig, countly::apm, countly::location,
             countly::attribution, countly::events, countly::crashes, countly::userProfile, countly::views,
-            countly::requestQueue,
+            countly::requestQueue, countly::feedback, countly::ratings,
         )
         for (accessor in accessors) {
             assertFailsWith<IllegalStateException> { accessor() }

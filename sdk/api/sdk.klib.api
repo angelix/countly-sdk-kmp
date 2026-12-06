@@ -146,12 +146,14 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
     final fun crashes(): ly.count.kmp.sdk/ModuleCrash.Crashes // ly.count.kmp.sdk/Countly.crashes|crashes(){}[0]
     final fun deviceId(): ly.count.kmp.sdk/ModuleDeviceId.DeviceId // ly.count.kmp.sdk/Countly.deviceId|deviceId(){}[0]
     final fun events(): ly.count.kmp.sdk/ModuleEvents.Events // ly.count.kmp.sdk/Countly.events|events(){}[0]
+    final fun feedback(): ly.count.kmp.sdk/ModuleFeedback.Feedback // ly.count.kmp.sdk/Countly.feedback|feedback(){}[0]
     final fun halt() // ly.count.kmp.sdk/Countly.halt|halt(){}[0]
     final fun hasBeenCalledOnStart(): kotlin/Boolean // ly.count.kmp.sdk/Countly.hasBeenCalledOnStart|hasBeenCalledOnStart(){}[0]
     final fun init(ly.count.kmp.sdk/CountlyConfig): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/Countly.init|init(ly.count.kmp.sdk.CountlyConfig){}[0]
     final fun isInitialized(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isInitialized|isInitialized(){}[0]
     final fun isLoggingEnabled(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isLoggingEnabled|isLoggingEnabled(){}[0]
     final fun location(): ly.count.kmp.sdk/ModuleLocation.Location // ly.count.kmp.sdk/Countly.location|location(){}[0]
+    final fun ratings(): ly.count.kmp.sdk/ModuleRatings.Ratings // ly.count.kmp.sdk/Countly.ratings|ratings(){}[0]
     final fun remoteConfig(): ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig // ly.count.kmp.sdk/Countly.remoteConfig|remoteConfig(){}[0]
     final fun requestQueue(): ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue // ly.count.kmp.sdk/Countly.requestQueue|requestQueue(){}[0]
     final fun sessions(): ly.count.kmp.sdk/ModuleSessions.Sessions // ly.count.kmp.sdk/Countly.sessions|sessions(){}[0]
@@ -273,6 +275,38 @@ final class ly.count.kmp.sdk/ExperimentInformation { // ly.count.kmp.sdk/Experim
         final fun <set-variants>(kotlin.collections/Map<kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>>) // ly.count.kmp.sdk/ExperimentInformation.variants.<set-variants>|<set-variants>(kotlin.collections.Map<kotlin.String,kotlin.collections.Map<kotlin.String,kotlin.Any?>>){}[0]
 }
 
+final class ly.count.kmp.sdk/FeedbackWidgetDataResult { // ly.count.kmp.sdk/FeedbackWidgetDataResult|null[0]
+    constructor <init>(kotlinx.serialization.json/JsonObject?, kotlin/String?) // ly.count.kmp.sdk/FeedbackWidgetDataResult.<init>|<init>(kotlinx.serialization.json.JsonObject?;kotlin.String?){}[0]
+
+    final val data // ly.count.kmp.sdk/FeedbackWidgetDataResult.data|{}data[0]
+        final fun <get-data>(): kotlinx.serialization.json/JsonObject? // ly.count.kmp.sdk/FeedbackWidgetDataResult.data.<get-data>|<get-data>(){}[0]
+    final val error // ly.count.kmp.sdk/FeedbackWidgetDataResult.error|{}error[0]
+        final fun <get-error>(): kotlin/String? // ly.count.kmp.sdk/FeedbackWidgetDataResult.error.<get-error>|<get-error>(){}[0]
+
+    final fun component1(): kotlinx.serialization.json/JsonObject? // ly.count.kmp.sdk/FeedbackWidgetDataResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ly.count.kmp.sdk/FeedbackWidgetDataResult.component2|component2(){}[0]
+    final fun copy(kotlinx.serialization.json/JsonObject? = ..., kotlin/String? = ...): ly.count.kmp.sdk/FeedbackWidgetDataResult // ly.count.kmp.sdk/FeedbackWidgetDataResult.copy|copy(kotlinx.serialization.json.JsonObject?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/FeedbackWidgetDataResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/FeedbackWidgetDataResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ly.count.kmp.sdk/FeedbackWidgetDataResult.toString|toString(){}[0]
+}
+
+final class ly.count.kmp.sdk/FeedbackWidgetsResult { // ly.count.kmp.sdk/FeedbackWidgetsResult|null[0]
+    constructor <init>(kotlin.collections/List<ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget>?, kotlin/String?) // ly.count.kmp.sdk/FeedbackWidgetsResult.<init>|<init>(kotlin.collections.List<ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget>?;kotlin.String?){}[0]
+
+    final val error // ly.count.kmp.sdk/FeedbackWidgetsResult.error|{}error[0]
+        final fun <get-error>(): kotlin/String? // ly.count.kmp.sdk/FeedbackWidgetsResult.error.<get-error>|<get-error>(){}[0]
+    final val widgets // ly.count.kmp.sdk/FeedbackWidgetsResult.widgets|{}widgets[0]
+        final fun <get-widgets>(): kotlin.collections/List<ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget>? // ly.count.kmp.sdk/FeedbackWidgetsResult.widgets.<get-widgets>|<get-widgets>(){}[0]
+
+    final fun component1(): kotlin.collections/List<ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget>? // ly.count.kmp.sdk/FeedbackWidgetsResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ly.count.kmp.sdk/FeedbackWidgetsResult.component2|component2(){}[0]
+    final fun copy(kotlin.collections/List<ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget>? = ..., kotlin/String? = ...): ly.count.kmp.sdk/FeedbackWidgetsResult // ly.count.kmp.sdk/FeedbackWidgetsResult.copy|copy(kotlin.collections.List<ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget>?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/FeedbackWidgetsResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/FeedbackWidgetsResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ly.count.kmp.sdk/FeedbackWidgetsResult.toString|toString(){}[0]
+}
+
 final class ly.count.kmp.sdk/LogMessage { // ly.count.kmp.sdk/LogMessage|null[0]
     constructor <init>(ly.count.kmp.sdk/ModuleLog.LogLevel, kotlin/String) // ly.count.kmp.sdk/LogMessage.<init>|<init>(ly.count.kmp.sdk.ModuleLog.LogLevel;kotlin.String){}[0]
 
@@ -368,6 +402,61 @@ final class ly.count.kmp.sdk/ModuleEvents : ly.count.kmp.sdk/ModuleBase { // ly.
     }
 }
 
+final class ly.count.kmp.sdk/ModuleFeedback : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleFeedback|null[0]
+    final enum class FeedbackWidgetType : kotlin/Enum<ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType> { // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType|null[0]
+        enum entry nps // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.nps|null[0]
+        enum entry rating // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.rating|null[0]
+        enum entry survey // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.survey|null[0]
+
+        final val entries // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType> // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType> // ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType.values|values#static(){}[0]
+    }
+
+    abstract fun interface RetrieveFeedbackWidgetData { // ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgetData|null[0]
+        abstract fun onFinished(kotlinx.serialization.json/JsonObject?, kotlin/String?) // ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgetData.onFinished|onFinished(kotlinx.serialization.json.JsonObject?;kotlin.String?){}[0]
+    }
+
+    abstract fun interface RetrieveFeedbackWidgets { // ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgets|null[0]
+        abstract fun onFinished(kotlin.collections/List<ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget>?, kotlin/String?) // ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgets.onFinished|onFinished(kotlin.collections.List<ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget>?;kotlin.String?){}[0]
+    }
+
+    final class CountlyFeedbackWidget { // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget|null[0]
+        constructor <init>(kotlin/String, ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType, kotlin/String, kotlin.collections/List<kotlin/String>, kotlin/String? = ...) // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.<init>|<init>(kotlin.String;ly.count.kmp.sdk.ModuleFeedback.FeedbackWidgetType;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String?){}[0]
+
+        final val name // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.name|{}name[0]
+            final fun <get-name>(): kotlin/String // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.name.<get-name>|<get-name>(){}[0]
+        final val tags // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.tags|{}tags[0]
+            final fun <get-tags>(): kotlin.collections/List<kotlin/String> // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.tags.<get-tags>|<get-tags>(){}[0]
+        final val type // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.type|{}type[0]
+            final fun <get-type>(): ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.type.<get-type>|<get-type>(){}[0]
+        final val widgetId // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.widgetId|{}widgetId[0]
+            final fun <get-widgetId>(): kotlin/String // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.widgetId.<get-widgetId>|<get-widgetId>(){}[0]
+        final val widgetVersion // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.widgetVersion|{}widgetVersion[0]
+            final fun <get-widgetVersion>(): kotlin/String? // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.widgetVersion.<get-widgetVersion>|<get-widgetVersion>(){}[0]
+
+        final fun component1(): kotlin/String // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.component1|component1(){}[0]
+        final fun component2(): ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.component2|component2(){}[0]
+        final fun component3(): kotlin/String // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.component3|component3(){}[0]
+        final fun component4(): kotlin.collections/List<kotlin/String> // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.component4|component4(){}[0]
+        final fun component5(): kotlin/String? // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.component5|component5(){}[0]
+        final fun copy(kotlin/String = ..., ly.count.kmp.sdk/ModuleFeedback.FeedbackWidgetType = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/String? = ...): ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.copy|copy(kotlin.String;ly.count.kmp.sdk.ModuleFeedback.FeedbackWidgetType;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget.toString|toString(){}[0]
+    }
+
+    final inner class Feedback { // ly.count.kmp.sdk/ModuleFeedback.Feedback|null[0]
+        final fun getAvailableFeedbackWidgets(ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgets?) // ly.count.kmp.sdk/ModuleFeedback.Feedback.getAvailableFeedbackWidgets|getAvailableFeedbackWidgets(ly.count.kmp.sdk.ModuleFeedback.RetrieveFeedbackWidgets?){}[0]
+        final fun getFeedbackWidgetData(ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget?, ly.count.kmp.sdk/ModuleFeedback.RetrieveFeedbackWidgetData?) // ly.count.kmp.sdk/ModuleFeedback.Feedback.getFeedbackWidgetData|getFeedbackWidgetData(ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget?;ly.count.kmp.sdk.ModuleFeedback.RetrieveFeedbackWidgetData?){}[0]
+        final fun reportFeedbackWidgetManually(ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget?, kotlinx.serialization.json/JsonObject?, kotlin.collections/Map<kotlin/String, kotlin/Any?>?) // ly.count.kmp.sdk/ModuleFeedback.Feedback.reportFeedbackWidgetManually|reportFeedbackWidgetManually(ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget?;kotlinx.serialization.json.JsonObject?;kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+        final suspend fun getAvailableFeedbackWidgets(): ly.count.kmp.sdk/FeedbackWidgetsResult // ly.count.kmp.sdk/ModuleFeedback.Feedback.getAvailableFeedbackWidgets|getAvailableFeedbackWidgets(){}[0]
+        final suspend fun getFeedbackWidgetData(ly.count.kmp.sdk/ModuleFeedback.CountlyFeedbackWidget?): ly.count.kmp.sdk/FeedbackWidgetDataResult // ly.count.kmp.sdk/ModuleFeedback.Feedback.getFeedbackWidgetData|getFeedbackWidgetData(ly.count.kmp.sdk.ModuleFeedback.CountlyFeedbackWidget?){}[0]
+    }
+}
+
 final class ly.count.kmp.sdk/ModuleLocation : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleLocation|null[0]
     final inner class Location { // ly.count.kmp.sdk/ModuleLocation.Location|null[0]
         final fun disableLocation() // ly.count.kmp.sdk/ModuleLocation.Location.disableLocation|disableLocation(){}[0]
@@ -401,6 +490,12 @@ final class ly.count.kmp.sdk/ModuleLog { // ly.count.kmp.sdk/ModuleLog|null[0]
 
     abstract fun interface LogCallback { // ly.count.kmp.sdk/ModuleLog.LogCallback|null[0]
         abstract fun LogHappened(kotlin/String, ly.count.kmp.sdk/ModuleLog.LogLevel) // ly.count.kmp.sdk/ModuleLog.LogCallback.LogHappened|LogHappened(kotlin.String;ly.count.kmp.sdk.ModuleLog.LogLevel){}[0]
+    }
+}
+
+final class ly.count.kmp.sdk/ModuleRatings : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleRatings|null[0]
+    final inner class Ratings { // ly.count.kmp.sdk/ModuleRatings.Ratings|null[0]
+        final fun recordRatingWidgetWithID(kotlin/String?, kotlin/Int, kotlin/String?, kotlin/String?, kotlin/Boolean) // ly.count.kmp.sdk/ModuleRatings.Ratings.recordRatingWidgetWithID|recordRatingWidgetWithID(kotlin.String?;kotlin.Int;kotlin.String?;kotlin.String?;kotlin.Boolean){}[0]
     }
 }
 

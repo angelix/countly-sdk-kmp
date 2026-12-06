@@ -45,6 +45,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun crashes ()Lly/count/kmp/sdk/ModuleCrash$Crashes;
 	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
 	public final fun events ()Lly/count/kmp/sdk/ModuleEvents$Events;
+	public final fun feedback ()Lly/count/kmp/sdk/ModuleFeedback$Feedback;
 	public final fun getCOUNTLY_SDK_NAME ()Ljava/lang/String;
 	public final fun getCOUNTLY_SDK_VERSION_STRING ()Ljava/lang/String;
 	public final fun getInitialized ()Lkotlinx/coroutines/flow/StateFlow;
@@ -56,6 +57,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun isInitialized ()Z
 	public final fun isLoggingEnabled ()Z
 	public final fun location ()Lly/count/kmp/sdk/ModuleLocation$Location;
+	public final fun ratings ()Lly/count/kmp/sdk/ModuleRatings$Ratings;
 	public final fun remoteConfig ()Lly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig;
 	public final fun requestQueue ()Lly/count/kmp/sdk/ModuleRequestQueue$RequestQueue;
 	public final fun sessions ()Lly/count/kmp/sdk/ModuleSessions$Sessions;
@@ -240,6 +242,32 @@ public abstract interface class ly/count/kmp/sdk/ExplicitStorageCallback {
 	public abstract fun WriteToStorageFinished (Z)V
 }
 
+public final class ly/count/kmp/sdk/FeedbackWidgetDataResult {
+	public fun <init> (Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)V
+	public final fun component1 ()Lkotlinx/serialization/json/JsonObject;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lly/count/kmp/sdk/FeedbackWidgetDataResult;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/FeedbackWidgetDataResult;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/FeedbackWidgetDataResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Lkotlinx/serialization/json/JsonObject;
+	public final fun getError ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/FeedbackWidgetsResult {
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;)Lly/count/kmp/sdk/FeedbackWidgetsResult;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/FeedbackWidgetsResult;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/FeedbackWidgetsResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/String;
+	public final fun getWidgets ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class ly/count/kmp/sdk/GlobalCrashFilterCallback {
 	public abstract fun filterCrash (Lly/count/kmp/sdk/CrashData;)Z
 }
@@ -369,6 +397,54 @@ public final class ly/count/kmp/sdk/ModuleEvents$Events {
 	public final fun startEvent (Ljava/lang/String;)Z
 }
 
+public final class ly/count/kmp/sdk/ModuleFeedback : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget {
+	public fun <init> (Ljava/lang/String;Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;
+	public static synthetic fun copy$default (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Ljava/lang/String;Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
+	public final fun getType ()Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public final fun getWidgetId ()Ljava/lang/String;
+	public final fun getWidgetVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/ModuleFeedback$Feedback {
+	public final fun getAvailableFeedbackWidgets (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAvailableFeedbackWidgets (Lly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgets;)V
+	public final fun getFeedbackWidgetData (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getFeedbackWidgetData (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgetData;)V
+	public final fun reportFeedbackWidgetManually (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lkotlinx/serialization/json/JsonObject;Ljava/util/Map;)V
+}
+
+public final class ly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType : java/lang/Enum {
+	public static final field nps Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public static final field rating Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public static final field survey Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+	public static fun values ()[Lly/count/kmp/sdk/ModuleFeedback$FeedbackWidgetType;
+}
+
+public abstract interface class ly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgetData {
+	public abstract fun onFinished (Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)V
+}
+
+public abstract interface class ly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgets {
+	public abstract fun onFinished (Ljava/util/List;Ljava/lang/String;)V
+}
+
 public final class ly/count/kmp/sdk/ModuleLocation : ly/count/kmp/sdk/ModuleBase {
 }
 
@@ -402,6 +478,13 @@ public final class ly/count/kmp/sdk/ModuleLog$LogLevel : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/ModuleLog$LogLevel;
 	public static fun values ()[Lly/count/kmp/sdk/ModuleLog$LogLevel;
+}
+
+public final class ly/count/kmp/sdk/ModuleRatings : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleRatings$Ratings {
+	public final fun recordRatingWidgetWithID (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Z)V
 }
 
 public final class ly/count/kmp/sdk/ModuleRemoteConfig : ly/count/kmp/sdk/ModuleBase {

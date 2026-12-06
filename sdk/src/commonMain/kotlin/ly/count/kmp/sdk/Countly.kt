@@ -80,6 +80,9 @@ public class Countly internal constructor() {
     internal var moduleViews: ModuleViews? = null
 
     @Volatile
+    internal var moduleRatings: ModuleRatings? = null
+
+    @Volatile
     internal var moduleSessions: ModuleSessions? = null
 
     @Volatile
@@ -90,6 +93,9 @@ public class Countly internal constructor() {
 
     @Volatile
     internal var moduleLocation: ModuleLocation? = null
+
+    @Volatile
+    internal var moduleFeedback: ModuleFeedback? = null
 
     @Volatile
     internal var moduleAttribution: ModuleAttribution? = null
@@ -403,10 +409,12 @@ public class Countly internal constructor() {
         val eventsModule = ModuleEvents(this, config)
         val userProfileModule = ModuleUserProfile(this, config)
         val viewsModule = ModuleViews(this, config)
+        val ratingsModule = ModuleRatings(this, config)
         val sessionsModule = ModuleSessions(this, config)
         val remoteConfigModule = ModuleRemoteConfig(this, config)
         val apmModule = ModuleAPM(this, config)
         val locationModule = ModuleLocation(this, config)
+        val feedbackModule = ModuleFeedback(this, config)
         val attributionModule = ModuleAttribution(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
@@ -417,10 +425,12 @@ public class Countly internal constructor() {
         moduleEvents = eventsModule
         moduleUserProfile = userProfileModule
         moduleViews = viewsModule
+        moduleRatings = ratingsModule
         moduleSessions = sessionsModule
         moduleRemoteConfig = remoteConfigModule
         moduleAPM = apmModule
         moduleLocation = locationModule
+        moduleFeedback = feedbackModule
         moduleAttribution = attributionModule
         moduleConnectionTest = connectionTestModule
 
@@ -434,10 +444,12 @@ public class Countly internal constructor() {
             eventsModule,
             userProfileModule,
             viewsModule,
+            ratingsModule,
             sessionsModule,
             remoteConfigModule,
             apmModule,
             locationModule,
+            feedbackModule,
             attributionModule,
             connectionTestModule,
             healthCheckModule,
@@ -1065,10 +1077,12 @@ public class Countly internal constructor() {
         moduleEvents = null
         moduleUserProfile = null
         moduleViews = null
+        moduleRatings = null
         moduleSessions = null
         moduleRemoteConfig = null
         moduleAPM = null
         moduleLocation = null
+        moduleFeedback = null
         moduleAttribution = null
         moduleRequestQueue = null
         moduleConfiguration = null
@@ -1296,6 +1310,36 @@ public class Countly internal constructor() {
         }
 
         return moduleAttribution!!.attributionInterface
+    }
+
+    /**
+     * The feedback widgets the app shows with its own interface: their list, their data and their results.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun feedback(): ModuleFeedback.Feedback {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing feedback")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing feedback")
+        }
+
+        return moduleFeedback!!.feedbackInterface!!
+    }
+
+    /**
+     * The rating widgets the app shows with its own interface: recording their results.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun ratings(): ModuleRatings.Ratings {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing ratings")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing ratings")
+        }
+
+        return moduleRatings!!.ratingsInterface
     }
 
     /**

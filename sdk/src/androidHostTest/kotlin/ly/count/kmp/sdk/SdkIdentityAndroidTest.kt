@@ -1,5 +1,5 @@
-// Tests that the SDK name sent with every request names the Android platform, and that the views name it as their
-// segment.
+// Tests that the SDK name sent with every request names the Android platform, that the views name it as their
+// segment, and that the feedback and rating widgets name it as the Android SDK does.
 package ly.count.kmp.sdk
 
 import kotlin.test.Test
@@ -11,4 +11,7 @@ class SdkIdentityAndroidTest {
 
     @Test
     fun platformNameIsTheViewSegment() = assertEquals("Android", PLATFORM_NAME)
+
+    @Test
+    fun widgetPlatformNamesThePlatform() = assertEquals("android", WIDGET_PLATFORM)
 }

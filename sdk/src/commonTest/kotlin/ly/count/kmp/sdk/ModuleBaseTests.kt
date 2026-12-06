@@ -27,10 +27,12 @@ class ModuleBaseTests {
                 countly.moduleEvents,
                 countly.moduleUserProfile,
                 countly.moduleViews,
+                countly.moduleRatings,
                 countly.moduleSessions,
                 countly.moduleRemoteConfig,
                 countly.moduleAPM,
                 countly.moduleLocation,
+                countly.moduleFeedback,
                 countly.moduleAttribution,
                 countly.moduleConnectionTest,
                 countly.moduleHealthCheck,
@@ -51,7 +53,7 @@ class ModuleBaseTests {
         countly.init(config)
         assertSame(recording, countly.modules.last())
         assertSame<ModuleBase?>(countly.moduleHealthCheck, countly.modules[countly.modules.size - 2])
-        assertEquals(16, countly.modules.size)
+        assertEquals(18, countly.modules.size)
         assertEquals(listOf("initFinished"), recording.calls)
 
         countly.halt()
