@@ -24,7 +24,7 @@ internal actual fun createKeyValueStorage(context: PlatformContext, namespace: S
     val suiteName = storageLocation(context, namespace, appKey)
     val defaults = NSUserDefaults(suiteName = suiteName)
     val requestQueuePath = applicationSupportDirectory() + "/" + suiteName + "/request_queue"
-    val requestQueue = synchronized(openValueFilesLock) { openValueFiles.getOrPut(requestQueuePath) { ValueFile(requestQueuePath, L) } }
+    val requestQueue = synchronized(openValueFilesLock) { openValueFiles.getOrPut(requestQueuePath) { ValueFile(requestQueuePath, L, CountlyStore::joinedRequestQueues) } }
     return StorageWithValueFiles(
         PlatformKeyValueStorage(NSUserDefaultsSettings(defaults)) { defaults.synchronize() },
         mapOf(CountlyStore.REQUEST_PREFERENCE to requestQueue),

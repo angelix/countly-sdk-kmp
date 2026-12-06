@@ -912,6 +912,15 @@ class CountlyStoreTests {
         assertEquals("a_b_" + upstreamHash("a.b"), CountlyStore.sanitizeNamespace("a.b"))
     }
 
+    /** Two stored request queues join into one that holds the requests of the first, then those of the second. */
+    @Test
+    fun joinedRequestQueues_holdsTheEarlierRequestsThenTheLater() {
+        assertEquals("a:::b:::c", CountlyStore.joinedRequestQueues("a:::b", "c"))
+        assertEquals("c", CountlyStore.joinedRequestQueues("", "c"))
+        assertEquals("a:::b", CountlyStore.joinedRequestQueues("a:::b", ""))
+        assertEquals("", CountlyStore.joinedRequestQueues("", ""))
+    }
+
     /** FNV-1a over the UTF-16 units of [name], printed as Java's Integer.toHexString does. */
     private fun upstreamHash(name: String): String {
         var hash = 0x811C9DC5.toInt()

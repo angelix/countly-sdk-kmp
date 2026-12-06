@@ -642,6 +642,10 @@ internal class CountlyStore(
             PREFERENCE_HEALTH_CHECK_STATE,
         )
 
+        /** One stored request queue of the requests of the stored request queue [earlier], then those of [later]. */
+        internal fun joinedRequestQueues(earlier: String, later: String): String =
+            Utils.joinCountlyStore(earlier.splitDroppingTrailingEmpty(DELIMITER) + later.splitDroppingTrailingEmpty(DELIMITER), DELIMITER)
+
         /** The maximum amount of events that can be held in the event queue. */
         private const val MAX_EVENTS = 1000
 
