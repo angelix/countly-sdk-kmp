@@ -64,6 +64,10 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Trace names and metric keys JSON escapes.** A quote, a backslash or a control character in a trace's name or a
   custom metric key is escaped in the trace's JSON. The Android SDK writes it as it is, and the server can not read
   the trace.
+- **Consent required by the behavior settings while the SDK runs.** When the server's settings turn the consent
+  requirement on or off, the features without the user's consent lose or get it as a consent call changes it: a
+  running session ends first, and once consent is required the consent state goes to the server. The Android SDK
+  changes the consent without telling its features, so a running session never ends.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every
   other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
   as another ID, or the request's other parameters wrong.

@@ -2326,6 +2326,46 @@ class ModuleConfigurationTests {
         countly.halt()
     }
 
+    /**
+     * Consent required by the server while a session runs takes the consent of every feature the user did not give it
+     * to, as removing it does: the session ends, and the consent state goes to the server, as at an init requiring it.
+     */
+    @Test
+    fun consentRequiredByTheServer_whileASessionRuns_endsTheSession() = runCountlyTest {
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults())
+        countly.dispatchScreenStarted(screen)
+
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        fetchSettings(countly, countly.config!!)
+
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals(listOf(true, false), sessionRequests(countly).map { it.containsKey("begin_session") })
+        assertEquals("1", sessionRequests(countly).last()["end_session"])
+        val consentStates = (server().received.map { it.params } + TestUtils.getCurrentRQ(countly)).mapNotNull { it["consent"] }
+        assertEquals(1, consentStates.size, consentStates.toString())
+        assertEquals(ModuleConsent.validFeatureNames.toSet(), JSONObject(consentStates.single()).keys().asSequence().toSet())
+        assertTrue(JSONObject(consentStates.single()).asMap().values.all { it == false })
+        countly.halt()
+    }
+
+    /**
+     * Consent no longer required by the server gives every feature its consent, as giving it does: in the foreground,
+     * the automatic session begins.
+     */
+    @Test
+    fun consentNoLongerRequiredByTheServer_inTheForeground_beginsTheSession() = runCountlyTest {
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults().consentRequired(true))
+        countly.dispatchScreenStarted(screen)
+        assertTrue(sessionRequests(countly).isEmpty())
+
+        answerSettings(ServerConfigBuilder().defaults().build())
+        fetchSettings(countly, countly.config!!)
+
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals("1", sessionRequests(countly).single()["begin_session"])
+        countly.halt()
+    }
+
     /** Session tracking turned off by the server while a session runs: no update or end goes out after it. */
     @Test
     fun sessionTrackingDisabled_whileASessionRuns_sendsNoMoreSessionRequests() = runCountlyTest {

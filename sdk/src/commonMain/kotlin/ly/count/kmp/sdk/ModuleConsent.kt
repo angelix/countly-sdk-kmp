@@ -13,7 +13,7 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
     @Volatile
     internal var consentInterface: Consent? = null
 
-    internal enum class ConsentChangeSource { ChangeConsentCall, DeviceIDChangedNotMerged }
+    internal enum class ConsentChangeSource { ChangeConsentCall, DeviceIDChangedNotMerged, BehaviorSettingsChanged }
 
     //read from the request queue's processor through getConsent
     @Volatile
@@ -171,11 +171,28 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
             }
         }
 
+        changeConsent(consentThatWillChange, isConsentGiven, changeSource) {
+            featureConsentValues.putAll(consentUpdateMap)
+        }
+
+        if (isConsentGiven || changeSource != ConsentChangeSource.DeviceIDChangedNotMerged) {
+            //send consent changes
+            val formattedConsentState = formatConsentState(featureConsentValues)
+            L.v("[ModuleConsent] setConsentInternal, Sending consent changes: [$formattedConsentState]")
+            requestQueueProvider.sendConsentChanges(formattedConsentState)
+        }
+    }
+
+    /**
+     * Changes the consent of the features named [consentThatWillChange] to [isConsentGiven] with [change], telling the
+     * modules before, for what they do while the consent still holds, and after.
+     */
+    private fun changeConsent(consentThatWillChange: List<String>, isConsentGiven: Boolean, changeSource: ConsentChangeSource, change: () -> Unit) {
         for (module in _cly.modules) {
             module.consentWillChange(consentThatWillChange, isConsentGiven)
         }
 
-        featureConsentValues.putAll(consentUpdateMap)
+        change()
         publishConsentState()
 
         if (isConsentGiven && consentThatWillChange.isNotEmpty()) {
@@ -184,13 +201,6 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
 
         for (module in _cly.modules) {
             module.onConsentChanged(consentThatWillChange, isConsentGiven, changeSource)
-        }
-
-        if (isConsentGiven || changeSource != ConsentChangeSource.DeviceIDChangedNotMerged) {
-            //send consent changes
-            val formattedConsentState = formatConsentState(featureConsentValues)
-            L.v("[ModuleConsent] setConsentInternal, Sending consent changes: [$formattedConsentState]")
-            requestQueueProvider.sendConsentChanges(formattedConsentState)
         }
     }
 
@@ -220,14 +230,29 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         }
     }
 
+    /**
+     * Takes the consent requirement of the changed behavior settings. The features the user gave no consent to have it
+     * while consent is not required and lose it once it is, so the change is theirs, as a consent change; once consent
+     * is required the consent state goes to the server, as at an init requiring it.
+     */
     override fun onSdkConfigurationChanged(config: CountlyConfig) {
         val configurationModule = _cly.moduleConfiguration
-        if (configurationModule != null) {
-            requiresConsent = configurationModule.currentVRequiresConsent
-            publishConsentState()
-        } else {
+        if (configurationModule == null) {
             L.w("[ModuleConsent] onSdkConfigurationChanged, the configuration module is gone, keeping the current requiresConsent value")
+            return
         }
+
+        val nowRequiresConsent = configurationModule.currentVRequiresConsent
+        if (nowRequiresConsent == requiresConsent) {
+            return
+        }
+
+        L.d("[ModuleConsent] onSdkConfigurationChanged, requiresConsent changes to [$nowRequiresConsent]")
+        val consentThatWillChange = validFeatureNames.filterNot { getConsentTrue(it) }
+        changeConsent(consentThatWillChange, !nowRequiresConsent, ConsentChangeSource.BehaviorSettingsChanged) {
+            requiresConsent = nowRequiresConsent
+        }
+        sendConsentStateInternal()
     }
 
     override fun onConsentChanged(consentChangeDelta: List<String>, newConsent: Boolean, changeSource: ConsentChangeSource) {
