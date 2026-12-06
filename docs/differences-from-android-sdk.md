@@ -38,6 +38,15 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
 
+## Bugs of the Android SDK
+
+Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK documents, or what it does on its other paths:
+
+- **Halt and a later init.** Custom request headers added while the SDK runs and forced HTTP POST end with the run that
+  set them: the next `init` takes both from its own config.
+- **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
+  on with `setLoggingEnabled` before `init`.
+
 ## The Android SDK's own API
 
 The Android SDK leaves public, for its own code, much that apps have no use for. Here all of it is internal: apps reach

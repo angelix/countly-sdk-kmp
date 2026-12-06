@@ -217,6 +217,10 @@ public class Countly internal constructor() {
     private fun initInternal(config: CountlyConfig): Countly {
         //determine whether console logging must stay off for production builds before any logging call
         loggingForcedOffForProduction = shouldForceLoggingOffForProduction(config)
+        if (loggingForcedOffForProduction && enableLogging) {
+            //console logging the app turned on before init goes off too
+            setLoggingEnabled(false)
+        }
 
         //enable logging
         if (config.loggingEnabled) {
