@@ -41,11 +41,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     // dedicated lock for remote config: the stored values, the halted flag and the callbacks waiting for an answer
     private val remoteConfigLock = SynchronizedObject()
 
-    //set by halt(); a download still in flight checks it before writing anything
-    private var halted = false
-
-    //the callbacks waiting for the answer to a request; halt tells them, as no answer arrives after it
-    private val waitingCallbacks = mutableListOf<WaitingCallback>()
+    //the callbacks waiting for the answer to a request, which halt tells, as no answer arrives after it, and the halted
+    //flag a download still in flight checks before writing anything
+    private val waitingCallbacks = WaitingCallbacks(remoteConfigLock)
 
     //if set to true, it will automatically download remote configs on module startup
     private val automaticDownloadTriggersEnabled: Boolean = config.enableRemoteConfigAutomaticDownloadTriggers
@@ -83,34 +81,6 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     }
 
     /**
-     * A callback waiting for the answer to a request, told once: with the answer, by whoever [take]s it first, or by
-     * halt, through [onHalt], when the instance stops before the answer arrives.
-     */
-    private inner class WaitingCallback(val onHalt: () -> Unit) {
-        /** Takes the callback off the waiting ones; false when halt has told it already. */
-        fun take(): Boolean = synchronized(remoteConfigLock) { waitingCallbacks.remove(this) }
-    }
-
-    /**
-     * Notes that a callback waits for the answer to the request about to be made. When the instance is halted, that
-     * answer would never arrive: [onHalt] is called at once and the result is null.
-     */
-    private fun awaitAnswer(onHalt: () -> Unit): WaitingCallback? {
-        val waiting = WaitingCallback(onHalt)
-        val isHalted = synchronized(remoteConfigLock) {
-            if (!halted) {
-                waitingCallbacks += waiting
-            }
-            halted
-        }
-        if (isHalted) {
-            onHalt()
-            return null
-        }
-        return waiting
-    }
-
-    /**
      * Internal call for updating remote config keys
      *
      * @param keysOnly set if these are the only keys to update
@@ -122,7 +92,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
         val preparedKeys = RemoteConfigHelper.prepareKeysIncludeExclude(keysOnly, keysExcept, L)
         val fullUpdate = preparedKeys[0].isNullOrEmpty() && preparedKeys[1].isNullOrEmpty()
-        var waiting: WaitingCallback? = null
+        var waiting: WaitingCallbacks.WaitingCallback? = null
 
         try {
             // checks
@@ -144,7 +114,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val requestedFromServerUrl = baseInfoProvider.getServerURL()
             val clearOldValues = keysExcept == null && keysOnly == null
 
-            val waitingForAnswer = awaitAnswer {
+            val waitingForAnswer = waitingCallbacks.await {
                 NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, downloadStoppedError, fullUpdate, null)
             } ?: return
             waiting = waitingForAnswer
@@ -244,7 +214,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
      * @param shouldFetchExperimentInfo if true this call would fetch experiment information including the variants
      */
     internal fun testingFetchVariantInformationInternal(callback: RCVariantCallback, shouldFetchExperimentInfo: Boolean) {
-        var waiting: WaitingCallback? = null
+        var waiting: WaitingCallbacks.WaitingCallback? = null
         try {
             L.d("[ModuleRemoteConfig] Fetching all A/B test variants/info")
 
@@ -262,7 +232,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val cp = requestQueueProvider.createConnectionProcessor()
             val networkingIsEnabled = cp.configProvider.getNetworkingEnabled()
 
-            val waitingForAnswer = awaitAnswer { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
+            val waitingForAnswer = waitingCallbacks.await { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
             waiting = waitingForAnswer
 
             iRGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, networkingIsEnabled, { checkResponse ->
@@ -294,7 +264,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     }
 
     internal fun testingEnrollIntoVariantInternal(key: String, variant: String, callback: RCVariantCallback) {
-        var waiting: WaitingCallback? = null
+        var waiting: WaitingCallbacks.WaitingCallback? = null
         try {
             L.d("[ModuleRemoteConfig] Enrolling A/B test variants, Key/Variant pairs:[$key][$variant]")
 
@@ -320,7 +290,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val cp = requestQueueProvider.createConnectionProcessor()
             val networkingIsEnabled = cp.configProvider.getNetworkingEnabled()
 
-            val waitingForAnswer = awaitAnswer { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
+            val waitingForAnswer = waitingCallbacks.await { callback.callback(RequestResult.Error, answerStoppedError) } ?: return
             waiting = waitingForAnswer
 
             iRGenerator.CreateImmediateRequestMaker().doWork(requestData, "/i", cp, false, networkingIsEnabled, { checkResponse ->
@@ -365,7 +335,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
      */
     internal fun mergeCheckResponseIntoCurrentValues(clearOldValues: Boolean, newRC: Map<String, RCData>): Boolean {
         synchronized(remoteConfigLock) {
-            if (halted) {
+            if (waitingCallbacks.halted) {
                 L.d("[ModuleRemoteConfig] mergeCheckResponseIntoCurrentValues, the instance was halted, the values are not stored")
                 return false
             }
@@ -523,21 +493,11 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     }
 
     override fun halt() {
-        //under the lock, so a merge that is already writing finishes first and every later one sees the flag
-        val unanswered = synchronized(remoteConfigLock) {
-            halted = true
-            waitingCallbacks.toList().also { waitingCallbacks.clear() }
-        }
         remoteConfigInterface = null
 
-        //their answers never arrive, as the teardown cancels the scope they would arrive on
-        for (waiting in unanswered) {
-            try {
-                waiting.onHalt()
-            } catch (ex: Exception) {
-                L.e("[ModuleRemoteConfig] halt, a callback waiting for an answer failed, [$ex]")
-            }
-        }
+        //the waiting callbacks share the lock, so a merge that is already writing finishes first and every later one
+        //sees the flag
+        waitingCallbacks.halt { ex -> L.e("[ModuleRemoteConfig] halt, a callback waiting for an answer failed, [$ex]") }
     }
 
     // ==================================================================
