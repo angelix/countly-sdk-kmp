@@ -5,6 +5,7 @@
 package ly.count.kmp.sdk
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
@@ -853,6 +854,28 @@ class ModuleUserProfileTests {
 
         validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("a", 1))
         assertEquals(4, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
+    /**
+     * A kotlinx JSON number that is NaN or infinite, alone or in a list, is not recorded; the other properties are
+     * saved.
+     */
+    @Test
+    fun setProperties_nonFiniteJsonNumbers() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
+
+        countly.userProfile().setProperties(
+            TestUtils.map(
+                "a", 1,
+                "nan", JsonPrimitive(Double.NaN),
+                "list", listOf(JsonPrimitive(Double.POSITIVE_INFINITY)),
+            ),
+        )
+        countly.userProfile().save()
+
+        validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("a", 1))
+        assertEquals(2, TestUtils.logCode(countly, "w700"))
         countly.halt()
     }
 

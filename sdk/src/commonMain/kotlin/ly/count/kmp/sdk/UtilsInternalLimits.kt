@@ -4,6 +4,8 @@
 package ly.count.kmp.sdk
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
 
@@ -357,8 +359,13 @@ internal object UtilsInternalLimits {
     private fun isSupportedDataTypeBasic(value: Any?): Boolean =
         (value is String || value is Int || value is Double || value is Boolean || value is Float || value is Long) && !isNonFiniteNumber(value)
 
-    /** Whether [value] is a NaN or infinite number, which JSON can not hold. */
-    private fun isNonFiniteNumber(value: Any?): Boolean = (value is Double && !value.isFinite()) || (value is Float && !value.isFinite())
+    /** Whether [value] is a NaN or infinite number, which JSON can not hold: a Double, a Float or a kotlinx JSON number. */
+    private fun isNonFiniteNumber(value: Any?): Boolean = when (value) {
+        is Double -> !value.isFinite()
+        is Float -> !value.isFinite()
+        is JsonPrimitive -> !value.isString && value.doubleOrNull?.isFinite() == false
+        else -> false
+    }
 
     /**
      * This function currently validates below segmentations:

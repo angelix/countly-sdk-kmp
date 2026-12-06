@@ -13,7 +13,9 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class JsonConversionsTest {
@@ -82,6 +84,15 @@ class JsonConversionsTest {
         JsonPrimitive("c"),
         JSONObject(mapOf("c" to 'c')).toJsonObject()["c"],
     )
+
+    /** A kotlinx JSON number that is NaN or infinite has no JSON value, alone as inside an array. */
+    @Test
+    fun nonFiniteNumberHasNoJSONValue() {
+        assertFailsWith<JSONException> { JsonPrimitive(Double.NaN).toJSONValue() }
+        assertFailsWith<JSONException> { JsonPrimitive(Float.POSITIVE_INFINITY).toJSONValue() }
+        assertFailsWith<JSONException> { buildJsonArray { add(Double.NEGATIVE_INFINITY) }.toJSONValue() }
+        assertNull(JSONObject.wrap(JsonPrimitive(Double.NaN)))
+    }
 
     @Test
     fun emptyValuesConvert() {

@@ -63,7 +63,7 @@ internal fun JsonElement.toJSONValue(): Any = when (this) {
     is JsonNull -> JSONObject.NULL
     is JsonObject -> toJSONObject()
     is JsonArray -> toJSONArray()
-    is JsonPrimitive -> if (isString) content else literalValue(content)
+    is JsonPrimitive -> if (isString) content else literalValue(content).also(JsonCoercion::checkNumber)
 }
 
 private fun literalValue(literal: String): Any {
