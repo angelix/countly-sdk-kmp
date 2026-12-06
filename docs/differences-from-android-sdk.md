@@ -78,6 +78,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   app's stop only forgets the view and its pause records nothing; a paused view still comes back with the foreground.
   The Android SDK records a second end, and a view the app stopped comes back with the foreground beside the one the
   app starts itself, one more on every return.
+- **Segmentation added to a view that restarts.** It stays with the view through every background and foreground. The
+  Android SDK carries it into the first restart only, and drops it from that view's end and from later restarts.
 - **View tracking turned off by the behavior settings.** A view stopped while it is off ends without an event. The
   Android SDK keeps that view open, and a later stop, once view tracking is back on, reports a duration that includes
   the time in between.

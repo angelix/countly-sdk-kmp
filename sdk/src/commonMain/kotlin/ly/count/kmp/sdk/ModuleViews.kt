@@ -573,6 +573,8 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
             forgetRestartedView(vd.viewID)
         } else {
             rememberRestartedView(vd.viewID, restartedViewID)
+            //the segmentation added to the view stays with it, for its end and its next restart
+            viewDataMap[restartedViewID]?.viewSegmentation = vd.viewSegmentation
         }
     }
 

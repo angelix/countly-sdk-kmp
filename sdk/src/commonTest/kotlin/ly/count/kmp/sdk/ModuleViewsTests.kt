@@ -2142,6 +2142,31 @@ class ModuleViewsTests {
         countly.halt()
     }
 
+    /**
+     * The segmentation added to a view stays with it through every background and foreground: the ends and restarts
+     * of the view carry it each time
+     */
+    @Test
+    fun addedSegmentation_staysWithTheViewThroughEveryRestart() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).enableManualSessionControl())
+        countly.dispatchScreenStarted(screen)
+        val id = countly.views().startView("Home")!!
+        countly.views().addSegmentationToViewWithID(id, mapOf("k" to "v"))
+
+        repeat(2) {
+            clock.advanceBy(1000)
+            countly.dispatchScreenStopped(screen)
+            clock.advanceBy(1000)
+            countly.dispatchScreenStarted(screen)
+        }
+        clock.advanceBy(1000)
+        countly.views().stopViewWithID(id)
+
+        val viewEvents = countly.countlyStore!!.getEventList().filter { it.key == InternalEvents.viewEventKey }
+        assertEquals(listOf(null, "v", "v", "v", "v", "v"), viewEvents.map { it.segmentation?.get("k") })
+        countly.halt()
+    }
+
     /** Halt drops the views module with the instance's other modules */
     @Test
     fun halt_dropsTheViewsModule() = runCountlyTest {
