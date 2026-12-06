@@ -132,5 +132,7 @@ After **Run every action** on each app:
   platform.
 - **Analytics > Geo**: Greece, from the location the sample sets.
 
-To see an unhandled crash, tap **Crash the app**. The app ends at once; open it again and choose **Start**, and the
-SDK sends the crash it stored. **Improve > Crashes** then lists `An unhandled crash from the sample` as a fatal crash.
+To see an unhandled crash, tap **Crash the app**. On Android and iOS the app ends at once; open it again and choose
+**Start**, and the SDK sends the crash it stored. The desktop app keeps running: Compose for Desktop shows an exception
+nothing caught in a dialog and closes the window when you dismiss it, while the SDK records the crash and sends it.
+**Improve > Crashes** then lists `An unhandled crash from the sample` as a fatal crash.
