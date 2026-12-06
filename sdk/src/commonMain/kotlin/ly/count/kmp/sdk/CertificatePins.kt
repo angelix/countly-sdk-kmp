@@ -93,16 +93,14 @@ internal class CertificatePins(private val publicKeys: List<ByteArray>, private 
 
         /**
          * The DER element at [offset] of [der], which has to end by [limit]; null when no whole element is there. Only
-         * single-byte tags and definite lengths of up to four bytes are read, which are all a certificate's outline uses.
+         * definite lengths of up to four bytes are read, which are all a certificate's outline uses. The tag is read as
+         * one byte: a tag of more bytes is none of the outline's, so the caller's tag check refuses its element.
          */
         private fun readElement(der: ByteArray, offset: Int, limit: Int): DerElement? {
             if (limit - offset < 2) {
                 return null
             }
             val tag = der[offset].toInt() and 0xFF
-            if (tag and 0x1F == 0x1F) {
-                return null
-            }
 
             val firstLengthByte = der[offset + 1].toInt() and 0xFF
             var contentStart = offset + 2

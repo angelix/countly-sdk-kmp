@@ -22,6 +22,7 @@ import ly.count.kmp.sdk.TestCertificates.ROOT
 import ly.count.kmp.sdk.TestCertificates.SERVER
 import ly.count.kmp.sdk.TestCertificates.SERVER_REISSUED
 import platform.CoreFoundation.CFArrayAppendValue
+import platform.CoreFoundation.CFArrayRef
 import platform.CoreFoundation.CFArrayCreateMutable
 import platform.CoreFoundation.CFDataCreate
 import platform.CoreFoundation.CFRelease
@@ -40,6 +41,7 @@ import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChalleng
 import platform.Foundation.NSURLSessionAuthChallengeDisposition
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
+import platform.Foundation.NSURLSessionAuthChallengeUseCredential
 import platform.Foundation.dataTaskWithURL
 import platform.Security.SecCertificateCreateWithData
 import platform.Security.SecCertificateRef
@@ -50,8 +52,10 @@ import platform.Security.SecTrustRefVar
 import platform.Security.errSecSuccess
 import platform.darwin.NSObject
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -68,15 +72,21 @@ class ServerTrustEvaluatorTest {
         }
     }
 
+    /** The chain of the certificates of the base64 DER [certificates], in their order. */
+    private fun chainOf(vararg certificates: String): CFArrayRef {
+        val chain = CFArrayCreateMutable(null, certificates.size.convert(), kCFTypeArrayCallBacks.ptr)
+        for (base64 in certificates) {
+            CFArrayAppendValue(chain, certificate(base64))
+        }
+        return chain!!
+    }
+
     /** A trust in the server certificate [SERVER], issued by [ROOT], for "localhost". */
     private fun serverTrust(): SecTrustRef = memScoped {
         val host = CFStringCreateWithCString(null, "localhost", kCFStringEncodingUTF8)
         val policy = SecPolicyCreateSSL(true, host)
         val trust = alloc<SecTrustRefVar>()
-        val certificates = CFArrayCreateMutable(null, 2, kCFTypeArrayCallBacks.ptr)
-        CFArrayAppendValue(certificates, certificate(SERVER))
-        CFArrayAppendValue(certificates, certificate(ROOT))
-        check(SecTrustCreateWithCertificates(certificates, policy, trust.ptr) == errSecSuccess)
+        check(SecTrustCreateWithCertificates(chainOf(SERVER, ROOT), policy, trust.ptr) == errSecSuccess)
         trust.value!!
     }
 
@@ -105,6 +115,28 @@ class ServerTrustEvaluatorTest {
     @Test
     fun pinnedServerTheSystemDoesNotTrust_isRefused() {
         assertFalse(evaluator(arrayOf(SERVER), arrayOf(SERVER), systemTrusts = false).isTrusted(serverTrust()))
+    }
+
+    /**
+     * A server trust challenge is answered with the trust when it is trusted, and cancelled when the server is not
+     * pinned or the system does not trust it.
+     */
+    @Test
+    fun serverTrust_isUsedOnlyWhenTrusted() {
+        val (disposition, credential) = evaluator(null, arrayOf(SERVER)).answer(NSURLAuthenticationMethodServerTrust, serverTrust())
+        assertEquals(NSURLSessionAuthChallengeUseCredential, disposition)
+        assertNotNull(credential)
+
+        val cancelled = Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?>(NSURLSessionAuthChallengeCancelAuthenticationChallenge, null)
+        assertEquals(cancelled, evaluator(arrayOf(ROOT), null).answer(NSURLAuthenticationMethodServerTrust, serverTrust()))
+        assertEquals(cancelled, evaluator(null, arrayOf(SERVER), systemTrusts = false).answer(NSURLAuthenticationMethodServerTrust, serverTrust()))
+    }
+
+    /** The server's certificate is the first of the chain the system built; an empty chain has none. */
+    @Test
+    fun serverCertificate_isTheFirstOfTheChain() {
+        assertContentEquals(TestCertificates.der(SERVER), serverCertificateOf(chainOf(SERVER, ROOT)))
+        assertNull(serverCertificateOf(chainOf()))
     }
 
     /** Agrees to every challenge's answer; NSURLSession needs a sender for each challenge it makes. */

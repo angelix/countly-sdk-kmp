@@ -11,6 +11,7 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import platform.CoreFoundation.CFArrayGetCount
 import platform.CoreFoundation.CFArrayGetValueAtIndex
+import platform.CoreFoundation.CFArrayRef
 import platform.CoreFoundation.CFDataGetBytePtr
 import platform.CoreFoundation.CFDataGetLength
 import platform.CoreFoundation.CFRelease
@@ -38,23 +39,25 @@ internal class ServerTrustEvaluator(
     private val pins: CertificatePins,
     private val systemTrusts: (SecTrustRef) -> Boolean = { trust -> SecTrustEvaluateWithError(trust, null) },
 ) {
-    /**
-     * Answers [challenge] through [completionHandler]: a server trust is used when [isTrusted] and the connection is
-     * cancelled otherwise; other challenges get the system's default handling.
-     */
+    /** Answers [challenge] through [completionHandler], as [answer] does for its authentication method and trust. */
     fun handleChallenge(challenge: NSURLAuthenticationChallenge, completionHandler: (NSURLSessionAuthChallengeDisposition, NSURLCredential?) -> Unit) {
         val protectionSpace = challenge.protectionSpace
-        if (protectionSpace.authenticationMethod != NSURLAuthenticationMethodServerTrust) {
-            completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, null)
-            return
-        }
+        val (disposition, credential) = answer(protectionSpace.authenticationMethod, protectionSpace.serverTrust)
+        completionHandler(disposition, credential)
+    }
 
-        val trust = protectionSpace.serverTrust
-        if (trust != null && isTrusted(trust)) {
-            completionHandler(NSURLSessionAuthChallengeUseCredential, NSURLCredential.credentialForTrust(trust))
-        } else {
-            completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, null)
+    /**
+     * The answer to a challenge of [authenticationMethod]: a server [trust] is used when [isTrusted], and the connection
+     * is cancelled otherwise or without a trust; other challenges get the system's default handling.
+     */
+    fun answer(authenticationMethod: String?, trust: SecTrustRef?): Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?> {
+        if (authenticationMethod != NSURLAuthenticationMethodServerTrust) {
+            return NSURLSessionAuthChallengePerformDefaultHandling to null
         }
+        if (trust != null && isTrusted(trust)) {
+            return NSURLSessionAuthChallengeUseCredential to NSURLCredential.credentialForTrust(trust)
+        }
+        return NSURLSessionAuthChallengeCancelAuthenticationChallenge to null
     }
 
     /** Whether the system trusts [trust] and the certificate the server presented first matches the pins. */
@@ -65,25 +68,32 @@ internal class ServerTrustEvaluator(
 
         val chain = SecTrustCopyCertificateChain(trust) ?: return false
         try {
-            if (CFArrayGetCount(chain) < 1) {
-                return false
-            }
-            val serverCertificate: SecCertificateRef = CFArrayGetValueAtIndex(chain, 0)?.reinterpret() ?: return false
-            val der = derOf(serverCertificate) ?: return false
+            val der = serverCertificateOf(chain) ?: return false
             return pins.matches(der)
         } finally {
             CFRelease(chain)
         }
     }
+}
 
-    /** The DER encoding of [certificate]. */
-    private fun derOf(certificate: SecCertificateRef): ByteArray? {
-        val data = SecCertificateCopyData(certificate) ?: return null
-        try {
-            val bytes = CFDataGetBytePtr(data) ?: return null
-            return bytes.reinterpret<ByteVar>().readBytes(CFDataGetLength(data).convert())
-        } finally {
-            CFRelease(data)
-        }
+/** The DER encoding of the server's own certificate, the first of [chain]; null when [chain] is empty. */
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+internal fun serverCertificateOf(chain: CFArrayRef): ByteArray? {
+    if (CFArrayGetCount(chain) < 1) {
+        return null
+    }
+    val serverCertificate: SecCertificateRef = CFArrayGetValueAtIndex(chain, 0)?.reinterpret() ?: return null
+    return derOf(serverCertificate)
+}
+
+/** The DER encoding of [certificate]. */
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+private fun derOf(certificate: SecCertificateRef): ByteArray? {
+    val data = SecCertificateCopyData(certificate) ?: return null
+    try {
+        val bytes = CFDataGetBytePtr(data) ?: return null
+        return bytes.reinterpret<ByteVar>().readBytes(CFDataGetLength(data).convert())
+    } finally {
+        CFRelease(data)
     }
 }

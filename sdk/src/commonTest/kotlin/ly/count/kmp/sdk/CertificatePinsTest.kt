@@ -156,4 +156,29 @@ class CertificatePinsTest {
             assertNull(CertificatePins.subjectPublicKeyInfo(notCertificate), "case $index")
         }
     }
+
+    /**
+     * Each case is a certificate but for one element, which a reader leaving out one of its checks would take for a
+     * well-formed one: a tbsCertificate that is a SET, an indefinite length, one that read as a short length would span
+     * the next 128 bytes, a length in five bytes, a public key running one byte past its tbsCertificate, and a length
+     * whose bytes the input ends before.
+     */
+    @Test
+    fun subjectPublicKeyInfo_ofACertificateWithOneMalformedElement() {
+        val indefiniteLength = byteArrayOf(0x30, 0x80.toByte())
+        val fiveLengthBytes = byteArrayOf(0x30, 0x85.toByte(), 0, 0, 0, 0, 0)
+        val keyOneBytePastTheTbs = byteArrayOf(0x30, (publicKey.size - 1).toByte()) + publicKey.copyOfRange(2, publicKey.size)
+
+        val malformed = listOf(
+            tlv(0x30, tlv(0x31, version, serial, sequence, sequence, sequence, sequence, publicKey), sequence, tlv(0x03, byteArrayOf(0))),
+            certificate(version, serial, indefiniteLength, sequence, sequence, sequence, publicKey),
+            certificate(version, serial, sequence, sequence, sequence, indefiniteLength + ByteArray(0x80), publicKey),
+            certificate(version, serial, fiveLengthBytes, sequence, sequence, sequence, publicKey),
+            certificate(version, serial, sequence, sequence, sequence, sequence, keyOneBytePastTheTbs),
+            byteArrayOf(0x30, 0x82.toByte(), 0x01),
+        )
+        for ((index, certificate) in malformed.withIndex()) {
+            assertNull(CertificatePins.subjectPublicKeyInfo(certificate), "case $index")
+        }
+    }
 }
