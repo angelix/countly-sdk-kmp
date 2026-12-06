@@ -6,6 +6,7 @@ package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 
 /** The crash reporting module of an SDK instance; the app reaches it through [Crashes]. */
@@ -260,6 +261,17 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
     }
 
     override fun initFinished(config: CountlyConfig) {
+        //the root check of the crash metrics reads the disk, so it is resolved in the background, where it is kept, for
+        //a crash recorded on the main thread to find it; also while crash reporting is disabled, as the server can
+        //enable it later
+        _cly.scope.launch {
+            try {
+                deviceInfo.mp.isRooted()
+            } catch (e: Exception) {
+                L.w("[ModuleCrash] initFinished, the root check failed, a crash report resolves it again [$e]")
+            }
+        }
+
         //enable unhandled crash reporting
         if (!configProvider.getCrashReportingEnabled()) {
             L.d("[ModuleCrash] initFinished, Crash reporting is disabled in the server configuration")

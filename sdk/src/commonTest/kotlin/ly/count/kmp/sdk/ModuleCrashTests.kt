@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
@@ -1194,6 +1195,29 @@ class ModuleCrashTests {
             Countly.removeInstance("crashAsked")
             Countly.removeInstance("crashNotAsked")
         }
+    }
+
+    /**
+     * Init resolves the root check, which reads the disk, on the background dispatcher and not on the thread calling
+     * init, so a crash recorded later on the main thread finds it resolved
+     */
+    @Test
+    fun init_resolvesTheRootCheckInTheBackground() = runCountlyTest {
+        var rootChecks = 0
+        val metrics = TestMetricProvider()
+        val config = config().setMetricProvider(object : MetricProvider by metrics {
+            override fun isRooted(): String? {
+                rootChecks++
+                return metrics.isRooted()
+            }
+        })
+
+        val countly = Countly().init(config)
+        assertEquals(0, rootChecks)
+
+        runCurrent()
+        assertEquals(1, rootChecks)
+        countly.halt()
     }
 
     /** Halt drops the crash module with the instance's other modules */
