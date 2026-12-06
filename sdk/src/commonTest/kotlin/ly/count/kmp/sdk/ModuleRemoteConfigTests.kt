@@ -163,6 +163,24 @@ class ModuleRemoteConfigTests {
     }
 
     /**
+     * An init that leaves the temporary ID mode of the previous run, with automatic triggers, downloads the values once,
+     * for the device ID it was given.
+     */
+    @Test
+    fun automaticRCTriggers_initLeavingTemporaryIdMode_downloadsOnce() = runCountlyTest {
+        countlyStore.setDeviceID(DeviceId.temporaryCountlyDeviceId)
+        countlyStore.setDeviceIDType(DeviceIdType.TEMPORARY_ID.toString())
+        val config = config(deviceId = "custom_id")
+        config.enableRemoteConfigAutomaticTriggers()
+
+        val countly = Countly().init(config)
+        runCurrent()
+
+        assertEquals(listOf("custom_id"), downloads().map { it.params["device_id"] })
+        countly.halt()
+    }
+
+    /**
      * Making sure that caching occurs on the required actions and with the required config options
      * Creating a "matrix" that goes over combinations of RC config flags and consent
      */

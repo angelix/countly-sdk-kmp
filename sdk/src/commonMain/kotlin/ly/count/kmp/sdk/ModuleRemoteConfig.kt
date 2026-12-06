@@ -497,7 +497,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
     override fun initFinished(config: CountlyConfig) {
         //update remote config_ values if automatic update is enabled and we are not in temporary id mode
-        if (!deviceIdProvider.isTemporaryIdEnabled()) {
+        //an init that leaves temporary id mode downloads them with that exit, whichever init step runs first
+        val initExitsTemporaryIdMode = _cly.moduleDeviceId?.exitTempIdAfterInit == true
+        if (!deviceIdProvider.isTemporaryIdEnabled() && !initExitsTemporaryIdMode) {
             RCAutomaticDownloadTrigger(false)
         }
     }
