@@ -64,8 +64,12 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     @Volatile
     private var tornDown = false
 
-    /** Set when this queue's processor has to stop before its next request, see [claimStorage]. */
+    /** Whether this queue's processor has to stop before its next request, and which one runs, see [claimStorage]. */
     private val processorStop = ProcessorStopFlag()
+
+    /** The processor of the queue this one took the storage over from, which this queue's first processor waits for. */
+    @Volatile
+    private var previousProcessor: Job? = null
 
     /** Whether this queue's processor has to stop before its next request. */
     internal val processorStopRequested: Boolean
@@ -703,7 +707,8 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     /**
      * Makes this queue the sender for a storage namespace. A processor that an earlier queue started on the
      * same storage, such as a stopped instance's that is still sending what its teardown queued, stops before
-     * its next request, so the two do not send the same stored requests side by side.
+     * its next request, and this queue's processors start sending once it ended, so the two do not send the same
+     * stored requests side by side.
      *
      * @param storageNamespace the namespace of the storage this queue sends from
      */
@@ -711,6 +716,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         val previous = synchronized(claimsLock) { processorStopByNamespace.put(storageNamespace, processorStop) }
         if (previous != null && previous !== processorStop) {
             previous.isSet = true
+            previousProcessor = previous.running
         }
     }
 
@@ -763,7 +769,17 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
             if (!rqEmpty && (ongoingProcessor == null || cpDoneIfOngoing)) {
                 L.d("[ConnectionQueue] tick, Starting ConnectionProcessor")
                 val processor = createConnectionProcessor()
-                processorJob = scope.launch { runProcessor(processor) }
+                val previous = previousProcessor
+                val job = scope.launch {
+                    if (previous != null) {
+                        previous.join()
+                        previousProcessor = null
+                    }
+                    runProcessor(processor)
+                }
+                processorJob = job
+                processorStop.running = job
+                job.invokeOnCompletion { if (processorStop.running === job) processorStop.running = null }
             } else if (rqEmpty) {
                 // only fire callback when queue is genuinely empty
                 internalRequestCallbacks[InternalRequestCallback.GLOBAL_RC_CALLBACK]?.onRQFinished()
@@ -906,6 +922,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     private class ProcessorStopFlag {
         @Volatile
         var isSet: Boolean = false
+
+        /** The queue's processor while it runs, which the processors of a queue that takes the storage over wait for. */
+        @Volatile
+        var running: Job? = null
     }
 
     private companion object {

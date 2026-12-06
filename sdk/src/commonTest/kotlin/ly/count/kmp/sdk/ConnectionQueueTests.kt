@@ -837,6 +837,34 @@ class ConnectionQueueTests {
         assertEquals(3, env.server.received.size)
     }
 
+    /**
+     * A queue that takes over the storage while the earlier queue's processor is sending a request starts its own
+     * processor after that one ended, so the request on its way is sent once and the rest by the queue that took over.
+     */
+    @Test
+    fun claimStorage_theRequestOnItsWayIsSentOnce() = runTest(env.dispatcher) {
+        val namespace = "claimOnItsWay"
+        val earlier = env.queue()
+        earlier.claimStorage(namespace)
+        val release = CompletableDeferred<Unit>()
+        env.server.onRequest = { release.await() }
+        earlier.addRequestToQueue("a=1", false, null)
+        earlier.addRequestToQueue("b=2", false, null)
+        earlier.tick()
+        runCurrent()
+        earlier.tearDown()
+
+        val successor = env.queue()
+        successor.claimStorage(namespace)
+        successor.tick()
+        runCurrent()
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "b"), env.server.received.map { it.params.keys.first { key -> key == "a" || key == "b" } })
+        assertTrue(env.store.getRequests().isEmpty())
+    }
+
     /** Stopping the processor makes it leave the queue before its next request. */
     @Test
     fun stopProcessor_stopsBeforeTheNextRequest() = runTest(env.dispatcher) {

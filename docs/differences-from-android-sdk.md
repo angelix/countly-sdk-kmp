@@ -44,6 +44,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 
 - **Halt and a later init.** Custom request headers added while the SDK runs and forced HTTP POST end with the run that
   set them: the next `init` takes both from its own config.
+- **Stop and a later init.** A request on its way when the instance stops is sent once: the next `init` starts sending
+  after it.
 - **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
   on with `setLoggingEnabled` before `init`.
 
