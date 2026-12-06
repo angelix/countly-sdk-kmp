@@ -173,6 +173,10 @@ public class ModuleAttribution internal constructor(cly: Countly, config: Countl
         }
     }
 
+    //the module holds nothing that outlives its instance's run
+    override fun halt() {
+    }
+
     /** Recording the user's direct and indirect attribution. */
     public inner class Attribution internal constructor() {
         /**

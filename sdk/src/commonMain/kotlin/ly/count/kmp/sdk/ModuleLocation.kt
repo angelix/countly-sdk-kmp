@@ -136,6 +136,10 @@ public class ModuleLocation internal constructor(cly: Countly, config: CountlyCo
         }
     }
 
+    //the location lives in this module, which the next init makes anew
+    override fun halt() {
+    }
+
     /** Setting and disabling the user's location. */
     public inner class Location internal constructor() {
         /**

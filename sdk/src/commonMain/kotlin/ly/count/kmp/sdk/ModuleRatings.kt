@@ -70,6 +70,10 @@ public class ModuleRatings internal constructor(cly: Countly, config: CountlyCon
         eventProvider.recordEventInternal(InternalEvents.ratingEventKey, segm, 1, 0.0, 0.0, null, null)
     }
 
+    //the module holds nothing that outlives its instance's run
+    override fun halt() {
+    }
+
     /** Recording the results of rating widgets the app shows with its own interface. */
     public inner class Ratings internal constructor() {
         /**

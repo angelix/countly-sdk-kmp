@@ -77,6 +77,20 @@ class ModuleBaseTests {
         countly.halt()
     }
 
+    /** Each module the SDK makes releases what it holds on a halt or stop without an error. */
+    @Test
+    fun sdkModulesHalt_withoutAnError() = runCountlyTest {
+        val countly = Countly()
+        val log = LogRecorder()
+        countly.init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+        countly.stop()
+        countly.init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+
+        countly.halt()
+
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Error).filter { it.startsWith("[Countly] tearDown, halting [") })
+    }
+
     /** A module whose halt throws is logged, and the other modules still halt. */
     @Test
     fun failingModuleHalt_doesNotStopTheTeardown() = runCountlyTest {
