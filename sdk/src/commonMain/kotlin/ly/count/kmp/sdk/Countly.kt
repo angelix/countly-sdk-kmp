@@ -761,7 +761,8 @@ public class Countly internal constructor() {
 
     /**
      * The token of this instance's current joining of the lifecycle dispatcher, null while it has not joined. A start or
-     * stop counted for an earlier joining carries another, and the count this joining started from holds it already.
+     * stop counted for an earlier joining carries another, and an exact count this joining started from holds it
+     * already. A count that is not exact started from the app being in the foreground, which holds no stop under way.
      */
     @Volatile
     internal var lifecycleRegistration: Any? = null
@@ -799,9 +800,12 @@ public class Countly internal constructor() {
         }
     }
 
-    /** Hears that [screen] stopped; [registration] is the joining the dispatcher counted the stop for. */
+    /**
+     * Hears that [screen] stopped; [registration] is the joining the dispatcher counted the stop for. A stop counted for
+     * an earlier joining is left out only of an exact count, which started from the dispatcher's and holds it already.
+     */
     internal fun dispatchScreenStopped(screen: AppScreen?, registration: Any? = lifecycleRegistration) = synchronized(lock) {
-        if (!sdkIsInitialised || registration !== lifecycleRegistration) {
+        if (!sdkIsInitialised || (startedScreenCountExact && registration !== lifecycleRegistration)) {
             return@synchronized
         }
         if (L.logEnabled()) {
