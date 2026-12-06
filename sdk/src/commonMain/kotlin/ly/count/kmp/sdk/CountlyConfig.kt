@@ -165,6 +165,9 @@ public open class CountlyConfig() {
     internal var requestTimeoutDuration: Int = 30 // in seconds
     internal var useSerialExecutor: Boolean = false
 
+    /** The request timeout in milliseconds, or the longest an Int holds when [requestTimeoutDuration] is longer. */
+    internal fun requestTimeoutMillis(): Int = (requestTimeoutDuration.toLong() * 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
     // If set to true, request queue cleaner will remove all overflow at once instead of gradually (loop limited) removing
     internal var disableGradualRequestCleaner: Boolean = false
 

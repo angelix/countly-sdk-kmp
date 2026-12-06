@@ -837,7 +837,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
 
     override fun getBOMDuration(): Int = currentVBOMDuration
 
-    override fun getRequestTimeoutDurationMillis(): Int = clyConfig.requestTimeoutDuration * 1000
+    override fun getRequestTimeoutDurationMillis(): Int = clyConfig.requestTimeoutMillis()
 
     override fun getUserPropertyCacheLimit(): Int = currentVUserPropertyCacheLimit
 

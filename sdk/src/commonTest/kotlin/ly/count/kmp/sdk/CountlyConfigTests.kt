@@ -226,6 +226,18 @@ class CountlyConfigTests {
         assertEquals(1, CountlyConfig().setRequestTimeoutDuration(-5).requestTimeoutDuration)
     }
 
+    /**
+     * A timeout whose milliseconds do not fit an Int is the longest that does: init succeeds, and the requests wait for
+     * their answer that long.
+     */
+    @Test
+    fun requestTimeoutDuration_beyondTheLongestInMilliseconds_isTheLongest() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setRequestTimeoutDuration(Int.MAX_VALUE))
+
+        assertEquals(Int.MAX_VALUE, countly.moduleConfiguration!!.getRequestTimeoutDurationMillis())
+        countly.halt()
+    }
+
     /** The SDK shows no WebView UI, so the recommended settings come down to no console logging in production. */
     @Test
     fun recommendedSecuritySettings_keepConsoleLoggingOffInProduction() {

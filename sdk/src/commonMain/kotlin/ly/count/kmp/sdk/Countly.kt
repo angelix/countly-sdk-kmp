@@ -649,7 +649,7 @@ public class Countly internal constructor() {
      */
     private fun createConnectionQueue(config: CountlyConfig, pins: CertificatePins?): ConnectionQueue {
         val queueScope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
-        val settings = HttpClientSettings(config.requestTimeoutDuration * 1000, pins)
+        val settings = HttpClientSettings(config.requestTimeoutMillis(), pins)
         val engineOverride = config.httpEngineOverride
         val engine = engineOverride ?: createPlatformHttpEngine(settings)
         val httpClient = createHttpClient(engine, settings)
