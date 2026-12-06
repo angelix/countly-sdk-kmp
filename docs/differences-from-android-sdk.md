@@ -78,7 +78,7 @@ the Android SDK.
 |---|---|---|---|
 | Config | `CountlyConfig(application or context, appKey, serverURL)` | `CountlyConfig(appKey, serverURL)` | `CountlyConfig(appKey, serverURL)` with `setStorageDirectory` and `setApplicationVersion` |
 | Lifecycle | The activities, heard by the SDK, or the app's `onStart(activity)`/`onStop()` | The system's notifications | The app's `onStart()`/`onStop()` |
-| Sessions | Automatic, or manual | Automatic, or manual | From `onStart()`/`onStop()`, or manual |
+| Sessions | Automatic, or manual | Automatic, or manual | Manual, or from `onStart()`/`onStop()` with `disableManualSessionControl()` |
 | Automatic view tracking | Yes | No: `enableAutomaticViewTracking()` logs a warning | No: `enableAutomaticViewTracking()` logs a warning |
 | Orientation | Yes | Yes, the interface's | Not applicable |
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |

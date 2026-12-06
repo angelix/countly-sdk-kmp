@@ -1,5 +1,6 @@
-// JVM settings of the SDK's config: the directory the SDK keeps its files in, and the app version
-// the SDK reports, which the JVM cannot read by itself.
+// JVM settings of the SDK's config: the directory the SDK keeps its files in, the app version
+// the SDK reports, which the JVM cannot read by itself, and sessions that follow the app's
+// onStart and onStop instead of the app beginning and ending them itself.
 package ly.count.kmp.sdk
 
 /**
@@ -24,5 +25,17 @@ public fun CountlyConfig.setStorageDirectory(path: String): CountlyConfig {
  */
 public fun CountlyConfig.setApplicationVersion(version: String): CountlyConfig {
     platformContext = PlatformContext(platformContext?.storageDirectory, version)
+    return this
+}
+
+/**
+ * Makes sessions follow the app: the first `onStart()` begins one and the `onStop()` that balances it ends it. Without
+ * this, sessions on the JVM are manual: the app begins, updates and ends them itself, as a server with no foreground
+ * does.
+ *
+ * @return Returns the same config object for convenient linking
+ */
+public fun CountlyConfig.disableManualSessionControl(): CountlyConfig {
+    manualSessionControlEnabled = false
     return this
 }

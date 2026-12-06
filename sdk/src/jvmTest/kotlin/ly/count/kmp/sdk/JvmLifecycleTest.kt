@@ -34,6 +34,33 @@ class JvmLifecycleTest {
         countly.halt()
     }
 
+    /** Sessions are manual by default on the JVM: onStart begins no session, and the app begins its own. */
+    @Test
+    fun onStartBeginsNoSessionByDefault() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler, platformSessionDefault = true))
+
+        countly.onStart()
+        assertEquals(0, TestUtils.getCurrentRQ(countly, "begin_session").size)
+
+        countly.sessions().beginSession()
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "begin_session").size)
+        countly.onStop()
+        countly.halt()
+    }
+
+    /** With manual session control turned off, the first onStart begins a session and the balancing onStop ends it. */
+    @Test
+    fun disableManualSessionControl_onStartAndOnStopBeginAndEndTheSession() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).disableManualSessionControl())
+
+        countly.onStart()
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "begin_session").size)
+
+        countly.onStop()
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "end_session").size)
+        countly.halt()
+    }
+
     /** An onStop with no onStart before it is logged and reaches no module. */
     @Test
     fun onStopWithoutOnStartIsIgnored() = runCountlyTest {

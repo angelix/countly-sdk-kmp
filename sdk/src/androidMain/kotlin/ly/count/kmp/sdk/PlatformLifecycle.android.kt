@@ -44,5 +44,7 @@ internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? {
 
 internal actual val platformNamesScreens: Boolean = true
 
+internal actual val manualSessionsByDefault: Boolean = false
+
 //the Configuration's orientation: an app's resources are null only where Android's classes are stubs, as in a test
 internal actual fun currentOrientation(context: PlatformContext): Int? = context.context.resources?.configuration?.orientation

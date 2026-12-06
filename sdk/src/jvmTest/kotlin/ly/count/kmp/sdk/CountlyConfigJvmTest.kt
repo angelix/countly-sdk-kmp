@@ -1,13 +1,16 @@
 // Tests for the JVM settings of CountlyConfig: the directory the SDK keeps its files in, with its
-// default of a directory per app key in the user's home directory, and the app version the SDK reports.
+// default of a directory per app key in the user's home directory, the app version the SDK reports,
+// and the session control, manual by default.
 package ly.count.kmp.sdk
 
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class CountlyConfigJvmTest {
     private val defaultRoot = File(System.getProperty("user.home"), ".countly-kmp")
@@ -70,5 +73,19 @@ class CountlyConfigJvmTest {
         assertEquals("3.0", versionFirst.platformContext!!.applicationVersion)
         assertEquals("/data/b", directoryFirst.platformContext!!.storageDirectory)
         assertEquals("4.0", directoryFirst.platformContext!!.applicationVersion)
+    }
+
+    /** Sessions are manual by default on the JVM, where nothing reports the app's foreground by itself. */
+    @Test
+    fun sessionsAreManualByDefault() {
+        assertTrue(CountlyConfig().manualSessionControlEnabled)
+    }
+
+    @Test
+    fun disableManualSessionControl_turnsItOff() {
+        val config = CountlyConfig()
+
+        assertSame(config, config.disableManualSessionControl())
+        assertFalse(config.manualSessionControlEnabled)
     }
 }

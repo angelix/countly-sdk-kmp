@@ -17,9 +17,9 @@ val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
     .setApplicationVersion("1.4.0")
 val countly = Countly.sharedInstance().init(config)
 
-countly.onStart()
+countly.sessions().beginSession()
 // ... the app is in use
-countly.onStop()
+countly.sessions().endSession()
 ```
 
 ## The app's lifecycle
@@ -29,16 +29,21 @@ foreground, such as when its window gains focus, and `onStop()` when it leaves i
 in the foreground from the first `onStart()` until the `onStop()` that balances every `onStart()` before it, and an
 `onStop()` without an `onStart()` is ignored.
 
-A session begins with the first `onStart()` and ends with the balancing `onStop()`. A process without a foreground,
-such as a server, turns on manual session control and begins and ends its sessions itself:
+Sessions on the JVM are manual by default: the app begins, updates and ends them itself, as a process without a
+foreground, such as a server, has to. `updateSession()` sends a running session's update; with
+`enableManualSessionControlHybridMode()` the SDK sends the updates on its timer instead. A desktop app whose sessions
+should follow its foreground turns manual session control off: a session then begins with the first `onStart()` and
+ends with the balancing `onStop()`:
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
-    .setStorageDirectory("/var/lib/example-service/countly")
-    .enableManualSessionControl()
+    .setStorageDirectory(System.getProperty("user.home") + "/.example-app/countly")
+    .disableManualSessionControl()
 val countly = Countly.sharedInstance().init(config)
 
-countly.sessions().beginSession()
+countly.onStart()
+// ... the app is in use
+countly.onStop()
 ```
 
 ## Device metrics

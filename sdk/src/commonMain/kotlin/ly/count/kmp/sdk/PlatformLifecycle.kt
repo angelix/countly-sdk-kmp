@@ -28,6 +28,9 @@ internal expect fun takeInitialScreen(config: CountlyConfig): AppScreen?
 /** Whether the platform's lifecycle names the app's screens, as Android's activities; automatic view tracking needs it. */
 internal expect val platformNamesScreens: Boolean
 
+/** Whether sessions are manual unless the app chooses otherwise: on the JVM, where nothing reports the app's foreground. */
+internal expect val manualSessionsByDefault: Boolean
+
 /**
  * The orientation the app is shown in now through [context], [ModuleViews.ORIENTATION_PORTRAIT] or
  * [ModuleViews.ORIENTATION_LANDSCAPE]; null when the platform reports none.

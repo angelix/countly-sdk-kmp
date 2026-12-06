@@ -42,15 +42,21 @@ internal object TestUtils {
     /**
      * A config for [commonAppKey] and [commonURL] with the device ID [deviceId], whose background work runs on
      * [scheduler], whose requests reach [server], and which keeps its data in memory and reads the test metrics.
+     * Its sessions follow the app, the Android SDK's default the common tests are written for, unless
+     * [platformSessionDefault] keeps the platform's own default: manual on the JVM.
      */
     fun createBaseConfig(
         scheduler: TestCoroutineScheduler,
         server: TestServer = TestServer(StandardTestDispatcher(scheduler)),
         deviceId: String? = commonDeviceId,
+        platformSessionDefault: Boolean = false,
     ): CountlyConfig {
         val config = CountlyConfig(commonAppKey, commonURL)
             .setDeviceId(deviceId)
             .setMetricProvider(TestMetricProvider())
+        if (!platformSessionDefault) {
+            config.manualSessionControlEnabled = false
+        }
         config.platformContext = testPlatformContext()
         config.storageOverride = InMemoryKeyValueStorage()
         config.httpEngineOverride = server.engine

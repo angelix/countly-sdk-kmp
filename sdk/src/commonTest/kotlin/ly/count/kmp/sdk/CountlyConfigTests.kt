@@ -289,7 +289,7 @@ class CountlyConfigTests {
         assertFalse(config.disableGradualRequestCleaner)
         assertNull(config.eventQueueSizeThreshold)
         assertNull(config.sessionUpdateTimerDelay)
-        assertFalse(config.manualSessionControlEnabled)
+        assertEquals(manualSessionsByDefault, config.manualSessionControlEnabled)
         assertFalse(config.manualSessionControlHybridModeEnabled)
         assertFalse(config.disableUpdateSessionRequests)
         assertFalse(config.shouldRequireConsent)

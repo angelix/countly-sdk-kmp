@@ -12,19 +12,21 @@ private fun jvmQuickStartSample() {
         .setApplicationVersion("1.4.0")
     val countly = Countly.sharedInstance().init(config)
 
-    countly.onStart()
+    countly.sessions().beginSession()
     // ... the app is in use
-    countly.onStop()
+    countly.sessions().endSession()
 }
 
 /** Shown in docs/getting-started-jvm.md. */
-private fun jvmServerWithManualSessionsSample() {
+private fun jvmSessionsFollowTheAppSample() {
     val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
-        .setStorageDirectory("/var/lib/example-service/countly")
-        .enableManualSessionControl()
+        .setStorageDirectory(System.getProperty("user.home") + "/.example-app/countly")
+        .disableManualSessionControl()
     val countly = Countly.sharedInstance().init(config)
 
-    countly.sessions().beginSession()
+    countly.onStart()
+    // ... the app is in use
+    countly.onStop()
 }
 
 /** Shown in docs/getting-started-jvm.md. */

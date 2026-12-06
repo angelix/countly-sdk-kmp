@@ -18,7 +18,7 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 
 | Feature | Android | iOS | JVM |
 |---|---|---|---|
-| Sessions | Automatic or manual | Automatic or manual | From the app's `onStart`/`onStop`, or manual |
+| Sessions | Automatic or manual | Automatic or manual | Manual, or from the app's `onStart`/`onStop` |
 | Events and timed events | Yes | Yes | Yes |
 | Views | Manual and automatic | Manual | Manual |
 | Crash reporting | Yes | Kotlin and Objective-C exceptions | Yes |
@@ -98,8 +98,8 @@ fun startCountly() {
 
 ### JVM
 
-Tell the SDK where to keep its files and which app version to report, and tell it when the app comes to the foreground
-and when it leaves it, such as when its window gains and loses focus.
+Tell the SDK where to keep its files and which app version to report. Sessions on the JVM are manual: the app begins
+and ends them. The [JVM guide](docs/getting-started-jvm.md) shows how they follow the app's foreground instead.
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
@@ -107,9 +107,9 @@ val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
     .setApplicationVersion("1.4.0")
 val countly = Countly.sharedInstance().init(config)
 
-countly.onStart()
+countly.sessions().beginSession()
 // ... the app is in use
-countly.onStop()
+countly.sessions().endSession()
 ```
 
 ## Using the SDK
@@ -153,7 +153,8 @@ views.stopViewWithID(viewId)
 
 ### Sessions
 
-Sessions follow the app's lifecycle by default. To begin and end them yourself, turn on manual session control:
+On Android and iOS, sessions follow the app's lifecycle by default; on the JVM they are manual. To begin and end them
+yourself on Android and iOS, turn on manual session control:
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")

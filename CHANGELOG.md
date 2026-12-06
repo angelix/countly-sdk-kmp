@@ -15,8 +15,8 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
 - Android: the activity lifecycle, automatic view tracking and orientation tracking, as the Android SDK.
 - iOS: the app's lifecycle from the system's notifications, Kotlin and Objective-C crash reporting, orientation
   tracking and the iOS device metrics.
-- JVM: file storage in a directory the app chooses, the app's `onStart`/`onStop`, a shutdown hook that saves the SDK's
-  state, and the JVM's device metrics.
+- JVM: file storage in a directory the app chooses, or else in one of the app key's own, manual sessions by default,
+  the app's `onStart`/`onStop`, a shutdown hook that saves the SDK's state, and the JVM's device metrics.
 
 Not supported yet: widget and star-rating presentation, content and journeys, push notifications and native crashes.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

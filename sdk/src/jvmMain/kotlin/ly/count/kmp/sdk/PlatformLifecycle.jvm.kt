@@ -17,5 +17,7 @@ internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? = null
 
 internal actual val platformNamesScreens: Boolean = false
 
+internal actual val manualSessionsByDefault: Boolean = true
+
 /** A JVM app has no orientation. */
 internal actual fun currentOrientation(context: PlatformContext): Int? = null

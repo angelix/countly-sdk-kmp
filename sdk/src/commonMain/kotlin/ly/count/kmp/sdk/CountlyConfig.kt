@@ -136,7 +136,7 @@ public open class CountlyConfig() {
     internal var publicKeyPinningCertificates: Array<String>? = null
     internal var certificatePinningCertificates: Array<String>? = null
     internal var eventQueueSizeThreshold: Int? = null
-    internal var manualSessionControlEnabled: Boolean = false
+    internal var manualSessionControlEnabled: Boolean = manualSessionsByDefault
     internal var manualSessionControlHybridModeEnabled: Boolean = false
     internal var disableUpdateSessionRequests: Boolean = false
     internal var shouldIgnoreAppCrawlers: Boolean = false
@@ -481,7 +481,7 @@ public open class CountlyConfig() {
 
     /**
      * Makes the app begin, update and end sessions itself, instead of the SDK following the app
-     * coming to and leaving the foreground.
+     * coming to and leaving the foreground. On the JVM, sessions are manual by default.
      *
      * @return Returns the same config object for convenient linking
      */
