@@ -128,6 +128,10 @@ public class ModuleLog {
     @Volatile
     private var consentProvider: ConsentProvider? = null
 
+    /** Gives the device ID the lines of a batch are gathered for. */
+    @Volatile
+    private var deviceIdProvider: DeviceIdProvider? = null
+
     @Volatile
     private var requestQueueProvider: RequestQueueProvider? = null
 
@@ -273,12 +277,14 @@ public class ModuleLog {
         configProvider: ConfigurationProvider,
         consentProvider: ConsentProvider,
         requestQueueProvider: RequestQueueProvider,
+        deviceIdProvider: DeviceIdProvider,
         scope: CoroutineScope,
     ) {
         v("[ModuleLog] Setting the log gathering providers, held lines:[${heldLogLineCount()}], awaiting consent:[${awaitingConsentLineCount()}]")
         this.configProvider = configProvider
         this.consentProvider = consentProvider
         this.requestQueueProvider = requestQueueProvider
+        this.deviceIdProvider = deviceIdProvider
         deliveryScope = scope
 
         releaseConsentedLogLines()
@@ -334,8 +340,8 @@ public class ModuleLog {
     /**
      * Uploads every buffered line on the calling thread, so that each request is queued with the current device ID.
      * Called right before the device ID changes without merge, after which the gather is stopped. A delivery already
-     * under way is let finish first, for a second at most, since the batch it took belongs to the current device ID as
-     * well.
+     * under way is let finish first, for a second at most; the batch it took is queued under the device ID it was
+     * taken for whenever it finishes.
      */
     internal fun flushGatheredLogsBeforeDeviceIdChange() {
         val requestQueue = requestQueueProvider
@@ -367,17 +373,25 @@ public class ModuleLog {
     /**
      * Takes [deliveryLock] on the calling thread once the delivery holding it finishes, waiting [limit] at most, as the
      * caller holds the instance's lock: a delivery whose line reaches an app log listener that calls the SDK waits for
-     * that lock in turn. False when the delivery did not finish in time, and the lock was not taken.
+     * that lock in turn. False when the delivery did not finish in time, or the waiting thread was interrupted, and
+     * the lock was not taken.
      */
-    private fun takeDeliveryLockWithin(limit: Duration): Boolean = runBlocking {
-        val deadline = TimeSource.Monotonic.markNow() + limit
-        while (!deliveryLock.tryLock()) {
-            if (deadline.hasPassedNow()) {
-                return@runBlocking false
+    private fun takeDeliveryLockWithin(limit: Duration): Boolean = try {
+        runBlocking {
+            val deadline = TimeSource.Monotonic.markNow() + limit
+            while (!deliveryLock.tryLock()) {
+                if (deadline.hasPassedNow()) {
+                    return@runBlocking false
+                }
+                delay(5)
             }
-            delay(5)
+            true
         }
-        true
+    } catch (e: Exception) {
+        if (!restoreInterrupt(e)) {
+            throw e
+        }
+        false
     }
 
     /**
@@ -403,6 +417,7 @@ public class ModuleLog {
         configProvider = null
         consentProvider = null
         requestQueueProvider = null
+        deviceIdProvider = null
         deliveryScope = null
         sdkInitFinished = false
 
@@ -650,7 +665,7 @@ public class ModuleLog {
         val batch = takeLogBatch(includePartialBatch) ?: return false
 
         d("[ModuleLog] uploadLogBatch, uploading a gathered log batch, size:[${batch.payload.length}] characters")
-        if (!requestQueue.sendSdkLogs(batch.payload)) {
+        if (!requestQueue.sendSdkLogs(batch.payload, batch.deviceId)) {
             //the queue refused it (torn down, or tracking flipped off in between), so the lines are still ours
             restoreLogBatch(batch)
             return false
@@ -658,8 +673,11 @@ public class ModuleLog {
         return true
     }
 
-    /** One batch taken out of the buffer: the payload plus what it was built from, so a refused send can put it back. */
-    private class LogBatch(val gatherId: String, val payload: String, val lines: List<LogLine>, val dropped: Int)
+    /**
+     * One batch taken out of the buffer: the payload plus what it was built from, so a refused send can put it back,
+     * and the device ID when it was taken, which its lines were gathered for.
+     */
+    private class LogBatch(val gatherId: String, val payload: String, val lines: List<LogLine>, val dropped: Int, val deviceId: String?)
 
     /** Takes up to one batch of the oldest lines, or null when there is nothing to upload. */
     private fun takeLogBatch(includePartialBatch: Boolean): LogBatch? = synchronized(logBufferLock) {
@@ -673,7 +691,7 @@ public class ModuleLog {
 
         val count = gatheredLines.batchLineCount(logGatherBatchSize)
         val taken = gatheredLines.first(count)
-        val batch = LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, taken), taken, droppedLogLineCount)
+        val batch = LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, taken), taken, droppedLogLineCount, deviceIdProvider?.getDeviceId())
         gatheredLines.removeFirst(count)
         //the loss is reported once, with the batch that follows it
         droppedLogLineCount = 0
@@ -756,7 +774,7 @@ public class ModuleLog {
             return null
         }
         val lines = gatheredLines.first(gatheredLines.size)
-        return LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, lines), lines, droppedLogLineCount)
+        return LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, lines), lines, droppedLogLineCount, deviceIdProvider?.getDeviceId())
     }
 
     /** Hands the last batch of a stopped gather to the request queue, once. The lines are gone if the queue refuses it. */
@@ -773,7 +791,7 @@ public class ModuleLog {
         setOwnTransportWork(true)
         try {
             d("[ModuleLog] uploadTailBatch, uploading the last [${tail.lines.size}] lines of the stopped gather")
-            if (!requestQueue.sendSdkLogs(tail.payload)) {
+            if (!requestQueue.sendSdkLogs(tail.payload, tail.deviceId)) {
                 d("[ModuleLog] uploadTailBatch, the request queue refused the last batch, its lines are dropped")
             }
         } catch (ex: Exception) {

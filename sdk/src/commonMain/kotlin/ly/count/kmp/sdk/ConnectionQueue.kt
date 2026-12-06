@@ -835,7 +835,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         }
     }
 
-    override fun sendSdkLogs(logBatch: String): Boolean = queueSingleParamRequest("sendSdkLogs", ModuleLog.keySdkLogs, logBatch, null)
+    override fun sendSdkLogs(logBatch: String, deviceId: String?): Boolean = queueSingleParamRequest("sendSdkLogs", ModuleLog.keySdkLogs, logBatch, deviceId)
 
     override fun sendConnectionTestResults(resultsJson: String, deviceId: String?): Boolean =
         queueSingleParamRequest("sendConnectionTestResults", ModuleConnectionTest.keyResults, resultsJson, deviceId)

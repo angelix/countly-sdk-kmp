@@ -525,7 +525,7 @@ public class Countly internal constructor() {
         L.setHealthChecker(healthTracker)
         //the logger has been capturing the SDK's own log lines since the first one, hand it what it needs to act on
         //the log gathering directive that the configuration module has read by now
-        L.setLogGatheringProviders(config.configProvider!!, consentProvider, config.requestQueueProvider!!, scope)
+        L.setLogGatheringProviders(config.configProvider!!, consentProvider, config.requestQueueProvider!!, deviceIdProvider, scope)
 
         L.i("[Init] Finished initialising modules")
 

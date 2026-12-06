@@ -67,12 +67,13 @@ internal interface RequestQueueProvider {
     fun exitForKeys(keys: Array<String>)
 
     /**
-     * Queues one 'sdk_logs' batch of gathered log lines. Consent is checked by the caller, which holds the lines back
+     * Queues one 'sdk_logs' batch of gathered log lines under [deviceId], the device ID the lines were gathered for,
+     * or under the current device ID when it is null. Consent is checked by the caller, which holds the lines back
      * until it is given.
      *
      * @return false when the queue did not take it, as while tracking is disabled, so the caller can keep the lines
      */
-    fun sendSdkLogs(logBatch: String): Boolean
+    fun sendSdkLogs(logBatch: String, deviceId: String?): Boolean
 
     /**
      * Queues the connection test report [resultsJson] under [deviceId], the device ID the test was armed for, or under
