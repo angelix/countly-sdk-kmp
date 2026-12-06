@@ -1219,8 +1219,9 @@ public class Countly internal constructor() {
 
             healthTracker?.saveState()
 
-            //partial batches go out on foreground ticks; the platform's lifecycle covers screens the SDK does not see
-            if (lifecycleAtLeastStarted()) {
+            //partial batches go out on foreground ticks, and on every tick where nothing restricts the app's work while
+            //it is not in front; the platform's lifecycle covers screens the SDK does not see
+            if (lifecycleAtLeastStarted() || !backgroundWorkIsRestricted) {
                 L.flushGatheredLogs()
             }
 

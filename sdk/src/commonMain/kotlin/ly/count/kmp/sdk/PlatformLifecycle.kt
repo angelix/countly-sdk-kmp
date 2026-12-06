@@ -32,6 +32,12 @@ internal expect val platformNamesScreens: Boolean
 internal expect val manualSessionsByDefault: Boolean
 
 /**
+ * Whether the platform restricts an app's work while it is not in front, as Android and iOS do; the SDK then sends only
+ * what can not wait. On the JVM an app works the same in front or not.
+ */
+internal expect val backgroundWorkIsRestricted: Boolean
+
+/**
  * The orientation the app is shown in now through [context], [ModuleViews.ORIENTATION_PORTRAIT] or
  * [ModuleViews.ORIENTATION_LANDSCAPE]; null when the platform reports none.
  */

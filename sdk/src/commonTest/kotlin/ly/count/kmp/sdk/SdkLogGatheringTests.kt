@@ -1160,16 +1160,23 @@ class SdkLogGatheringTests {
         countly.halt()
     }
 
-    /** A timer tick with no screen started sends no partial batch. */
+    /**
+     * A timer tick with no screen started sends no partial batch where the platform restricts the app's work while it
+     * is not in front, and sends it where nothing does.
+     */
     @Test
-    fun logGathering_timerTickInTheBackground_sendsNoPartialBatch() = runCountlyTest {
+    fun logGathering_timerTickInTheBackground_sendsThePartialBatchOnlyWhereBackgroundWorkIsFree() = runCountlyTest {
         val countly = initGathering(null, gatheringResponse(false, logGatheringMaxBufferedLines))
         countly.L.d("[ModuleEvents] line before the tick")
 
         countly.onTimer()
         runCurrent()
 
-        assertNoLineContains(uploadedLines(), "line before the tick")
+        if (backgroundWorkIsRestricted) {
+            assertNoLineContains(uploadedLines(), "line before the tick")
+        } else {
+            assertSomeLineContains(uploadedLines(), "line before the tick")
+        }
         countly.halt()
     }
 

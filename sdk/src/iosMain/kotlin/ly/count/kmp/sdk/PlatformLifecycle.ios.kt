@@ -20,5 +20,7 @@ internal actual val platformNamesScreens: Boolean = false
 
 internal actual val manualSessionsByDefault: Boolean = false
 
+internal actual val backgroundWorkIsRestricted: Boolean = true
+
 /** The interface orientation the bridge last read, as the app became active or after the device turned. */
 internal actual fun currentOrientation(context: PlatformContext): Int? = IosLifecycleBridge.interfaceOrientation

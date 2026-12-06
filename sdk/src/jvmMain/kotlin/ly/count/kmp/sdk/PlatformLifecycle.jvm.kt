@@ -19,5 +19,7 @@ internal actual val platformNamesScreens: Boolean = false
 
 internal actual val manualSessionsByDefault: Boolean = true
 
+internal actual val backgroundWorkIsRestricted: Boolean = false
+
 /** A JVM app has no orientation. */
 internal actual fun currentOrientation(context: PlatformContext): Int? = null
