@@ -11,9 +11,13 @@ import kotlin.time.Clock
 internal object UtilsTime {
     const val ONE_SECOND_IN_MS: Long = 1000
 
-    /** The wall clock every timestamp is read from. */
+    /** The wall clock every timestamp is read from. Another clock starts a sequence of timestamps of its own. */
     @Volatile
     internal var clock: Clock = Clock.System
+        set(value) {
+            field = value
+            timeGenerator = TimeUniquesEnsurer()
+        }
 
     /** The clock every duration is measured with. */
     @Volatile
@@ -44,8 +48,8 @@ internal object UtilsTime {
     fun getCurrentInstant(): Instant = Instant.get(currentTimestampMs())
 
     /**
-     * The current time in milliseconds. It differs from the last ten values returned, even when the
-     * clock has not moved since the previous call.
+     * The current time in milliseconds. It is later than the value returned before, even when the
+     * clock has not moved since the previous call, unless the clock went back.
      */
     fun currentTimestampMs(): Long = timeGenerator.uniqueTimestamp(clock.now().toEpochMilliseconds())
 
@@ -75,34 +79,24 @@ internal object UtilsTime {
     ): Int = utcOffsetMinutes(timestampMs, zoneId)
 
     /**
-     * Hands out millisecond timestamps that differ from the last ten it handed out, by moving a
-     * repeated value forward a millisecond at a time. When the clock goes back behind every
-     * remembered value, it starts over from the clock's value.
+     * Hands out millisecond timestamps, each a millisecond after the one before when the clock has
+     * not moved past it, so a burst within one millisecond keeps its order. When the clock reads less
+     * than it did at the previous call, it went back, and the timestamps follow it from its value.
      */
     internal class TimeUniquesEnsurer : SynchronizedObject() {
-        private val lastTsMs = ArrayList<Long>(10)
+        //the clock's previous reading, and the previous timestamp, which a burst moves ahead of it
+        private var lastClockMs = Long.MIN_VALUE
+        private var lastTsMs = Long.MIN_VALUE
 
         fun uniqueTimestamp(clockMs: Long): Long = synchronized(this) {
-            var ms = clockMs
-
             // change time back case
-            if (lastTsMs.size > 2 && ms < lastTsMs.min()) {
-                lastTsMs.clear()
-                lastTsMs.add(ms)
-                return ms
-            }
-
-            // usual case
-            while (lastTsMs.contains(ms)) {
-                ms += 1
-            }
-            while (lastTsMs.size >= 10) {
-                lastTsMs.removeAt(0)
-            }
-            lastTsMs.add(ms)
+            val ms = if (clockMs < lastClockMs) clockMs else maxOf(clockMs, lastTsMs + 1)
+            lastClockMs = clockMs
+            lastTsMs = ms
             ms
         }
     }
 
-    private val timeGenerator = TimeUniquesEnsurer()
+    @Volatile
+    private var timeGenerator = TimeUniquesEnsurer()
 }

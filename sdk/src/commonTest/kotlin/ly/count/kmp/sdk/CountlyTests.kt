@@ -73,8 +73,8 @@ class CountlyTests {
     }
 
     /**
-     * Puts [count] events straight into [countly]'s event queue, as recording them would without moving them on. More than
-     * ten within one millisecond get timestamps out of order (TimeUniquesEnsurer), so a request may list them reordered.
+     * Puts [count] events straight into [countly]'s event queue, as recording them would without moving them on, in the
+     * order of their keys' numbers.
      */
     private fun queueEvents(countly: Countly, count: Int) {
         repeat(count) { index ->
@@ -765,7 +765,7 @@ class CountlyTests {
 
         val eventRequests = TestUtils.getCurrentRQ(countly).filter { "events" in it }
         assertEquals(1, eventRequests.size)
-        assertEquals(List(100) { "queued_$it" }.sorted(), eventKeys(eventRequests.single()).sorted())
+        assertEquals(List(100) { "queued_$it" }, eventKeys(eventRequests.single()))
         assertEquals(0, countly.countlyStore!!.getEventQueueSize())
     }
 
@@ -779,7 +779,7 @@ class CountlyTests {
 
         val eventRequests = TestUtils.getCurrentRQ(countly).filter { "events" in it }
         assertEquals(1, eventRequests.size)
-        assertEquals(List(120) { "queued_$it" }.sorted(), eventKeys(eventRequests.single()).sorted())
+        assertEquals(List(120) { "queued_$it" }, eventKeys(eventRequests.single()))
         assertEquals(0, countly.countlyStore!!.getEventQueueSize())
     }
 

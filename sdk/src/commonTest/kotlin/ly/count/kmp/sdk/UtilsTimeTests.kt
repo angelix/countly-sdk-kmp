@@ -91,24 +91,24 @@ class UtilsTimeTests {
         assertEquals(5_000L, ensurer.uniqueTimestamp(5_000L))
     }
 
-    /** The clock going back is noticed only once more than two timestamps are remembered. */
+    /** The clock going back is noticed at its first reading below the one before, however few timestamps were drawn. */
     @Test
-    fun uniqueTimestampsKeepEarlyValuesWhenClockGoesBack() {
+    fun uniqueTimestampsNoticeTheClockGoingBackAtOnce() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
         repeat(2) { ensurer.uniqueTimestamp(5_000L) }
         assertEquals(1_000L, ensurer.uniqueTimestamp(1_000L))
-        assertEquals(5_002L, ensurer.uniqueTimestamp(5_000L))
+        assertEquals(5_000L, ensurer.uniqueTimestamp(5_000L))
     }
 
     /**
-     * Only the last ten timestamps are remembered. Once the clock's value is forgotten it lies below
-     * every remembered one, which counts as the clock going back, so it is handed out again.
+     * A burst within one millisecond, however long, gets timestamps in the order it was drawn, so events recorded in
+     * it keep their order in the queue, which sorts them by timestamp.
      */
     @Test
-    fun uniqueTimestampsRememberOnlyTheLastTen() {
+    fun uniqueTimestamps_aLongBurstStaysInOrder() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
         val drawn = List(12) { ensurer.uniqueTimestamp(1_000L) }
-        assertEquals((1_000L..1_010L).toList() + 1_000L, drawn)
+        assertEquals((1_000L..1_011L).toList(), drawn)
     }
 
     @Test
