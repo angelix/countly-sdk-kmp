@@ -79,6 +79,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   the time in between.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
+- **Remote config answers after a device ID change.** An answer that arrives after the device ID changed is reported
+  as an error and not stored, as one after an app key change is. The Android SDK stores it as the values of the user
+  after the change.
 - **Remote config at an init that leaves temporary ID mode.** With automatic triggers, the values download once. The
   Android SDK downloads them twice, and calls the download callbacks twice.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every

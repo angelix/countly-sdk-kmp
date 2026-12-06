@@ -845,6 +845,29 @@ class ModuleRemoteConfigTests {
         countly.halt()
     }
 
+    /**
+     * An answer that arrives after the device ID changed without merge belongs to the user before: it is reported as an
+     * error and not stored as the values of the user after.
+     */
+    @Test
+    fun download_answerAfterADeviceIdChangeWithoutMerge_isReportedAsError() = runCountlyTest {
+        val release = CompletableDeferred<Unit>()
+        server().onRequest = { if (it.params["method"] == "rc" && it.params["device_id"] == TestUtils.commonDeviceId) release.await() }
+        rcAnswer = "{\"a\":1}"
+        val countly = Countly().init(config())
+        val reported = mutableListOf<Pair<RequestResult, String?>>()
+
+        countly.remoteConfig().downloadAllKeys { result, error, _, _ -> reported += result to error }
+        runCurrent()
+        countly.deviceId().changeWithoutMerge("another_user")
+        release.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf<Pair<RequestResult, String?>>(RequestResult.Error to "The device ID changed before the remote config response arrived"), reported)
+        assertTrue(countly.remoteConfig().getValues().isEmpty())
+        countly.halt()
+    }
+
     /** The download callbacks hear the values in the public types: kotlinx JSON for objects and arrays. */
     @Test
     fun download_reportsJsonValuesAsKotlinxJson() = runCountlyTest {

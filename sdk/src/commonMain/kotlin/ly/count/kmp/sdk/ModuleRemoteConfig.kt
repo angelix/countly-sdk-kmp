@@ -112,6 +112,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val networkingIsEnabled = cp.configProvider.getNetworkingEnabled()
             val requestedForAppKey = baseInfoProvider.getAppKey()
             val requestedFromServerUrl = baseInfoProvider.getServerURL()
+            val requestedForDeviceId = deviceIdProvider.getDeviceId()
             val clearOldValues = keysExcept == null && keysOnly == null
 
             val waitingForAnswer = waitingCallbacks.await {
@@ -125,7 +126,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
                     L.d("[ModuleRemoteConfig] the instance was halted before the remote config response arrived, dropping it")
                     return@doWork
                 }
-                onDownloadAnswer(checkResponse, clearOldValues, devProvidedCallback, fullUpdate, requestedForAppKey, requestedFromServerUrl)
+                onDownloadAnswer(checkResponse, clearOldValues, devProvidedCallback, fullUpdate, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId)
             }, L)
         } catch (ex: Exception) {
             L.e("[ModuleRemoteConfig] Encountered internal error while trying to perform a remote config update. $ex")
@@ -138,7 +139,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
     /**
      * Stores the values of a download's answer [checkResponse] and tells the callbacks, unless there is no answer or
-     * the app key or server URL the download was asked with changed since.
+     * the app key, server URL or device ID the download was asked with changed since.
      */
     private fun onDownloadAnswer(
         checkResponse: JSONObject?,
@@ -147,6 +148,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         fullUpdate: Boolean,
         requestedForAppKey: String,
         requestedFromServerUrl: String,
+        requestedForDeviceId: String,
     ) {
         L.d("[ModuleRemoteConfig] Processing remote config received response, received response is null:[${checkResponse == null}]")
         if (checkResponse == null) {
@@ -157,6 +159,13 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         if (requestedForAppKey != baseInfoProvider.getAppKey() || requestedFromServerUrl != baseInfoProvider.getServerURL()) {
             L.d("[ModuleRemoteConfig] the app key or the server URL changed before the remote config response arrived, dropping it")
             NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, "The app key or the server URL changed before the remote config response arrived", fullUpdate, null)
+            return
+        }
+
+        //a device ID change makes the stored values another user's, so the values asked for before it are as well
+        if (requestedForDeviceId != deviceIdProvider.getDeviceId()) {
+            L.d("[ModuleRemoteConfig] the device ID changed before the remote config response arrived, dropping it")
+            NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, "The device ID changed before the remote config response arrived", fullUpdate, null)
             return
         }
 
