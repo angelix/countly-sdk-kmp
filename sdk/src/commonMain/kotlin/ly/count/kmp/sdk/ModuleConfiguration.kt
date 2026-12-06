@@ -569,7 +569,12 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             //the answer arrives on a background thread; under the instance lock it applies as one step against the
             //app's calls, so the device ID it checks is the one it applies to, and the modules hear it as from a call
             synchronized(_cly.lock) {
-                onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId, fetchStartNs, mergesAtRequest)
+                //an instance stopped since the request has no use for the answer, nor has the run started after it
+                if (_cly.moduleConfiguration === this) {
+                    onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId, fetchStartNs, mergesAtRequest)
+                } else {
+                    L.d("[ModuleConfiguration] fetchConfigFromServer, the instance was stopped since the request, its answer is ignored")
+                }
             }
         }, L)
     }
