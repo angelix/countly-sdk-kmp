@@ -11,7 +11,7 @@ it adds `suspend` functions and flows for Kotlin callers.
 | Platform | Kotlin targets | Requirements |
 |---|---|---|
 | Android | `android` | minSdk 26 (Android 8.0) |
-| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | |
+| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15 |
 | JVM (desktop and server) | `jvm` | Java 17 |
 
 The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
