@@ -8,14 +8,21 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ly.count.kmp.sdk.ModuleConfiguration.LogGatheringState
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The SDK's logger. Every Countly instance owns one, so console output and listeners follow that
@@ -107,7 +114,7 @@ public class ModuleLog {
     private val uploadingLogBatch = ThreadFlag()
 
     /** Held while a delivery runs, so that the flush before a device ID change waits for one already under way. */
-    private val deliveryLock = SynchronizedObject()
+    private val deliveryLock = Mutex()
 
     //set while a delivery waits for the request queue to send the log batch it holds, see resumeDeliveryWhenQueueDrains
     private val deliveryAwaitsQueueDrain = atomic(false)
@@ -327,7 +334,8 @@ public class ModuleLog {
     /**
      * Uploads every buffered line on the calling thread, so that each request is queued with the current device ID.
      * Called right before the device ID changes without merge, after which the gather is stopped. A delivery already
-     * under way is let finish first, since the batch it took belongs to the current device ID as well.
+     * under way is let finish first, for a second at most, since the batch it took belongs to the current device ID as
+     * well.
      */
     internal fun flushGatheredLogsBeforeDeviceIdChange() {
         val requestQueue = requestQueueProvider
@@ -336,19 +344,40 @@ public class ModuleLog {
         }
 
         //waits for a delivery that is running; one that starts after the gather stopped finds nothing to take
-        synchronized(deliveryLock) {
-            setOwnTransportWork(true)
-            try {
-                //a refused batch ends the loop, it is put back and the stop that follows drops it
-                do {
-                    val uploaded = uploadLogBatch(requestQueue, true)
-                } while (uploaded)
-            } catch (ex: Exception) {
-                e("[ModuleLog] flushGatheredLogsBeforeDeviceIdChange, failed to upload the gathered lines, $ex")
-            } finally {
-                setOwnTransportWork(false)
+        val deliveryFinished = takeDeliveryLockWithin(deliveryWaitLimit)
+        if (!deliveryFinished) {
+            w("[ModuleLog] flushGatheredLogsBeforeDeviceIdChange, a log batch delivery is still running")
+        }
+        setOwnTransportWork(true)
+        try {
+            //a refused batch ends the loop, it is put back and the stop that follows drops it
+            do {
+                val uploaded = uploadLogBatch(requestQueue, true)
+            } while (uploaded)
+        } catch (ex: Exception) {
+            e("[ModuleLog] flushGatheredLogsBeforeDeviceIdChange, failed to upload the gathered lines, $ex")
+        } finally {
+            setOwnTransportWork(false)
+            if (deliveryFinished) {
+                deliveryLock.unlock()
             }
         }
+    }
+
+    /**
+     * Takes [deliveryLock] on the calling thread once the delivery holding it finishes, waiting [limit] at most, as the
+     * caller holds the instance's lock: a delivery whose line reaches an app log listener that calls the SDK waits for
+     * that lock in turn. False when the delivery did not finish in time, and the lock was not taken.
+     */
+    private fun takeDeliveryLockWithin(limit: Duration): Boolean = runBlocking {
+        val deadline = TimeSource.Monotonic.markNow() + limit
+        while (!deliveryLock.tryLock()) {
+            if (deadline.hasPassedNow()) {
+                return@runBlocking false
+            }
+            delay(5)
+        }
+        true
     }
 
     /**
@@ -547,7 +576,7 @@ public class ModuleLog {
 
         val scope = deliveryScope ?: return
         scope.launch {
-            synchronized(deliveryLock) {
+            deliveryLock.withLock {
                 deliverLogBatches(includePartialBatch)
             }
         }
@@ -876,6 +905,9 @@ public class ModuleLog {
 
         //where the events module logs the key of the event it records, as in "recordEventInternal, key:[[CLY]_view]"
         private const val eventKeyField = "key:["
+
+        //how long the flush before a device ID change waits for a delivery under way, as long as the Android SDK waits
+        private val deliveryWaitLimit = 1.seconds
 
         /**
          * The consent a gathered line needs while consent is required, by the name its message starts with in brackets,
