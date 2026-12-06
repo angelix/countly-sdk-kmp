@@ -1,0 +1,7 @@
+# The SDK's keep rules for the apps that use it: R8 applies them when it optimizes an app's release build.
+
+# Android's TLS and OkHttp look the host-aware check of the SDK's pinning trust manager up by its name and parameter
+# types. Without it they check without the host, which fails under a network security config with a domain-config.
+-keepclassmembers class ly.count.kmp.sdk.CertificateTrustManager {
+    public void checkServerTrusted(java.security.cert.X509Certificate[], java.lang.String, java.lang.String);
+}
