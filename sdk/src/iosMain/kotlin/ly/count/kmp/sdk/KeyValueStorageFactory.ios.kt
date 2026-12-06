@@ -21,7 +21,7 @@ private val openValueFilesLock = SynchronizedObject()
 private val openValueFiles = HashMap<String, ValueFile>()
 
 internal actual fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage {
-    val suiteName = if (namespace.isEmpty()) USER_DEFAULTS_SUITE else "$USER_DEFAULTS_SUITE.$namespace"
+    val suiteName = storageLocation(context, namespace, appKey)
     val defaults = NSUserDefaults(suiteName = suiteName)
     val requestQueuePath = applicationSupportDirectory() + "/" + suiteName + "/request_queue"
     val requestQueue = synchronized(openValueFilesLock) { openValueFiles.getOrPut(requestQueuePath) { ValueFile(requestQueuePath, L) } }
@@ -30,6 +30,10 @@ internal actual fun createKeyValueStorage(context: PlatformContext, namespace: S
         mapOf(CountlyStore.REQUEST_PREFERENCE to requestQueue),
     )
 }
+
+/** The name of the storage's NSUserDefaults suite. */
+internal actual fun storageLocation(context: PlatformContext, namespace: String, appKey: String): String =
+    if (namespace.isEmpty()) USER_DEFAULTS_SUITE else "$USER_DEFAULTS_SUITE.$namespace"
 
 private fun applicationSupportDirectory(): String =
     NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String

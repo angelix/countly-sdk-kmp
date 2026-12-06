@@ -267,6 +267,25 @@ class CountlyStoreExplicitModeTests {
         countly.halt()
     }
 
+    /**
+     * A store that erase emptied writes no cache: what the next store over the storage put in the cache they share
+     * still waits to be written.
+     */
+    @Test
+    fun erasedStore_writingTheCacheLeavesTheNextStoresChangesToWrite() {
+        val shared = SharedStoreState()
+        val erased = CountlyStore(storage, ModuleLog(), true, shared)
+        erased.erase()
+        val next = CountlyStore(storage, ModuleLog(), true, shared)
+        next.addRequest("abc", false)
+
+        esWriteCacheToStorageValidateWrite(erased, false)
+        validateRQArrays(arrayOf(), arrayOf("abc"), store, next)
+
+        esWriteCacheToStorageValidateWrite(next, true)
+        validateRQArrays(arrayOf("abc"), arrayOf("abc"), store, next)
+    }
+
     /** The write of the cache logs whether the cache holds changes. */
     @Test
     fun writingTheCache_logsWhetherItHoldsChanges() {

@@ -360,7 +360,10 @@ public class Countly internal constructor() {
             config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, config.appKey!!, L),
             L,
             config.explicitStorageModeEnabled,
-            sharedStoreState(storageNamespace, config.storageOverride),
+            sharedStoreState(
+                if (config.storageOverride == null) storageLocation(context!!, storageNamespace, config.appKey!!) else storageNamespace,
+                config.storageOverride,
+            ),
         ).also { config.countlyStore = it }
         countlyStore = store
 
@@ -1539,8 +1542,8 @@ public class Countly internal constructor() {
         private val instances = HashMap<String, Countly>()
 
         /**
-         * What the stores over each storage share, by storage namespace and, for a storage a test gave, that storage:
-         * kept for every instance that ever used it.
+         * What the stores over each storage share, by the storage's location, or, for a storage a test gave, by storage
+         * namespace and that storage: kept for every instance that ever used it.
          */
         private val sharedStoreStates = HashMap<Pair<String, KeyValueStorage?>, SharedStoreState>()
 
@@ -1548,8 +1551,8 @@ public class Countly internal constructor() {
 
         private fun registeredInstance(key: String): Countly? = synchronized(registryLock) { instances[key] }
 
-        private fun sharedStoreState(storageNamespace: String, storageOverride: KeyValueStorage?): SharedStoreState =
-            synchronized(registryLock) { sharedStoreStates.getOrPut(storageNamespace to storageOverride) { SharedStoreState() } }
+        private fun sharedStoreState(storageLocation: String, storageOverride: KeyValueStorage?): SharedStoreState =
+            synchronized(registryLock) { sharedStoreStates.getOrPut(storageLocation to storageOverride) { SharedStoreState() } }
 
         /** The shared instance, registered under [DEFAULT_NAME]. */
         public fun sharedInstance(): Countly = instance(DEFAULT_NAME)

@@ -1,6 +1,7 @@
 // Runs the key-value storage contract against the JVM storage, a properties file per SDK instance in
 // the storage directory, and checks that the file survives a reopen and recovers from damaged,
-// leftover and unwritable files, and that the SDK opens one storage per file.
+// leftover and unwritable files, that the SDK opens one storage per file, and that an instance in explicit storage
+// mode holds the queue of the file it inits over.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -78,6 +79,28 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
         assertNotSame(first, other)
         first.putString("k", "v")
         assertEquals("v", second.getString("k"))
+    }
+
+    /**
+     * In explicit storage mode, an instance that inits over another storage directory holds that directory's queue,
+     * not the one it held in memory for the directory before.
+     */
+    @Test
+    fun explicitStorageMode_eachStorageDirectoryKeepsItsOwnQueue() = runCountlyTest {
+        fun configOver(storageDirectory: File): CountlyConfig {
+            val config = TestUtils.createBaseConfig(testScheduler).enableExplicitStorageMode().setStorageDirectory(storageDirectory.path)
+            config.storageOverride = null
+            return config
+        }
+        val countly = Countly().init(configOver(File(directory, "first")))
+        countly.requestQueue().addDirectRequest(mapOf("kept" to "in_first"))
+        countly.stop()
+
+        countly.init(configOver(File(directory, "second")))
+
+        assertEquals(0, TestUtils.getCurrentRQ(countly, "kept=in_first").size)
+        countly.halt()
+        flushOpenStorages()
     }
 
     @Test

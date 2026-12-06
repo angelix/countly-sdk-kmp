@@ -17,11 +17,15 @@ private val openStorages = HashMap<String, KeyValueStorage>()
  * a stopped instance's queue that is still sending and the next init, never write their own copies over each other.
  */
 internal actual fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage {
-    val file = storageFile(context, namespace, appKey).canonicalFile
+    val file = File(storageLocation(context, namespace, appKey))
     return synchronized(openStoragesLock) {
         openStorages.getOrPut(file.path) { openPropertiesStorage(file, L) }
     }
 }
+
+/** The canonical path of the storage's file. */
+internal actual fun storageLocation(context: PlatformContext, namespace: String, appKey: String): String =
+    storageFile(context, namespace, appKey).canonicalPath
 
 /** Returns once every storage opened in this process has written every change so far to its file. */
 internal fun flushOpenStorages() {

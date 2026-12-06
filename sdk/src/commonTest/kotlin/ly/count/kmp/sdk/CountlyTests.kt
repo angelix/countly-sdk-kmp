@@ -466,6 +466,81 @@ class CountlyTests {
         countly.halt()
     }
 
+    /**
+     * A request on its way at a stop is sent once when the init that follows over the same storage is in explicit
+     * storage mode and the stopped one was not.
+     */
+    @Test
+    fun testStop_requestOnItsWayIsSentOnceWhenTheNextInitEntersExplicitStorageMode() = runCountlyTest {
+        assertRequestOnItsWayAtAStopIsSentOnce(stoppedInExplicitStorageMode = false, nextInExplicitStorageMode = true)
+    }
+
+    /**
+     * A request on its way at a stop is sent once when the stopped instance was in explicit storage mode and the init
+     * that follows over the same storage is not.
+     */
+    @Test
+    fun testStop_requestOnItsWayIsSentOnceWhenTheNextInitLeavesExplicitStorageMode() = runCountlyTest {
+        assertRequestOnItsWayAtAStopIsSentOnce(stoppedInExplicitStorageMode = true, nextInExplicitStorageMode = false)
+    }
+
+    /**
+     * Stops an instance while its request is on its way, inits over the same storage, reads the queue there before
+     * the request is answered, and checks that the server received the request once.
+     */
+    private fun TestScope.assertRequestOnItsWayAtAStopIsSentOnce(stoppedInExplicitStorageMode: Boolean, nextInExplicitStorageMode: Boolean) {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val stopped = TestUtils.createBaseConfig(testScheduler, server)
+        val next = TestUtils.createBaseConfig(testScheduler, server)
+        next.storageOverride = stopped.storageOverride
+        if (stoppedInExplicitStorageMode) stopped.enableExplicitStorageMode()
+        if (nextInExplicitStorageMode) next.enableExplicitStorageMode()
+        val countly = initCountly(stopped)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.stop()
+        countly.init(next)
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "n=on_its_way").size)
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        advanceTimeBy(countly.timerPeriodMs)
+        runCurrent()
+
+        assertEquals(1, server.received.count { it.params["n"] == "on_its_way" })
+        countly.halt()
+    }
+
+    /**
+     * An init in explicit storage mode after a run over the same storage that was not in it holds what storage does:
+     * the request that run queued, and not the one it sent.
+     */
+    @Test
+    fun testInit_explicitStorageModeAfterARunOutOfItHoldsWhatStorageDoes() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val explicit = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val direct = TestUtils.createBaseConfig(testScheduler, server)
+        direct.storageOverride = explicit.storageOverride
+        val countly = initCountly(explicit)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "sent_by_the_run_between"))
+        countly.stop()
+        countly.init(direct)
+        advanceTimeBy(countly.timerPeriodMs)
+        runCurrent()
+        assertEquals(1, server.received.count { it.params["n"] == "sent_by_the_run_between" })
+        countly.requestQueue().addDirectRequest(mapOf("n" to "queued_by_the_run_between"))
+        countly.stop()
+
+        countly.init(explicit)
+
+        assertEquals(0, TestUtils.getCurrentRQ(countly, "n=sent_by_the_run_between").size)
+        assertEquals(1, TestUtils.getCurrentRQ(countly, "n=queued_by_the_run_between").size)
+        countly.halt()
+    }
+
     /** In explicit storage mode, stop writes the requests held in memory to storage, so a later init has them. */
     @Test
     fun testStop_explicitStorageModeWritesTheCaches() = runCountlyTest {

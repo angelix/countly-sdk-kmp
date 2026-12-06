@@ -20,6 +20,12 @@ import kotlin.math.min
 internal class SharedStoreState {
     val lock = SynchronizedObject()
 
+    /**
+     * Whether the stores keep the queues and the health check state in [esCache] until told to write them: the
+     * explicit storage mode of the store built last over the storage. Guarded by [lock].
+     */
+    var explicitStorageMode = false
+
     /** In explicit storage mode, what the stores read from or wrote for the storage, by key. Guarded by [lock]. */
     val esCache = HashMap<String, String>()
 
@@ -43,16 +49,20 @@ internal const val DATA_SCHEMA_VERSIONS = 4
  * except a request added with writeInSync and the explicit storage cache, which are flushed at once.
  *
  * [lock] guards the queues and the explicit storage cache. Reentrant: the locked methods call each other. Stores over
- * the same storage share one lock and one explicit storage cache ([shared]), so a stopped instance's queue that is
- * still sending and the next instance over the same storage do not overwrite each other's queue changes.
+ * the same storage share one lock, one explicit storage mode and one explicit storage cache ([shared]), so a stopped
+ * instance's queue that is still sending and the next instance over the same storage do not overwrite each other's
+ * queue changes. The mode is that of the store built last: [explicitStorageMode] of this one, until another is built.
  */
 internal class CountlyStore(
     private val storage: KeyValueStorage,
     private val L: ModuleLog,
-    private val explicitStorageModeEnabled: Boolean = false,
+    explicitStorageMode: Boolean = false,
     private val shared: SharedStoreState = SharedStoreState(),
 ) : StorageProvider, EventQueueProvider {
     private val lock: SynchronizedObject = shared.lock
+
+    /** Whether the queues and the health check state are kept in [esCache] until told to write them. */
+    private val explicitStorageModeEnabled: Boolean get() = synchronized(lock) { shared.explicitStorageMode }
 
     /**
      * In explicit storage mode, the request queue, event queue and health check state by storage key. A key that is
@@ -84,6 +94,20 @@ internal class CountlyStore(
 
     /** Whether [erase] emptied the storage, after which this store writes nothing. */
     private var erased = false
+
+    init {
+        synchronized(lock) {
+            if (shared.explicitStorageMode != explicitStorageMode) {
+                //storage gets what a store leaving the mode still held in the cache, and one entering it reads storage
+                if (shared.explicitStorageMode) {
+                    esWriteCacheToStorage(null)
+                }
+                esCache.clear()
+                shared.esDirtyFlag = false
+                shared.explicitStorageMode = explicitStorageMode
+            }
+        }
+    }
 
     fun setLimits(maxRequestQueueSize: Int) {
         this.maxRequestQueueSize = maxRequestQueueSize
@@ -166,7 +190,7 @@ internal class CountlyStore(
                 return
             }
             var writePerformed = false //flag for indicating if anything will be written
-            if (shared.esDirtyFlag) {
+            if (shared.esDirtyFlag && !erased) {
                 for ((key, cachedValue) in esCache) {
                     //write only the values that differ from what is in persistent storage
                     if (cachedValue != (storage.getString(key) ?: "")) {
