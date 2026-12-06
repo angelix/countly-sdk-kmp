@@ -908,7 +908,7 @@ public class Countly internal constructor() {
 
         //read once into a local: a teardown on another thread nulls the module fields
         val sessionsModule = moduleSessions
-        if (startedCount == 0 && sessionsModule != null && sessionsModule.automaticSessionTrackingEnabled()) {
+        if (startedCount == 0 && sessionsModule != null && sessionsModule.sessionEndsWithTheForeground()) {
             //the last screen stopped, so with automatic session tracking the session ends, sending the queued events
             sessionsModule.endSessionInternal()
         }

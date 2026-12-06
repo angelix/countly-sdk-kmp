@@ -21,6 +21,9 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
     /** Whether a session is running; the app observes it through [Sessions.isRunning]. */
     private val runningState = MutableStateFlow(false)
 
+    //whether the running session began while automatic session tracking was on, when only the SDK begins sessions
+    private var sessionBeganAutomatically = false
+
     //interface for SDK users
     internal val sessionInterface: Sessions
 
@@ -76,6 +79,7 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         //prepare metrics
         val preparedMetrics = deviceInfo.getMetrics(metricOverride, L)
         runningState.value = true
+        sessionBeganAutomatically = automaticSessionTrackingEnabled()
         prevSessionDurationStartTime = UtilsTime.monotonicTimeMs()
         if (userProfileModule != null) {
             userProfileModule.saveInternal()
@@ -204,6 +208,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
      * precedence over the developer's manual session control choice.
      */
     internal fun automaticSessionTrackingEnabled(): Boolean = configProvider.getAutomaticSessionTrackingEnabled()
+
+    /**
+     * Whether the app leaving the foreground ends the session: with automatic session tracking on, and for a session
+     * that began with it on, which the server may have turned off since.
+     */
+    internal fun sessionEndsWithTheForeground(): Boolean =
+        automaticSessionTrackingEnabled() || (sessionIsRunning() && sessionBeganAutomatically)
 
     /**
      * Whether sessions can be tracked now: the sessions consent is given and the behavior settings allow session

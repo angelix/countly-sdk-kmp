@@ -71,6 +71,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Session tracking turned off by the behavior settings.** A session that ends while it is off ends without a
   request, so once it is back on the next session begins anew. The Android SDK keeps that session running: it ignores
   the next begin, and reports a duration that includes the time in between.
+- **Automatic session tracking turned off by the behavior settings.** A session that began automatically still ends
+  when the app leaves the foreground. The Android SDK leaves it running, with the same outcome once automatic session
+  tracking is back on.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every

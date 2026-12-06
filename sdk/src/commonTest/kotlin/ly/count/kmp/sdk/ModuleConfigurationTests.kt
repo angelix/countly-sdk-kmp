@@ -2434,6 +2434,36 @@ class ModuleConfigurationTests {
         countly.halt()
     }
 
+    /**
+     * A session the SDK began automatically ends when the app leaves the foreground, also once the server has turned
+     * automatic session tracking off meanwhile, so that once it is back on the next foreground begins a session anew.
+     */
+    @Test
+    fun automaticSessionTrackingTurnedOff_whileAnAutomaticSessionRuns_endsItWhenTheAppLeaves() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        val countly = initWithAutomaticSessions(ServerConfigBuilder().defaults())
+        countly.dispatchScreenStarted(screen)
+
+        answerSettings(ServerConfigBuilder().defaults().automaticSessionTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        clock.advanceBy(20_000)
+        countly.dispatchScreenStopped(screen)
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+
+        clock.advanceBy(3_600_000)
+        answerSettings(ServerConfigBuilder().defaults().build())
+        fetchSettings(countly, countly.config!!)
+        countly.dispatchScreenStarted(screen)
+        clock.advanceBy(10_000)
+        countly.dispatchScreenStopped(screen)
+        runCurrent()
+
+        val requests = sessionRequests(countly)
+        assertEquals(listOf("1", null, "1", null), requests.map { it["begin_session"] }, requests.toString())
+        assertEquals(listOf("20", "10"), requests.filter { it.containsKey("end_session") }.map { it["session_duration"] })
+        countly.halt()
+    }
+
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
