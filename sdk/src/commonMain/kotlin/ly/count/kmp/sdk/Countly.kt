@@ -268,6 +268,13 @@ public class Countly internal constructor() {
 
         L.d("[Init] About to init internal systems")
 
+        //read before anything is set up, so that a pinned certificate that can not be read stops init with nothing changed
+        val pins = try {
+            CertificatePins.parse(config.publicKeyPinningCertificates, config.certificatePinningCertificates)
+        } catch (ex: IllegalArgumentException) {
+            throw IllegalStateException(ex)
+        }
+
         this.config = config
 
         resolveInternalLimits(config.sdkInternalLimits)
@@ -295,14 +302,14 @@ public class Countly internal constructor() {
         //Init writes the store, the queue and the providers onto the config. A later init must start from what the
         //developer configured, not from what this one wrote, so the snapshot taken at the first init resets them.
         synchronized(config.derivedFieldsLock) {
-            initWithDerivedFields(config)
+            initWithDerivedFields(config, pins)
         }
 
         return this
     }
 
-    /** The part of init that writes derived fields onto [config], under its lock. */
-    private fun initWithDerivedFields(config: CountlyConfig) {
+    /** The part of init that writes derived fields onto [config], under its lock; the request queue sends checking [pins]. */
+    private fun initWithDerivedFields(config: CountlyConfig, pins: CertificatePins?) {
         val snapshot = config.derivedFieldSnapshot
         if (snapshot == null) {
             config.derivedFieldSnapshot = DerivedFieldSnapshot(config)
@@ -351,7 +358,7 @@ public class Countly internal constructor() {
             L.d("[Init] Custom event queue provider was provided")
         }
 
-        val queue = createConnectionQueue(config)
+        val queue = createConnectionQueue(config, pins)
         if (config.requestQueueProvider == null) {
             config.requestQueueProvider = queue
         } else {
@@ -512,6 +519,16 @@ public class Countly internal constructor() {
             EVENT_QUEUE_SIZE_THRESHOLD = configurationModule.currentVEventQueueSizeThreshold!!
         }
 
+        if (config.publicKeyPinningCertificates != null) {
+            L.i("[Init] Enabling public key pinning")
+            queue.publicKeyPinCertificates = config.publicKeyPinningCertificates
+        }
+
+        if (config.certificatePinningCertificates != null) {
+            L.i("[Init] Enabling certificate pinning")
+            queue.certificatePinCertificates = config.certificatePinningCertificates
+        }
+
         //initialize networking queues
         queue.L = L
         queue.healthTracker = healthTracker
@@ -593,9 +610,9 @@ public class Countly internal constructor() {
      * The request queue of this init, sending through its own HTTP client on its own scope. Both outlive the
      * instance's teardown until the queue's running processor ends, so that it can send what the teardown queued.
      */
-    private fun createConnectionQueue(config: CountlyConfig): ConnectionQueue {
+    private fun createConnectionQueue(config: CountlyConfig, pins: CertificatePins?): ConnectionQueue {
         val queueScope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
-        val settings = HttpClientSettings(config.requestTimeoutDuration * 1000)
+        val settings = HttpClientSettings(config.requestTimeoutDuration * 1000, pins)
         val engineOverride = config.httpEngineOverride
         val engine = engineOverride ?: createPlatformHttpEngine(settings)
         val httpClient = createHttpClient(engine, settings)

@@ -95,6 +95,8 @@ kotlin {
         // own, so SLF4J does not warn on stderr that it found none.
         jvmTest.dependencies {
             runtimeOnly(libs.slf4j.nop)
+            implementation(libs.okhttp.mockwebserver3)
+            implementation(libs.okhttp.tls)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.robolectric)

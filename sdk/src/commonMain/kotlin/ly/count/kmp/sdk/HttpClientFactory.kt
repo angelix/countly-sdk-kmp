@@ -1,15 +1,19 @@
 // The SDK's HTTP client: one Ktor client per SDK instance on the platform's engine (OkHttp on Android
-// and the JVM, NSURLSession on iOS), with the timeouts its requests use unless they set their own.
+// and the JVM, NSURLSession on iOS), with the timeouts its requests use unless they set their own, and the
+// certificate pins the engine checks servers against.
 package ly.count.kmp.sdk
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
 
-/** How the SDK's HTTP client is set up. */
-internal class HttpClientSettings(val requestTimeoutMillis: Int)
+/** How the SDK's HTTP client is set up: its timeouts, and the [pins] its engine checks servers against, if any. */
+internal class HttpClientSettings(val requestTimeoutMillis: Int, val pins: CertificatePins? = null)
 
-/** The engine of the platform's HTTP stack, set up from [settings]. */
+/**
+ * The engine of the platform's HTTP stack, set up from [settings]. With pins, it sends only to a server the system
+ * trusts and whose certificate matches them.
+ */
 internal expect fun createPlatformHttpEngine(settings: HttpClientSettings): HttpClientEngine
 
 /**

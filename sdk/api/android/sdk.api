@@ -112,10 +112,12 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun disableViewRestartForManualRecording ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableAutomaticViewShortNames ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableAutomaticViewTracking ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableCertificatePinning ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableClearStoredDeviceId ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableExplicitStorageMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControlHybridMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enablePublicKeyPinning ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRemoteConfigAutomaticTriggers ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRemoteConfigValueCaching ()Lly/count/kmp/sdk/CountlyConfig;

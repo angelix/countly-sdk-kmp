@@ -36,6 +36,8 @@ class CountlyConfigTests {
         val logCallback = ModuleLog.LogCallback { _, _ -> }
         val vs = mapOf<String, Any?>("ss" to "fdf", "s22s" to 2323)
         val rcc2 = RCDownloadCallback { _, _, _, _ -> }
+        val publicKeyPins = arrayOf(TestCertificates.SERVER)
+        val certificatePins = arrayOf(TestCertificates.ROOT)
 
         assertDefaultValues(config, includeConstructorValues = true)
 
@@ -85,6 +87,8 @@ class CountlyConfigTests {
             .enableAutomaticViewShortNames()
             .setGlobalViewSegmentation(vs)
             .setTrackOrientationChanges(false)
+            .enablePublicKeyPinning(publicKeyPins)
+            .enableCertificatePinning(certificatePins)
             .disableViewRestartForManualRecording()
             .enableRemoteConfigAutomaticTriggers()
             .enrollABOnRCDownload()
@@ -145,6 +149,8 @@ class CountlyConfigTests {
         assertTrue(config.autoTrackingUseShortName)
         assertEquals(vs, config.globalViewSegmentation)
         assertFalse(config.trackOrientationChange)
+        assertTrue(publicKeyPins.contentEquals(config.publicKeyPinningCertificates))
+        assertTrue(certificatePins.contentEquals(config.certificatePinningCertificates))
         assertTrue(config.disableViewRestartForManualRecording)
         assertTrue(config.enableRemoteConfigAutomaticDownloadTriggers)
         assertTrue(config.enableAutoEnrollFlag)
@@ -178,6 +184,8 @@ class CountlyConfigTests {
             .setMetricOverride(mapOf("k" to "v"))
             .setLocation("CC", "city", "loc", "ip")
             .setUserProperties(mapOf("k" to "v"))
+            .enablePublicKeyPinning(arrayOf(TestCertificates.SERVER))
+            .enableCertificatePinning(arrayOf(TestCertificates.SERVER))
 
         config
             .setDeviceId(null)
@@ -191,6 +199,8 @@ class CountlyConfigTests {
             .setMetricOverride(null)
             .setLocation(null, null, null, null)
             .setUserProperties(null)
+            .enablePublicKeyPinning(null)
+            .enableCertificatePinning(null)
 
         assertDefaultValues(config, includeConstructorValues = true)
     }
@@ -316,6 +326,8 @@ class CountlyConfigTests {
         assertNull(config.globalViewSegmentation)
         assertNull(config.automaticViewTrackingExceptions)
         assertTrue(config.trackOrientationChange)
+        assertNull(config.publicKeyPinningCertificates)
+        assertNull(config.certificatePinningCertificates)
         assertFalse(config.disableViewRestartForManualRecording)
         assertFalse(config.enableRemoteConfigAutomaticDownloadTriggers)
         assertFalse(config.enableAutoEnrollFlag)

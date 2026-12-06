@@ -304,6 +304,13 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             return "it has no host"
         }
 
+        val connectionQueue = _cly.connectionQueue
+        val pinningConfigured = connectionQueue != null && (connectionQueue.publicKeyPinCertificates != null || connectionQueue.certificatePinCertificates != null)
+        //as text, not the parsed scheme: with public key pinning, no request is created for a URL not starting with "https"
+        if (pinningConfigured && !url.startsWith("https")) {
+            return "certificate or public key pinning is configured, which needs an https URL"
+        }
+
         return null
     }
 

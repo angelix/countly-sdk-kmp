@@ -19,7 +19,7 @@ import kotlin.uuid.Uuid
  * The request queue of one SDK instance. Its processors run on [scope] and send with [httpClient]. The
  * instance sets every provider before it queues a request.
  */
-internal class ConnectionQueue(private val scope: CoroutineScope, private val httpClient: HttpClient) : RequestQueueProvider {
+internal class ConnectionQueue(private val scope: CoroutineScope, internal val httpClient: HttpClient) : RequestQueueProvider {
     internal var L: ModuleLog = ModuleLog()
     internal lateinit var storageProvider: StorageProvider
     internal lateinit var baseInfoProvider: BaseInfoProvider
@@ -33,6 +33,12 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
 
     @Volatile
     internal var pcc: PerformanceCounterCollector? = null
+
+    /** The certificates whose public keys the instance pins its server to; its server URL must then start with "https". */
+    internal var publicKeyPinCertificates: Array<String>? = null
+
+    /** The certificates the instance pins its server to. */
+    internal var certificatePinCertificates: Array<String>? = null
 
     @Volatile
     private var requestHeaderCustomValues: Map<String, String>? = null
@@ -113,6 +119,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
         if (!UtilsNetworking.isValidURL(baseInfoProvider.getServerURL())) {
             L.e("[Connection Queue] server URL is not valid")
+            return false
+        }
+        if (publicKeyPinCertificates != null && !baseInfoProvider.getServerURL().startsWith("https")) {
+            L.e("[Connection Queue] server must start with https once you specified public keys")
             return false
         }
         return true

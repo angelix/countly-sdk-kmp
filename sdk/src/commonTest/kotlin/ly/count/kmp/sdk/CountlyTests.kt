@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -86,6 +87,48 @@ class CountlyTests {
     @Test
     fun testInit_invalidServerURL() = runCountlyTest {
         assertFailsWith<IllegalArgumentException> { Countly().init(TestUtils.createBaseConfig(testScheduler).setServerURL("not-a-valid-server-url")) }
+    }
+
+    /** Pinned certificates that can not be read, or none at all, stop init before anything is set up. */
+    @Test
+    fun testInit_unreadablePinnedCertificates() = runCountlyTest {
+        val unreadable = listOf<CountlyConfig.() -> Unit>(
+            { enablePublicKeyPinning(arrayOf("not-a-real-certificate")) },
+            { enableCertificatePinning(arrayOf(TestCertificates.SERVER_PUBLIC_KEY)) },
+            { enableCertificatePinning(emptyArray()) },
+        )
+        for (pinning in unreadable) {
+            val config = TestUtils.createBaseConfig(testScheduler).setServerURL("https://test.count.ly")
+            config.pinning()
+            val countly = Countly()
+
+            val e = assertFailsWith<IllegalStateException> { countly.init(config) }
+            assertIs<IllegalArgumentException>(e.cause)
+            assertFalse(countly.isInitialized())
+            assertNull(countly.connectionQueue)
+        }
+    }
+
+    /** The pinned certificates reach the instance's request queue, which checks its server URL against them. */
+    @Test
+    fun testInit_pinning() = runCountlyTest {
+        val log = LogRecorder()
+        val pinned = Countly().init(
+            TestUtils.createBaseConfig(testScheduler).setServerURL("https://test.count.ly").setLogListener(log)
+                .enablePublicKeyPinning(arrayOf(TestCertificates.SERVER))
+                .enableCertificatePinning(arrayOf(TestCertificates.SERVER_REISSUED)),
+        )
+
+        assertTrue(arrayOf(TestCertificates.SERVER).contentEquals(pinned.connectionQueue!!.publicKeyPinCertificates))
+        assertTrue(arrayOf(TestCertificates.SERVER_REISSUED).contentEquals(pinned.connectionQueue!!.certificatePinCertificates))
+        assertTrue(log.has(ModuleLog.LogLevel.Info, "[Init] Enabling public key pinning"))
+        assertTrue(log.has(ModuleLog.LogLevel.Info, "[Init] Enabling certificate pinning"))
+        pinned.halt()
+
+        val plain = Countly().init(TestUtils.createBaseConfig(testScheduler))
+        assertNull(plain.connectionQueue!!.publicKeyPinCertificates)
+        assertNull(plain.connectionQueue!!.certificatePinCertificates)
+        plain.halt()
     }
 
     @Test

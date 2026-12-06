@@ -144,6 +144,27 @@ class ChangeServerUrlAndAppKeyTests {
         countly.halt()
     }
 
+    /** With certificate or public key pins, only a URL starting with "https" is taken. */
+    @Test
+    fun changeServerUrl_withPinning_needsAnHttpsUrl() = runCountlyTest {
+        for (pinning in listOf<CountlyConfig.() -> Unit>({ enableCertificatePinning(arrayOf(TestCertificates.SERVER)) }, { enablePublicKeyPinning(arrayOf(TestCertificates.SERVER)) })) {
+            val log = LogRecorder()
+            val config = TestUtils.createBaseConfig(testScheduler, server()).setServerURL("https://test.count.ly").setLogListener(log)
+            config.pinning()
+            val pinned = Countly().init(config)
+
+            pinned.requestQueue().changeServerUrl("http://other.count.ly")
+            assertEquals("https://test.count.ly", pinned.moduleRequestQueue!!.getServerURL())
+            assertEquals(1, TestUtils.logCode(pinned, "e102"))
+            assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleRequestQueue] changeServerUrl, the server URL [http://other.count.ly] is ignored, certificate or public key pinning is configured, which needs an https URL"))
+
+            pinned.requestQueue().changeServerUrl("https://other.count.ly/")
+            assertEquals("https://other.count.ly", pinned.moduleRequestQueue!!.getServerURL())
+            assertEquals(1, TestUtils.logCode(pinned, "e102"))
+            pinned.halt()
+        }
+    }
+
     /** After the change, the new server gets the consent state, under the current app key, and is asked for the behavior settings. */
     @Test
     fun changeServerUrl_catchesTheNewServerUp() = runCountlyTest {

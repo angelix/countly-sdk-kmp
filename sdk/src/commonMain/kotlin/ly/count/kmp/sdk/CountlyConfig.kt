@@ -133,6 +133,8 @@ public open class CountlyConfig() {
     internal var temporaryDeviceIdEnabled: Boolean = false
     internal var clearStoredDeviceId: Boolean = false
     internal var tamperingProtectionSalt: String? = null
+    internal var publicKeyPinningCertificates: Array<String>? = null
+    internal var certificatePinningCertificates: Array<String>? = null
     internal var eventQueueSizeThreshold: Int? = null
     internal var manualSessionControlEnabled: Boolean = false
     internal var manualSessionControlHybridModeEnabled: Boolean = false
@@ -408,6 +410,38 @@ public open class CountlyConfig() {
      */
     public fun setTrackOrientationChanges(shouldTrackOrientation: Boolean): CountlyConfig {
         trackOrientationChange = shouldTrackOrientation
+        return this
+    }
+
+    /**
+     * Allows public key pinning.
+     * Supply list of SSL certificates (base64-encoded strings between "-----BEGIN CERTIFICATE-----" and "-----END CERTIFICATE-----";
+     * line breaks in them are ignored) along with server URL starting with "https://". Countly will only accept connections to the server
+     * if public key of SSL certificate provided by the server matches one provided to this method.
+     * The server's certificate also has to be one the system trusts. A certificate that can not be read makes init throw an
+     * [IllegalStateException].
+     *
+     * @param certificates List of SSL public keys, null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enablePublicKeyPinning(certificates: Array<String>?): CountlyConfig {
+        publicKeyPinningCertificates = certificates
+        return this
+    }
+
+    /**
+     * Allows certificate pinning.
+     * Supply list of SSL certificates (base64-encoded strings between "-----BEGIN CERTIFICATE-----" and "-----END CERTIFICATE-----";
+     * line breaks in them are ignored) along with server URL starting with "https://". Countly will only accept connections to the server
+     * if certificate provided by the server matches one provided to this method.
+     * The server's certificate also has to be one the system trusts. A certificate that can not be read makes init throw an
+     * [IllegalStateException].
+     *
+     * @param certificates List of SSL certificates, null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableCertificatePinning(certificates: Array<String>?): CountlyConfig {
+        certificatePinningCertificates = certificates
         return this
     }
 
