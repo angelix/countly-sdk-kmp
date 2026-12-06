@@ -821,6 +821,27 @@ class ModuleUserProfileTests {
         countly.halt()
     }
 
+    /** A NaN or infinite number, alone or in a list or array, is not recorded; the other properties are saved. */
+    @Test
+    fun setProperties_nonFiniteNumbers() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
+
+        countly.userProfile().setProperties(
+            TestUtils.map(
+                "a", 1,
+                "nan", Double.NaN,
+                "infinite", Float.POSITIVE_INFINITY,
+                "list", listOf(1.5, Double.NaN),
+                "array", doubleArrayOf(Double.NEGATIVE_INFINITY),
+            ),
+        )
+        countly.userProfile().save()
+
+        validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("a", 1))
+        assertEquals(4, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
     /** The user properties the config gives are saved at the end of init. */
     @Test
     fun userPropertiesOfTheConfig_areSavedAtInit() = runCountlyTest {

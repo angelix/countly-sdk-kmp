@@ -882,6 +882,24 @@ class ModuleEventsTests {
         countly.halt()
     }
 
+    /** A NaN or infinite number, alone or in a list or array, is left out of the segmentation, which keeps its other values. */
+    @Test
+    fun recordEvent_nonFiniteNumbersInSegmentation() = runCountlyTest {
+        val countly = initCountly { setEventQueueSizeToSend(1) }
+
+        val segmentation = TestUtils.map(
+            "a", 1,
+            "nan", Double.NaN,
+            "list", listOf(1.5, Double.POSITIVE_INFINITY),
+            "array", floatArrayOf(Float.NEGATIVE_INFINITY),
+        )
+
+        countly.events().recordEvent("key", segmentation, 1, 1.0, 1.0)
+
+        validateEventInRQ(countly, "key", TestUtils.map("a", 1), 1, 1.0, 1.0, idx = 0)
+        countly.halt()
+    }
+
     /**
      * "recordEvent" with visibility tracking enabled
      * Validate that the visibility is added to every event, the internal ones too, but an ending view's:

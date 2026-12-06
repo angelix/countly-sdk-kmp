@@ -422,6 +422,38 @@ class UtilsInternalLimitsTests {
         assertFalse(UtilsInternalLimits.isSupportedDataType(mapOf("a" to 1)))
     }
 
+    /** JSON holds no NaN or infinite number: a value is unsupported when it is one, or a list or array holds one. */
+    @Test
+    fun isSupportedDataType_nonFiniteNumbers() {
+        val unsupported = listOf<Any>(
+            Double.NaN,
+            Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            Float.NaN,
+            Float.POSITIVE_INFINITY,
+            arrayOf(1.0, Double.NaN),
+            doubleArrayOf(1.0, Double.POSITIVE_INFINITY),
+            floatArrayOf(Float.NEGATIVE_INFINITY),
+            listOf(1.5, Double.NaN),
+        )
+        for (value in unsupported) {
+            assertFalse(UtilsInternalLimits.isSupportedDataType(value), "$value")
+        }
+        assertTrue(UtilsInternalLimits.isSupportedDataType(doubleArrayOf(-0.0, Double.MAX_VALUE)))
+        assertTrue(UtilsInternalLimits.isSupportedDataType(floatArrayOf(Float.MIN_VALUE)))
+        assertTrue(UtilsInternalLimits.isSupportedDataType(listOf(1.5, 2)))
+    }
+
+    /** A NaN or infinite number, or a list holding one, is removed from the segmentation, which keeps its other values. */
+    @Test
+    fun removeUnsupportedDataTypes_nonFiniteNumbers() {
+        val segm = mutableMapOf<String, Any?>("a" to 1, "nan" to Double.NaN, "list" to listOf(1.5, Float.POSITIVE_INFINITY))
+
+        assertTrue(UtilsInternalLimits.removeUnsupportedDataTypes(segm, log))
+        assertEquals(mapOf<String, Any?>("a" to 1), segm)
+        assertEquals(mapOf("w206" to 2), log.pendingLogCodes())
+    }
+
     @Test
     fun truncateValueSize() {
         assertEquals("te", UtilsInternalLimits.truncateValueSize("test", 2, log, "tag"))

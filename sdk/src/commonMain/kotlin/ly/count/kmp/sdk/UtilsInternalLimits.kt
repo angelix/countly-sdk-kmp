@@ -348,7 +348,10 @@ internal object UtilsInternalLimits {
     }
 
     private fun isSupportedDataTypeBasic(value: Any?): Boolean =
-        value is String || value is Int || value is Double || value is Boolean || value is Float || value is Long
+        (value is String || value is Int || value is Double || value is Boolean || value is Float || value is Long) && !isNonFiniteNumber(value)
+
+    /** Whether [value] is a NaN or infinite number, which JSON can not hold. */
+    private fun isNonFiniteNumber(value: Any?): Boolean = (value is Double && !value.isFinite()) || (value is Float && !value.isFinite())
 
     /**
      * This function currently validates below segmentations:
@@ -362,14 +365,18 @@ internal object UtilsInternalLimits {
      *
      * An array is supported when it is an IntArray, LongArray, DoubleArray, FloatArray or BooleanArray,
      * or an Array whose elements are all null or of a supported basic type.
+     * A NaN or infinite number, which JSON can not hold, is not supported, nor is an array or a list holding one.
      *
      * @param value to check
      * @return true if the value is a supported data type
      */
     fun isSupportedDataType(value: Any?): Boolean = when (value) {
-        is IntArray, is LongArray, is DoubleArray, is FloatArray, is BooleanArray -> true
+        is IntArray, is LongArray, is BooleanArray -> true
+        is DoubleArray -> value.all { it.isFinite() }
+        is FloatArray -> value.all { it.isFinite() }
         is Array<*> -> value.all { it == null || isSupportedDataTypeBasic(it) }
-        is List<*>, is JSONArray -> true
+        is List<*> -> value.none(::isNonFiniteNumber)
+        is JSONArray -> true
         else -> isSupportedDataTypeBasic(value)
     }
 
