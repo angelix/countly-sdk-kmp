@@ -43,7 +43,7 @@ class MultiInstanceStorageJvmTest {
 
     /** The shared instance writes the default file and a named instance only its own. */
     @Test
-    fun defaultKeepsLegacyStorage_namedIsIsolatedAtFileLevel() = runCountlyTest {
+    fun defaultUsesTheDefaultFile_namedIsIsolatedAtFileLevel() = runCountlyTest {
         val def = Countly.sharedInstance().init(config(APP_KEY_A, DEVICE_A))
         def.sessions().beginSession()
         val named = Countly.instance("instFile").init(config(APP_KEY_B, DEVICE_B))
@@ -58,20 +58,20 @@ class MultiInstanceStorageJvmTest {
         assertTrue(rqNamed.all { it["app_key"] == APP_KEY_B }, "the named file must hold only the named instance's requests")
     }
 
-    /** The shared instance reads the device ID and requests an earlier SDK version left in the default file. */
+    /** The shared instance reads the device ID and requests that an earlier run left in the default file. */
     @Test
-    fun defaultInstance_readsPreExistingLegacyData_noDataLoss() = runCountlyTest {
-        val legacyStorage = openPropertiesStorage(storageFile(context, "", TestUtils.commonAppKey), ModuleLog())
-        val legacy = CountlyStore(legacyStorage, ModuleLog())
-        legacy.setDeviceID("legacy_device")
-        legacy.addRequest("app_key=$APP_KEY_A&device_id=legacy_device&legacy_marker=1", false)
-        legacyStorage.flush()
+    fun defaultInstance_readsDataStoredBeforeInit_noDataLoss() = runCountlyTest {
+        val earlierStorage = openPropertiesStorage(storageFile(context, "", TestUtils.commonAppKey), ModuleLog())
+        val earlierRun = CountlyStore(earlierStorage, ModuleLog())
+        earlierRun.setDeviceID("stored_device")
+        earlierRun.addRequest("app_key=$APP_KEY_A&device_id=stored_device&stored_marker=1", false)
+        earlierStorage.flush()
 
         val def = Countly.sharedInstance().init(config(APP_KEY_A, null))
 
         assertEquals("", def.storageNamespace)
-        assertEquals("legacy_device", def.countlyStore!!.getDeviceID())
-        assertTrue(TestUtils.getCurrentRQ(def).any { "legacy_marker" in it }, "a request queued before the init must survive it")
+        assertEquals("stored_device", def.countlyStore!!.getDeviceID())
+        assertTrue(TestUtils.getCurrentRQ(def).any { "stored_marker" in it }, "a request queued before the init must survive it")
     }
 
     /** SDK behavior settings stored for one instance lower only that instance's limits, not another's from the same config. */

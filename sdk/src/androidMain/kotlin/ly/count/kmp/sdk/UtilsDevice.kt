@@ -25,7 +25,7 @@ internal object UtilsDevice {
         if (wm == null) {
             applyDisplayMetrics(context, metrics)
         } else {
-            applyLegacyMetrics(wm, metrics)
+            applyDefaultDisplayRealMetrics(wm, metrics)
         }
         return metrics
     }
@@ -69,7 +69,7 @@ internal object UtilsDevice {
     }
 
     @Suppress("DEPRECATION")
-    private fun applyLegacyMetrics(wm: WindowManager, outMetrics: DisplayMetrics) {
+    private fun applyDefaultDisplayRealMetrics(wm: WindowManager, outMetrics: DisplayMetrics) {
         wm.defaultDisplay.getRealMetrics(outMetrics)
     }
 }

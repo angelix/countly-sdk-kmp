@@ -236,10 +236,10 @@ class DeviceIdTests {
     }
 
     /**
-     * In case a device ID type sneaks past the migration script, there should be a fallback to the OPEN_UDID type
+     * A stored device ID type the SDK does not know, such as ADVERTISING_ID, falls back to the OPEN_UDID type
      */
     @Test
-    fun legacyFallbackType_AdvertisingID() {
+    fun unknownStoredType_AdvertisingID_fallsBackToOpenUdid() {
         store.clear()
 
         store.setDeviceID("xxx")
@@ -262,7 +262,7 @@ class DeviceIdTests {
      * In case a device ID type becomes 'null', there should be a fallback to the OPEN_UDID type
      */
     @Test
-    fun legacyFallbackType_null() {
+    fun missingStoredType_fallsBackToOpenUdid() {
         store.clear()
         store.setDeviceID("xxx")
 
