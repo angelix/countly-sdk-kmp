@@ -157,29 +157,36 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             return
         }
 
-        if (requestedForAppKey != baseInfoProvider.getAppKey() || requestedFromServerUrl != baseInfoProvider.getServerURL()) {
-            L.d("[ModuleRemoteConfig] the app key or the server URL changed before the remote config response arrived, dropping it")
-            NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, "The app key or the server URL changed before the remote config response arrived", fullUpdate, null)
-            return
-        }
-
-        //a device ID change makes the stored values another user's, so the values asked for before it are as well
-        if (requestedForDeviceId != deviceIdProvider.getDeviceId()) {
-            L.d("[ModuleRemoteConfig] the device ID changed before the remote config response arrived, dropping it")
-            NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, "The device ID changed before the remote config response arrived", fullUpdate, null)
-            return
-        }
-
         var error: String? = null
-        val newRC = RemoteConfigHelper.DownloadedValuesIntoMap(checkResponse, L)
-
-        try {
-            if (!mergeCheckResponseIntoCurrentValues(clearOldValues, newRC)) {
-                error = downloadStoppedError
+        var newRC: Map<String, RCData>? = null
+        //the answer arrives on a background thread; under the instance lock it applies as one step against the app's
+        //calls, so the device ID it checks is the one its values are stored for: a device ID change clears the stored
+        //values well before it sets the next ID
+        synchronized(_cly.lock) {
+            if (requestedForAppKey != baseInfoProvider.getAppKey() || requestedFromServerUrl != baseInfoProvider.getServerURL()) {
+                L.d("[ModuleRemoteConfig] the app key or the server URL changed before the remote config response arrived, dropping it")
+                error = "The app key or the server URL changed before the remote config response arrived"
+                return@synchronized
             }
-        } catch (ex: Exception) {
-            L.e("[ModuleRemoteConfig] updateRemoteConfigValues - execute, Encountered internal issue while trying to download remote config information from the server, [$ex]")
-            error = "Encountered internal issue while trying to download remote config information from the server, [$ex]"
+
+            //a device ID change makes the stored values another user's, so the values asked for before it are as well
+            if (requestedForDeviceId != deviceIdProvider.getDeviceId()) {
+                L.d("[ModuleRemoteConfig] the device ID changed before the remote config response arrived, dropping it")
+                error = "The device ID changed before the remote config response arrived"
+                return@synchronized
+            }
+
+            val downloaded = RemoteConfigHelper.DownloadedValuesIntoMap(checkResponse, L)
+            newRC = downloaded
+
+            try {
+                if (!mergeCheckResponseIntoCurrentValues(clearOldValues, downloaded)) {
+                    error = downloadStoppedError
+                }
+            } catch (ex: Exception) {
+                L.e("[ModuleRemoteConfig] updateRemoteConfigValues - execute, Encountered internal issue while trying to download remote config information from the server, [$ex]")
+                error = "Encountered internal issue while trying to download remote config information from the server, [$ex]"
+            }
         }
 
         NotifyDownloadCallbacks(devProvidedCallback, if (error == null) RequestResult.Success else RequestResult.Error, error, fullUpdate, newRC)
