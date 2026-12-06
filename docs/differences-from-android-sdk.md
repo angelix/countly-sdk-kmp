@@ -83,6 +83,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **View tracking turned off by the behavior settings.** A view stopped while it is off ends without an event. The
   Android SDK keeps that view open, and a later stop, once view tracking is back on, reports a duration that includes
   the time in between.
+- **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
+  per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
 - **Remote config downloads given empty key arrays.** They replace the stored values, as a download of every value

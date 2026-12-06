@@ -58,6 +58,20 @@ class BreadcrumbHelperTests {
     }
 
     /**
+     * "addBreadcrumb" with a breadcrumb limit lowered since the last one
+     * should keep only as many of the latest breadcrumbs as the lowered limit allows.
+     */
+    @Test
+    fun addBreadcrumb_loweredLimit() {
+        val breadcrumbHelper = BreadcrumbHelper(ModuleLog())
+        for (breadcrumb in listOf("a", "b", "c", "d")) {
+            breadcrumbHelper.addBreadcrumb(breadcrumb, 3, 4)
+        }
+        breadcrumbHelper.addBreadcrumb("e", 3, 2)
+        assertEquals(listOf("d", "e"), breadcrumbHelper.getBreadcrumbs())
+    }
+
+    /**
      * "clearBreadcrumbs"
      * should clear the breadcrumb list.
      */
