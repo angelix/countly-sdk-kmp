@@ -2423,6 +2423,24 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * Consent the settings stop requiring is gained as by a consent call: with the automatic triggers on, the remote
+     * config values the init could not download without consent are downloaded.
+     */
+    @Test
+    fun consentNoLongerRequiredByTheServer_downloadsTheRemoteConfig() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        val countly = Countly().init(config().setRequiresConsent(true).enableRemoteConfigAutomaticTriggers())
+        runCurrent()
+        assertEquals(0, server().received.count { it.params["method"] == "rc" })
+
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(false).build())
+        fetchSettings(countly, countly.config!!)
+
+        assertEquals(1, server().received.count { it.params["method"] == "rc" })
+        countly.halt()
+    }
+
+    /**
      * Removing the sessions consent while session tracking is off leaves the session unended; once tracking is back
      * the end still needs the consent, so nothing goes out without it.
      */

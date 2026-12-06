@@ -505,7 +505,8 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
     }
 
     override fun onConsentChanged(consentChangeDelta: List<String>, newConsent: Boolean, changeSource: ModuleConsent.ConsentChangeSource) {
-        if (consentChangeDelta.contains(Countly.CountlyFeatureNames.remoteConfig) && changeSource == ModuleConsent.ConsentChangeSource.ChangeConsentCall) {
+        //a device ID change without merge takes the consents away, and downloads the values itself when it is over
+        if (consentChangeDelta.contains(Countly.CountlyFeatureNames.remoteConfig) && changeSource != ModuleConsent.ConsentChangeSource.DeviceIDChangedNotMerged) {
             if (newConsent) {
                 L.d("[RemoteConfig] onConsentChanged, Consent given, will update RC values")
                 //if consent was just given trigger automatic RC download if needed
