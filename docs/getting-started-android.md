@@ -11,6 +11,12 @@ The SDK sends its data over the network. Declare the permission in your app's ma
 <uses-permission android:name="android.permission.INTERNET" />
 ```
 
+An app that targets Android 17 (API 37) or later and reports to a Countly server on the local network, at a private
+address such as a server in the office or `10.0.2.2` from the emulator, also needs the `ACCESS_LOCAL_NETWORK` runtime
+permission: declare it and request it before the SDK sends. Without it the requests time out and stay queued. An app
+that targets API 36 or lower does not declare it; see Android's
+[local network permission](https://developer.android.com/privacy-and-security/local-network-permission) guide.
+
 ## Initialising
 
 Initialise the SDK once, in your `Application`'s `onCreate`, with the `Application` itself:
