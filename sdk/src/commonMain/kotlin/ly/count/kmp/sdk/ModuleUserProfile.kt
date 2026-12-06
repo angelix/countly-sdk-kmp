@@ -271,6 +271,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
         FileSystem.SYSTEM.metadataOrNull(path.toPath())?.isRegularFile == true
     } catch (e: IOException) {
         false
+    } catch (e: IllegalArgumentException) {
+        //the JVM refuses a path it can not take, such as one holding a NUL character
+        false
     }
 
     /** Sends the properties changed since the last save in one request, after the events recorded before them. */

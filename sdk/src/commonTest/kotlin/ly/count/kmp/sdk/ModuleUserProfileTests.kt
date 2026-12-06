@@ -334,6 +334,18 @@ class ModuleUserProfileTests {
         countly.halt()
     }
 
+    /** A picture path the platform can not take for a path, here one holding a NUL character, names no file: it is left out. */
+    @Test
+    fun picturePath_thatIsNoValidPath_isLeftOut() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
+
+        countly.userProfile().setProperty("picturePath", "picture\u0000.png")
+
+        assertNull(profileOf(countly).picturePath)
+        assertEquals(1, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
     /**
      * A picture path naming a file that can be read goes with the user details, for the picture to be uploaded; one
      * naming no file is left out and counted as w700.
