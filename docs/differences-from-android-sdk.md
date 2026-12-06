@@ -87,6 +87,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   thread. The Android SDK copies the live list, which can fail and lose the report of the crash.
 - **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
   per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
+- **The health check in explicit storage mode.** A change of its counters is written by the next
+  `esWriteCachesToPersistence()`. The Android SDK writes it only along with a change of the request or event queue, so
+  after a failed request the counters are lost when the process ends.
 - **Foreground and background time after an init in the foreground.** Performance monitoring starts from every
   activity started at init, so the app goes to the background with the stop of the last of them. The Android SDK
   starts from one, so with several started it sends the time in the foreground at the first stop, while the app is

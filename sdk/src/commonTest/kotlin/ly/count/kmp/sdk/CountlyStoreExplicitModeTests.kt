@@ -180,6 +180,19 @@ class CountlyStoreExplicitModeTests {
     }
 
     /**
+     * A health check state is a change of the cache on its own: writing the cache stores it, as after a failed request
+     * that changed the health check and left the queue as it was
+     */
+    @Test
+    fun healthCheckStateAlone_isWrittenWithTheCache() {
+        val emStore = explicitStore()
+        emStore.setHealthCheckCounterState("cached")
+
+        esWriteCacheToStorageValidateWrite(emStore, true)
+        assertEquals("cached", sp.getHealthCheckCounterState())
+    }
+
+    /**
      * Clearing the store forgets every cached value, so nothing stale is read or written afterwards
      */
     @Test

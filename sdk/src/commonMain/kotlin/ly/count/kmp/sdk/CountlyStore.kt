@@ -507,6 +507,7 @@ internal class CountlyStore(
             if (explicitStorageModeEnabled) {
                 L.v("[CountlyStore] Writing health check state to cache")
                 esCache[PREFERENCE_HEALTH_CHECK_STATE] = counterState
+                shared.esDirtyFlag = true
             } else {
                 L.v("[CountlyStore] Writing health check state to preferences")
                 writeStorage { putString(PREFERENCE_HEALTH_CHECK_STATE, counterState) }
