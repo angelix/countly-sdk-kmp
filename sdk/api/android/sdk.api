@@ -1,3 +1,11 @@
+public final class ly/count/kmp/sdk/ConfigCrashes {
+	public fun <init> ()V
+	public final fun enableCrashReporting ()Lly/count/kmp/sdk/ConfigCrashes;
+	public final fun enableRecordAllThreadsWithCrash ()Lly/count/kmp/sdk/ConfigCrashes;
+	public final fun setCustomCrashSegmentation (Ljava/util/Map;)Lly/count/kmp/sdk/ConfigCrashes;
+	public final fun setGlobalCrashFilterCallback (Lly/count/kmp/sdk/GlobalCrashFilterCallback;)Lly/count/kmp/sdk/ConfigCrashes;
+}
+
 public final class ly/count/kmp/sdk/ConfigExperimental {
 	public fun <init> ()V
 	public final fun enablePreviousNameRecording ()Lly/count/kmp/sdk/ConfigExperimental;
@@ -19,6 +27,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public static final field Companion Lly/count/kmp/sdk/Countly$Companion;
 	public static final field DEFAULT_NAME Ljava/lang/String;
 	public final fun consent ()Lly/count/kmp/sdk/ModuleConsent$Consent;
+	public final fun crashes ()Lly/count/kmp/sdk/ModuleCrash$Crashes;
 	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
 	public final fun events ()Lly/count/kmp/sdk/ModuleEvents$Events;
 	public final fun getCOUNTLY_SDK_NAME ()Ljava/lang/String;
@@ -89,6 +98,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRequestCompression ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableTemporaryDeviceIdMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun getCrashes ()Lly/count/kmp/sdk/ConfigCrashes;
 	public final fun getExperimental ()Lly/count/kmp/sdk/ConfigExperimental;
 	public final fun getSdkInternalLimits ()Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 	public final fun giveAllConsents ()Lly/count/kmp/sdk/CountlyConfig;
@@ -135,6 +145,23 @@ public final class ly/count/kmp/sdk/Countly_androidKt {
 	public static final fun onStop (Lly/count/kmp/sdk/Countly;)V
 }
 
+public final class ly/count/kmp/sdk/CrashData {
+	public final fun getBreadcrumbs ()Ljava/util/List;
+	public final fun getCrashMetrics ()Ljava/util/Map;
+	public final fun getCrashSegmentation ()Ljava/util/Map;
+	public final fun getFatal ()Z
+	public final fun getStackTrace ()Ljava/lang/String;
+	public final fun setBreadcrumbs (Ljava/util/List;)V
+	public final fun setCrashMetrics (Ljava/util/Map;)V
+	public final fun setCrashSegmentation (Ljava/util/Map;)V
+	public final fun setFatal (Z)V
+	public final fun setStackTrace (Ljava/lang/String;)V
+}
+
+public abstract interface class ly/count/kmp/sdk/CrashFilterCallback {
+	public abstract fun filterCrash (Ljava/lang/String;)Z
+}
+
 public final class ly/count/kmp/sdk/DeviceIdState {
 	public fun <init> (Ljava/lang/String;Lly/count/kmp/sdk/DeviceIdType;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -172,6 +199,10 @@ public final class ly/count/kmp/sdk/DiskMetric {
 
 public abstract interface class ly/count/kmp/sdk/ExplicitStorageCallback {
 	public abstract fun WriteToStorageFinished (Z)V
+}
+
+public abstract interface class ly/count/kmp/sdk/GlobalCrashFilterCallback {
+	public abstract fun filterCrash (Lly/count/kmp/sdk/CrashData;)Z
 }
 
 public final class ly/count/kmp/sdk/LogMessage {
@@ -232,6 +263,17 @@ public final class ly/count/kmp/sdk/ModuleConsent$Consent {
 	public final fun removeConsentAll ()V
 	public final fun setConsent ([Ljava/lang/String;Z)V
 	public final fun setConsentFeatureGroup (Ljava/lang/String;Z)V
+}
+
+public final class ly/count/kmp/sdk/ModuleCrash : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleCrash$Crashes {
+	public final fun addCrashBreadcrumb (Ljava/lang/String;)Lly/count/kmp/sdk/Countly;
+	public final fun recordHandledException (Ljava/lang/Throwable;)Lly/count/kmp/sdk/Countly;
+	public final fun recordHandledException (Ljava/lang/Throwable;Ljava/util/Map;)Lly/count/kmp/sdk/Countly;
+	public final fun recordUnhandledException (Ljava/lang/Throwable;)Lly/count/kmp/sdk/Countly;
+	public final fun recordUnhandledException (Ljava/lang/Throwable;Ljava/util/Map;)Lly/count/kmp/sdk/Countly;
 }
 
 public final class ly/count/kmp/sdk/ModuleDeviceId : ly/count/kmp/sdk/ModuleBase {

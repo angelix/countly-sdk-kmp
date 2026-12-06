@@ -719,6 +719,11 @@ public open class CountlyConfig() {
     public val sdkInternalLimits: ConfigSdkInternalLimits = ConfigSdkInternalLimits()
 
     /**
+     * Crash Reporting configuration interface to be used with CountlyConfig
+     */
+    public val crashes: ConfigCrashes = ConfigCrashes()
+
+    /**
      * Experimental configuration interface to be used with CountlyConfig
      *
      * This is an EXPERIMENTAL feature, and it can have breaking changes.

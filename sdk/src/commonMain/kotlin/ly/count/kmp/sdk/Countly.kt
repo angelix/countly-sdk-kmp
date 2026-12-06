@@ -67,6 +67,9 @@ public class Countly internal constructor() {
     internal var moduleDeviceId: ModuleDeviceId? = null
 
     @Volatile
+    internal var moduleCrash: ModuleCrash? = null
+
+    @Volatile
     internal var moduleEvents: ModuleEvents? = null
 
     @Volatile
@@ -380,6 +383,7 @@ public class Countly internal constructor() {
         val requestQueueModule = ModuleRequestQueue(this, config)
         val consentModule = ModuleConsent(this, config)
         val deviceIdModule = ModuleDeviceId(this, config)
+        val crashModule = ModuleCrash(this, config)
         val eventsModule = ModuleEvents(this, config)
         val viewsModule = ModuleViews(this, config)
         val sessionsModule = ModuleSessions(this, config)
@@ -388,6 +392,7 @@ public class Countly internal constructor() {
         moduleRequestQueue = requestQueueModule
         moduleConsent = consentModule
         moduleDeviceId = deviceIdModule
+        moduleCrash = crashModule
         moduleEvents = eventsModule
         moduleViews = viewsModule
         moduleSessions = sessionsModule
@@ -399,6 +404,7 @@ public class Countly internal constructor() {
             requestQueueModule,
             consentModule,
             deviceIdModule,
+            crashModule,
             eventsModule,
             viewsModule,
             sessionsModule,
@@ -1012,6 +1018,7 @@ public class Countly internal constructor() {
 
         moduleConsent = null
         moduleDeviceId = null
+        moduleCrash = null
         moduleEvents = null
         moduleViews = null
         moduleSessions = null
@@ -1191,6 +1198,21 @@ public class Countly internal constructor() {
         }
 
         return moduleEvents!!.eventsInterface
+    }
+
+    /**
+     * The crashes: handled and unhandled exceptions, and the breadcrumbs a crash report carries.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun crashes(): ModuleCrash.Crashes {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing crashes")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing crashes")
+        }
+
+        return moduleCrash!!.crashesInterface
     }
 
     /**

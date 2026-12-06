@@ -108,7 +108,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         currentVBackoffMechanism = config.backOffMechanismEnabled
         currentVAutomaticSessionTracking = !config.manualSessionControlEnabled
         currentVAutomaticViewTracking = config.enableAutomaticViewTracking
-        currentVAutomaticCrashReporting = DEVELOPER_AUTOMATIC_CRASH_REPORTING
+        currentVAutomaticCrashReporting = config.crashes.enableUnhandledCrashReporting
 
         //load the previously saved configuration
         loadConfigFromStorage(config.sdkBehaviorSettings)
@@ -260,7 +260,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         currentVCrashReporting = extractBoolean(keyRCrashReporting, sb, currentVCrashReporting, true)
         currentVAutomaticSessionTracking = extractBoolean(keyRAutomaticSessionTracking, sb, currentVAutomaticSessionTracking, !clyConfig.manualSessionControlEnabled)
         currentVAutomaticViewTracking = extractBoolean(keyRAutomaticViewTracking, sb, currentVAutomaticViewTracking, clyConfig.enableAutomaticViewTracking)
-        currentVAutomaticCrashReporting = extractBoolean(keyRAutomaticCrashReporting, sb, currentVAutomaticCrashReporting, DEVELOPER_AUTOMATIC_CRASH_REPORTING)
+        currentVAutomaticCrashReporting = extractBoolean(keyRAutomaticCrashReporting, sb, currentVAutomaticCrashReporting, clyConfig.crashes.enableUnhandledCrashReporting)
         currentVViewTracking = extractBoolean(keyRViewTracking, sb, currentVViewTracking, true)
         currentVCustomEventTracking = extractBoolean(keyRCustomEventTracking, sb, currentVCustomEventTracking, true)
         currentVLocationTracking = extractBoolean(keyRLocationTracking, sb, currentVLocationTracking, true)
@@ -950,9 +950,6 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         const val bomDurationDefault = 60 // in seconds
         const val userPropertyCacheLimitDefault = 100
         const val serverConfigUpdateIntervalDefault = 4 // in hours
-
-        //no CountlyConfig option turns automatic crash reporting on, so the developer's value for it is off
-        private const val DEVELOPER_AUTOMATIC_CRASH_REPORTING = false
 
         /**
          * Reads and removes the 'gzip' flag from a live answer, so it is never stored: only an answer that carries

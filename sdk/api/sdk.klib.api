@@ -30,8 +30,16 @@ final enum class ly.count.kmp.sdk/RequestResult : kotlin/Enum<ly.count.kmp.sdk/R
     final fun values(): kotlin/Array<ly.count.kmp.sdk/RequestResult> // ly.count.kmp.sdk/RequestResult.values|values#static(){}[0]
 }
 
+abstract fun interface ly.count.kmp.sdk/CrashFilterCallback { // ly.count.kmp.sdk/CrashFilterCallback|null[0]
+    abstract fun filterCrash(kotlin/String?): kotlin/Boolean // ly.count.kmp.sdk/CrashFilterCallback.filterCrash|filterCrash(kotlin.String?){}[0]
+}
+
 abstract fun interface ly.count.kmp.sdk/ExplicitStorageCallback { // ly.count.kmp.sdk/ExplicitStorageCallback|null[0]
     abstract fun WriteToStorageFinished(kotlin/Boolean) // ly.count.kmp.sdk/ExplicitStorageCallback.WriteToStorageFinished|WriteToStorageFinished(kotlin.Boolean){}[0]
+}
+
+abstract fun interface ly.count.kmp.sdk/GlobalCrashFilterCallback { // ly.count.kmp.sdk/GlobalCrashFilterCallback|null[0]
+    abstract fun filterCrash(ly.count.kmp.sdk/CrashData): kotlin/Boolean // ly.count.kmp.sdk/GlobalCrashFilterCallback.filterCrash|filterCrash(ly.count.kmp.sdk.CrashData){}[0]
 }
 
 abstract fun interface ly.count.kmp.sdk/SafeIDGenerator { // ly.count.kmp.sdk/SafeIDGenerator|null[0]
@@ -68,6 +76,15 @@ abstract interface ly.count.kmp.sdk/MetricProvider { // ly.count.kmp.sdk/MetricP
 
 abstract class ly.count.kmp.sdk/ModuleBase // ly.count.kmp.sdk/ModuleBase|null[0]
 
+final class ly.count.kmp.sdk/ConfigCrashes { // ly.count.kmp.sdk/ConfigCrashes|null[0]
+    constructor <init>() // ly.count.kmp.sdk/ConfigCrashes.<init>|<init>(){}[0]
+
+    final fun enableCrashReporting(): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/ConfigCrashes.enableCrashReporting|enableCrashReporting(){}[0]
+    final fun enableRecordAllThreadsWithCrash(): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/ConfigCrashes.enableRecordAllThreadsWithCrash|enableRecordAllThreadsWithCrash(){}[0]
+    final fun setCustomCrashSegmentation(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/ConfigCrashes.setCustomCrashSegmentation|setCustomCrashSegmentation(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+    final fun setGlobalCrashFilterCallback(ly.count.kmp.sdk/GlobalCrashFilterCallback?): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/ConfigCrashes.setGlobalCrashFilterCallback|setGlobalCrashFilterCallback(ly.count.kmp.sdk.GlobalCrashFilterCallback?){}[0]
+}
+
 final class ly.count.kmp.sdk/ConfigExperimental { // ly.count.kmp.sdk/ConfigExperimental|null[0]
     constructor <init>() // ly.count.kmp.sdk/ConfigExperimental.<init>|<init>(){}[0]
 
@@ -103,6 +120,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
         final fun <set-COUNTLY_SDK_VERSION_STRING>(kotlin/String) // ly.count.kmp.sdk/Countly.COUNTLY_SDK_VERSION_STRING.<set-COUNTLY_SDK_VERSION_STRING>|<set-COUNTLY_SDK_VERSION_STRING>(kotlin.String){}[0]
 
     final fun consent(): ly.count.kmp.sdk/ModuleConsent.Consent // ly.count.kmp.sdk/Countly.consent|consent(){}[0]
+    final fun crashes(): ly.count.kmp.sdk/ModuleCrash.Crashes // ly.count.kmp.sdk/Countly.crashes|crashes(){}[0]
     final fun deviceId(): ly.count.kmp.sdk/ModuleDeviceId.DeviceId // ly.count.kmp.sdk/Countly.deviceId|deviceId(){}[0]
     final fun events(): ly.count.kmp.sdk/ModuleEvents.Events // ly.count.kmp.sdk/Countly.events|events(){}[0]
     final fun halt() // ly.count.kmp.sdk/Countly.halt|halt(){}[0]
@@ -162,6 +180,19 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
         final const val views // ly.count.kmp.sdk/Countly.CountlyFeatureNames.views|{}views[0]
             final fun <get-views>(): kotlin/String // ly.count.kmp.sdk/Countly.CountlyFeatureNames.views.<get-views>|<get-views>(){}[0]
     }
+}
+
+final class ly.count.kmp.sdk/CrashData { // ly.count.kmp.sdk/CrashData|null[0]
+    final fun getBreadcrumbs(): kotlin.collections/MutableList<kotlin/String> // ly.count.kmp.sdk/CrashData.getBreadcrumbs|getBreadcrumbs(){}[0]
+    final fun getCrashMetrics(): kotlin.collections/MutableMap<kotlin/String, kotlin/Any?> // ly.count.kmp.sdk/CrashData.getCrashMetrics|getCrashMetrics(){}[0]
+    final fun getCrashSegmentation(): kotlin.collections/MutableMap<kotlin/String, kotlin/Any?> // ly.count.kmp.sdk/CrashData.getCrashSegmentation|getCrashSegmentation(){}[0]
+    final fun getFatal(): kotlin/Boolean // ly.count.kmp.sdk/CrashData.getFatal|getFatal(){}[0]
+    final fun getStackTrace(): kotlin/String // ly.count.kmp.sdk/CrashData.getStackTrace|getStackTrace(){}[0]
+    final fun setBreadcrumbs(kotlin.collections/MutableList<kotlin/String>?) // ly.count.kmp.sdk/CrashData.setBreadcrumbs|setBreadcrumbs(kotlin.collections.MutableList<kotlin.String>?){}[0]
+    final fun setCrashMetrics(kotlin.collections/MutableMap<kotlin/String, kotlin/Any?>?) // ly.count.kmp.sdk/CrashData.setCrashMetrics|setCrashMetrics(kotlin.collections.MutableMap<kotlin.String,kotlin.Any?>?){}[0]
+    final fun setCrashSegmentation(kotlin.collections/MutableMap<kotlin/String, kotlin/Any?>?) // ly.count.kmp.sdk/CrashData.setCrashSegmentation|setCrashSegmentation(kotlin.collections.MutableMap<kotlin.String,kotlin.Any?>?){}[0]
+    final fun setFatal(kotlin/Boolean) // ly.count.kmp.sdk/CrashData.setFatal|setFatal(kotlin.Boolean){}[0]
+    final fun setStackTrace(kotlin/String?) // ly.count.kmp.sdk/CrashData.setStackTrace|setStackTrace(kotlin.String?){}[0]
 }
 
 final class ly.count.kmp.sdk/DeviceIdState { // ly.count.kmp.sdk/DeviceIdState|null[0]
@@ -226,6 +257,16 @@ final class ly.count.kmp.sdk/ModuleConsent : ly.count.kmp.sdk/ModuleBase { // ly
         final fun removeConsentAll() // ly.count.kmp.sdk/ModuleConsent.Consent.removeConsentAll|removeConsentAll(){}[0]
         final fun setConsent(kotlin/Array<kotlin/String>?, kotlin/Boolean) // ly.count.kmp.sdk/ModuleConsent.Consent.setConsent|setConsent(kotlin.Array<kotlin.String>?;kotlin.Boolean){}[0]
         final fun setConsentFeatureGroup(kotlin/String?, kotlin/Boolean) // ly.count.kmp.sdk/ModuleConsent.Consent.setConsentFeatureGroup|setConsentFeatureGroup(kotlin.String?;kotlin.Boolean){}[0]
+    }
+}
+
+final class ly.count.kmp.sdk/ModuleCrash : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleCrash|null[0]
+    final inner class Crashes { // ly.count.kmp.sdk/ModuleCrash.Crashes|null[0]
+        final fun addCrashBreadcrumb(kotlin/String?): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/ModuleCrash.Crashes.addCrashBreadcrumb|addCrashBreadcrumb(kotlin.String?){}[0]
+        final fun recordHandledException(kotlin/Throwable?): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/ModuleCrash.Crashes.recordHandledException|recordHandledException(kotlin.Throwable?){}[0]
+        final fun recordHandledException(kotlin/Throwable?, kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/ModuleCrash.Crashes.recordHandledException|recordHandledException(kotlin.Throwable?;kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+        final fun recordUnhandledException(kotlin/Throwable?): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/ModuleCrash.Crashes.recordUnhandledException|recordUnhandledException(kotlin.Throwable?){}[0]
+        final fun recordUnhandledException(kotlin/Throwable?, kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/ModuleCrash.Crashes.recordUnhandledException|recordUnhandledException(kotlin.Throwable?;kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
     }
 }
 
@@ -345,6 +386,8 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     constructor <init>() // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(){}[0]
     constructor <init>(kotlin/String, kotlin/String) // ly.count.kmp.sdk/CountlyConfig.<init>|<init>(kotlin.String;kotlin.String){}[0]
 
+    final val crashes // ly.count.kmp.sdk/CountlyConfig.crashes|{}crashes[0]
+        final fun <get-crashes>(): ly.count.kmp.sdk/ConfigCrashes // ly.count.kmp.sdk/CountlyConfig.crashes.<get-crashes>|<get-crashes>(){}[0]
     final val experimental // ly.count.kmp.sdk/CountlyConfig.experimental|{}experimental[0]
         final fun <get-experimental>(): ly.count.kmp.sdk/ConfigExperimental // ly.count.kmp.sdk/CountlyConfig.experimental.<get-experimental>|<get-experimental>(){}[0]
     final val sdkInternalLimits // ly.count.kmp.sdk/CountlyConfig.sdkInternalLimits|{}sdkInternalLimits[0]

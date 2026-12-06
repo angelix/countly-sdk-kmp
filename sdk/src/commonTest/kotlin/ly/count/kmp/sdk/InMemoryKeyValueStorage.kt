@@ -1,5 +1,6 @@
 // Key-value storage that lives only in memory, for tests that need storage but not persistence. It
-// counts flushes so tests can check when a caller asked for its writes to reach storage.
+// counts flushes so tests can check when a caller asked for its writes to reach storage, and keeps what
+// the last flush wrote, as a platform store that writes on flush would hold it after the process ends.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -9,6 +10,7 @@ internal class InMemoryKeyValueStorage : KeyValueStorage {
     private val lock = SynchronizedObject()
     private val values = LinkedHashMap<String, String>()
     private var flushes = 0
+    private val flushedValues = LinkedHashMap<String, String>()
 
     /** How many times [flush] was called. */
     val flushCount: Int get() = synchronized(lock) { flushes }
@@ -30,6 +32,17 @@ internal class InMemoryKeyValueStorage : KeyValueStorage {
     }
 
     override fun flush() {
-        synchronized(lock) { flushes++ }
+        synchronized(lock) {
+            flushes++
+            flushedValues.clear()
+            flushedValues.putAll(values)
+        }
+    }
+
+    /** A storage holding the values of the last [flush]: what a process started after this one ended would read. */
+    fun persisted(): InMemoryKeyValueStorage {
+        val persisted = InMemoryKeyValueStorage()
+        synchronized(lock) { persisted.values.putAll(flushedValues) }
+        return persisted
     }
 }

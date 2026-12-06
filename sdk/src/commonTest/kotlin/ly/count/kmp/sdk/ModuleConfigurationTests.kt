@@ -403,6 +403,108 @@ class ModuleConfigurationTests {
         countly.halt()
     }
 
+    /** With tracking, networking and crash reporting off in the stored settings, nothing reaches the queues. */
+    @Test
+    fun trackingDisabled_NoQueueWrites() = runCountlyTest {
+        store.setServerConfig(settings("""{"tracking":false,"networking":false,"crt":false}"""))
+        val countly = Countly().init(config())
+        val mc = countly.moduleConfiguration!!
+
+        assertFalse(mc.getNetworkingEnabled())
+        assertFalse(mc.getTrackingEnabled())
+        assertFalse(mc.getCrashReportingEnabled())
+
+        countly.events().recordEvent("d")
+        countly.events().recordEvent("1")
+        countly.crashes().recordHandledException(Exception())
+        countly.requestQueue().addDirectRequest(emptyMap())
+        countly.requestQueue().attemptToSendStoredRequests()
+
+        TestUtils.assertQueueSizes(0, 0, countly)
+        countly.halt()
+    }
+
+    /**
+     * The server can turn automatic crash reporting on when the config did not, and the handler of uncaught exceptions
+     * is then put in place.
+     */
+    @Test
+    fun automaticCrashReporting_serverEnables_installsHandler() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().automaticCrashReporting(true).build())
+        val countly = Countly().init(config().enableManualSessionControl())
+
+        try {
+            assertFalse(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
+            runCurrent()
+
+            assertTrue(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+            assertTrue(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /**
+     * When neither the config nor the server turns automatic crash reporting on, no handler of uncaught exceptions is put
+     * in place, so the SDK stays out of the way of the app's other crash tools.
+     */
+    @Test
+    fun automaticCrashReporting_devDisabledServerSilent_noHandler() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().tracking(true).build())
+        val countly = Countly().init(config().enableManualSessionControl())
+        runCurrent()
+
+        assertFalse(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+        assertFalse(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
+        countly.halt()
+    }
+
+    /**
+     * While the settings turn crash reporting off, no handler of uncaught exceptions is put in place, even when they turn
+     * automatic crash reporting on.
+     */
+    @Test
+    fun automaticCrashReporting_crashReportingOff_noHandler() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().crashReporting(false).automaticCrashReporting(true).build())
+        val countly = Countly().init(config().enableManualSessionControl())
+
+        try {
+            runCurrent()
+
+            assertTrue(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+            assertFalse(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /**
+     * Automatic crash reporting follows the config while the settings are silent on it, follows the settings once they
+     * carry it, and goes back to the config's choice once the server removes it.
+     */
+    @Test
+    fun automaticCrashReporting_followsTheConfigWhereTheSettingsAreSilent() = runCountlyTest {
+        val config = config().enableManualSessionControl()
+        config.crashes.enableCrashReporting()
+        answerSettings(ServerConfigBuilder().tracking(true).build())
+        val countly = Countly().init(config)
+
+        try {
+            runCurrent()
+            assertTrue(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+
+            answerSettings(ServerConfigBuilder().automaticCrashReporting(false).build())
+            fetchSettings(countly, config)
+            assertFalse(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+
+            answerSettings(ServerConfigBuilder().tracking(true).build())
+            fetchSettings(countly, config)
+            assertTrue(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+        } finally {
+            countly.halt()
+        }
+    }
+
     /** Settings silent on a value leave the developer's value: the backoff switch and the event queue size here. */
     @Test
     fun silentSettings_keepTheDeveloperValues() = runCountlyTest {

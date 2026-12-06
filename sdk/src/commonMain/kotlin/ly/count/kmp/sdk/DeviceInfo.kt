@@ -94,7 +94,7 @@ internal class DeviceInfo(private val mpOverride: MetricProvider?, private val p
         return map
     }
 
-    private fun putIfNotNullAndNotEmpty(metrics: MutableMap<String, Any>, key: String, value: String?) {
+    private fun putIfNotNullAndNotEmpty(metrics: MutableMap<String, in String>, key: String, value: String?) {
         if (!value.isNullOrEmpty()) {
             metrics[key] = value
         }
@@ -138,6 +138,34 @@ internal class DeviceInfo(private val mpOverride: MetricProvider?, private val p
     /** Returns the url encoded metrics of health check requests: the app version, with its override. */
     fun getMetricsHealthCheck(metricOverride: Map<String, String?>?): String =
         UtilsNetworking.urlEncodeString(JSONObject().put("_app_version", getAppVersionWithOverride(metricOverride)).toString())
+
+    /**
+     * Returns a JSON object containing the device crash report: the metrics of [crashData], and the fields its crash
+     * filter changed, its stack trace, whether it was fatal, its breadcrumbs unless [isNativeCrash], and its
+     * segmentation.
+     */
+    fun getCrashDataJSON(crashData: CrashData, isNativeCrash: Boolean): JSONObject {
+        val crashDataMap = crashData.getCrashMetrics()
+
+        //setting this first so the followup are not picked up as "dev changes" in the change field
+        crashDataMap["_ob"] = crashData.getChangedFieldsAsInt()
+
+        putIfNotNullAndNotEmpty(crashDataMap, "_error", crashData.getStackTrace())
+        putIfNotNullAndNotEmpty(crashDataMap, "_nonfatal", (!crashData.getFatal()).toString())
+
+        if (!isNativeCrash) {
+            val breadcrumbs = crashData.getBreadcrumbsAsString()
+            if (breadcrumbs.isNotEmpty()) {
+                crashDataMap["_logs"] = breadcrumbs
+            }
+        }
+
+        if (crashData.getCrashSegmentation().isNotEmpty()) {
+            crashDataMap["_custom"] = crashData.getCrashSegmentation()
+        }
+
+        return JSONObject(crashDataMap)
+    }
 
     /**
      * Returns the metrics of a crash report: the common metrics with their overrides from

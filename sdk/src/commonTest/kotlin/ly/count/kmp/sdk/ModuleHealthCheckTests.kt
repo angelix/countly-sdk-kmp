@@ -321,6 +321,55 @@ class ModuleHealthCheckTests {
     }
 
     /**
+     * Every listed method of the session, event, view and crash features is counted once, at its
+     * public entry point, whichever convenience form the app uses.
+     */
+    @Test
+    fun methodUsage_publicCallsAreCounted() = runCountlyTest {
+        val countly = Countly().init(config())
+        countly.moduleHealthCheck!!.hCounter!!.clearValues()
+
+        countly.sessions().beginSession()
+        countly.sessions().updateSession()
+        countly.sessions().endSession()
+
+        countly.events().recordEvent("a")
+        countly.events().recordEvent("b", 2)
+        countly.events().recordEvent("c", HashMap(), 1, 0.0, 0.0)
+        countly.events().startEvent("timed")
+        countly.events().endEvent("timed")
+        countly.events().startEvent("cancelled")
+        countly.events().cancelEvent("cancelled")
+
+        val viewId = countly.views().startView("screen")
+        countly.views().pauseViewWithID(viewId)
+        countly.views().resumeViewWithID(viewId)
+        countly.views().stopViewWithID(viewId)
+        countly.views().startAutoStoppedView("auto")
+        countly.views().stopAllViews(null)
+
+        countly.crashes().addCrashBreadcrumb("crumb")
+        countly.crashes().recordHandledException(Exception("handled"))
+
+        assertEquals(1, TestUtils.usage(countly, "sessions", "begin"))
+        assertEquals(1, TestUtils.usage(countly, "sessions", "update"))
+        assertEquals(1, TestUtils.usage(countly, "sessions", "end"))
+        assertEquals(3, TestUtils.usage(countly, "events", "record"), "an ended timed event is not counted as a record call")
+        assertEquals(2, TestUtils.usage(countly, "events", "start"))
+        assertEquals(1, TestUtils.usage(countly, "events", "end"))
+        assertEquals(1, TestUtils.usage(countly, "events", "cancel"))
+        assertEquals(1, TestUtils.usage(countly, "views", "start"))
+        assertEquals(1, TestUtils.usage(countly, "views", "pause"))
+        assertEquals(1, TestUtils.usage(countly, "views", "resume"))
+        assertEquals(1, TestUtils.usage(countly, "views", "stop"))
+        assertEquals(1, TestUtils.usage(countly, "views", "startAuto"))
+        assertEquals(1, TestUtils.usage(countly, "views", "stopAll"))
+        assertEquals(1, TestUtils.usage(countly, "crashes", "log"))
+        assertEquals(1, TestUtils.usage(countly, "crashes", "record"))
+        countly.halt()
+    }
+
+    /**
      * While consent is required, a call of a feature without consent is not counted, and neither is
      * a log code the call records. Once the consent is given, calls of that feature are counted.
      */
