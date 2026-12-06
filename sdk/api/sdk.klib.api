@@ -141,6 +141,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
         final fun <set-COUNTLY_SDK_VERSION_STRING>(kotlin/String) // ly.count.kmp.sdk/Countly.COUNTLY_SDK_VERSION_STRING.<set-COUNTLY_SDK_VERSION_STRING>|<set-COUNTLY_SDK_VERSION_STRING>(kotlin.String){}[0]
 
     final fun apm(): ly.count.kmp.sdk/ModuleAPM.Apm // ly.count.kmp.sdk/Countly.apm|apm(){}[0]
+    final fun attribution(): ly.count.kmp.sdk/ModuleAttribution.Attribution // ly.count.kmp.sdk/Countly.attribution|attribution(){}[0]
     final fun consent(): ly.count.kmp.sdk/ModuleConsent.Consent // ly.count.kmp.sdk/Countly.consent|consent(){}[0]
     final fun crashes(): ly.count.kmp.sdk/ModuleCrash.Crashes // ly.count.kmp.sdk/Countly.crashes|crashes(){}[0]
     final fun deviceId(): ly.count.kmp.sdk/ModuleDeviceId.DeviceId // ly.count.kmp.sdk/Countly.deviceId|deviceId(){}[0]
@@ -150,6 +151,7 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
     final fun init(ly.count.kmp.sdk/CountlyConfig): ly.count.kmp.sdk/Countly // ly.count.kmp.sdk/Countly.init|init(ly.count.kmp.sdk.CountlyConfig){}[0]
     final fun isInitialized(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isInitialized|isInitialized(){}[0]
     final fun isLoggingEnabled(): kotlin/Boolean // ly.count.kmp.sdk/Countly.isLoggingEnabled|isLoggingEnabled(){}[0]
+    final fun location(): ly.count.kmp.sdk/ModuleLocation.Location // ly.count.kmp.sdk/Countly.location|location(){}[0]
     final fun remoteConfig(): ly.count.kmp.sdk/ModuleRemoteConfig.RemoteConfig // ly.count.kmp.sdk/Countly.remoteConfig|remoteConfig(){}[0]
     final fun requestQueue(): ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue // ly.count.kmp.sdk/Countly.requestQueue|requestQueue(){}[0]
     final fun sessions(): ly.count.kmp.sdk/ModuleSessions.Sessions // ly.count.kmp.sdk/Countly.sessions|sessions(){}[0]
@@ -300,6 +302,13 @@ final class ly.count.kmp.sdk/ModuleAPM : ly.count.kmp.sdk/ModuleBase { // ly.cou
     }
 }
 
+final class ly.count.kmp.sdk/ModuleAttribution : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleAttribution|null[0]
+    final inner class Attribution { // ly.count.kmp.sdk/ModuleAttribution.Attribution|null[0]
+        final fun recordDirectAttribution(kotlin/String?, kotlin/String?) // ly.count.kmp.sdk/ModuleAttribution.Attribution.recordDirectAttribution|recordDirectAttribution(kotlin.String?;kotlin.String?){}[0]
+        final fun recordIndirectAttribution(kotlin.collections/Map<kotlin/String, kotlin/String?>?) // ly.count.kmp.sdk/ModuleAttribution.Attribution.recordIndirectAttribution|recordIndirectAttribution(kotlin.collections.Map<kotlin.String,kotlin.String?>?){}[0]
+    }
+}
+
 final class ly.count.kmp.sdk/ModuleConsent : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleConsent|null[0]
     final inner class Consent { // ly.count.kmp.sdk/ModuleConsent.Consent|null[0]
         final val state // ly.count.kmp.sdk/ModuleConsent.Consent.state|{}state[0]
@@ -356,6 +365,13 @@ final class ly.count.kmp.sdk/ModuleEvents : ly.count.kmp.sdk/ModuleBase { // ly.
         final fun recordPastEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Int, kotlin/Double, kotlin/Double, kotlin/Long) // ly.count.kmp.sdk/ModuleEvents.Events.recordPastEvent|recordPastEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Int;kotlin.Double;kotlin.Double;kotlin.Long){}[0]
         final fun recordPastEvent(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>?, kotlin/Long) // ly.count.kmp.sdk/ModuleEvents.Events.recordPastEvent|recordPastEvent(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>?;kotlin.Long){}[0]
         final fun startEvent(kotlin/String): kotlin/Boolean // ly.count.kmp.sdk/ModuleEvents.Events.startEvent|startEvent(kotlin.String){}[0]
+    }
+}
+
+final class ly.count.kmp.sdk/ModuleLocation : ly.count.kmp.sdk/ModuleBase { // ly.count.kmp.sdk/ModuleLocation|null[0]
+    final inner class Location { // ly.count.kmp.sdk/ModuleLocation.Location|null[0]
+        final fun disableLocation() // ly.count.kmp.sdk/ModuleLocation.Location.disableLocation|disableLocation(){}[0]
+        final fun setLocation(kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?) // ly.count.kmp.sdk/ModuleLocation.Location.setLocation|setLocation(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     }
 }
 
@@ -586,10 +602,12 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setAppKey(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setAppKey|setAppKey(kotlin.String){}[0]
     final fun setConsentEnabled(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setConsentEnabled|setConsentEnabled(kotlin.Array<kotlin.String>?){}[0]
     final fun setDeviceId(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setDeviceId|setDeviceId(kotlin.String?){}[0]
+    final fun setDirectAttribution(kotlin/String?, kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setDirectAttribution|setDirectAttribution(kotlin.String?;kotlin.String?){}[0]
     final fun setDisableLocation(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setDisableLocation|setDisableLocation(){}[0]
     final fun setEventQueueSizeToSend(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setEventQueueSizeToSend|setEventQueueSizeToSend(kotlin.Int){}[0]
     final fun setGlobalViewSegmentation(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setGlobalViewSegmentation|setGlobalViewSegmentation(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
     final fun setHttpPostForced(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setHttpPostForced|setHttpPostForced(kotlin.Boolean){}[0]
+    final fun setIndirectAttribution(kotlin.collections/Map<kotlin/String, kotlin/String?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setIndirectAttribution|setIndirectAttribution(kotlin.collections.Map<kotlin.String,kotlin.String?>?){}[0]
     final fun setLocation(kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLocation|setLocation(kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     final fun setLogListener(ly.count.kmp.sdk/ModuleLog.LogCallback?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLogListener|setLogListener(ly.count.kmp.sdk.ModuleLog.LogCallback?){}[0]
     final fun setLoggingEnabled(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setLoggingEnabled|setLoggingEnabled(kotlin.Boolean){}[0]
@@ -607,4 +625,9 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setUpdateSessionTimerDelay(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUpdateSessionTimerDelay|setUpdateSessionTimerDelay(kotlin.Int){}[0]
     final fun setUseSerialExecutor(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUseSerialExecutor|setUseSerialExecutor(kotlin.Boolean){}[0]
     final fun setUserProperties(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUserProperties|setUserProperties(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+}
+
+final object ly.count.kmp.sdk/AttributionIndirectKey { // ly.count.kmp.sdk/AttributionIndirectKey|null[0]
+    final const val AdvertisingID // ly.count.kmp.sdk/AttributionIndirectKey.AdvertisingID|{}AdvertisingID[0]
+        final fun <get-AdvertisingID>(): kotlin/String // ly.count.kmp.sdk/AttributionIndirectKey.AdvertisingID.<get-AdvertisingID>|<get-AdvertisingID>(){}[0]
 }

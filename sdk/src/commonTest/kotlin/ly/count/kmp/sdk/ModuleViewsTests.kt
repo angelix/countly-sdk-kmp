@@ -1022,10 +1022,6 @@ class ModuleViewsTests {
         clearFirstViewFlagSessionEndBase(false)
     }
 
-    /**
-     * Upstream's location request after the consent request comes with the location module, so the request indexes
-     * are upstream's less that request.
-     */
     @Test
     fun clearFirstViewFlagSessionConsentRemoved() = runCountlyTest {
         val config = viewConfig(false, false, false, safeViewIDGenerator, null)
@@ -1038,23 +1034,24 @@ class ModuleViewsTests {
 
         // 0 is consent request
         validateConsentRequest(countly, 0, setOf(Countly.CountlyFeatureNames.views))
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
         // start false because session did not start
-        validateView(countly, "a", 0.0, 1, 2, false, true, null, vals[0], "")
+        validateView(countly, "a", 0.0, 2, 3, false, true, null, vals[0], "")
 
         //nothing should happen when session consent is given
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.sessions))
         countly.views().startView("b", null)
 
-        validateConsentRequest(countly, 2, setOf(Countly.CountlyFeatureNames.views, Countly.CountlyFeatureNames.sessions))
-        validateView(countly, "b", 0.0, 3, 4, false, true, null, vals[1], vals[0])
+        validateConsentRequest(countly, 3, setOf(Countly.CountlyFeatureNames.views, Countly.CountlyFeatureNames.sessions))
+        validateView(countly, "b", 0.0, 4, 5, false, true, null, vals[1], vals[0])
 
         //internal flag should be reset whens session consent is removed
         countly.consent().removeConsent(arrayOf(Countly.CountlyFeatureNames.sessions))
-        validateConsentRequest(countly, 4, setOf(Countly.CountlyFeatureNames.views))
+        validateConsentRequest(countly, 5, setOf(Countly.CountlyFeatureNames.views))
 
         countly.views().startView("c", null)
         // start false because session did not start
-        validateView(countly, "c", 0.0, 5, 6, false, true, null, vals[2], vals[1])
+        validateView(countly, "c", 0.0, 6, 7, false, true, null, vals[2], vals[1])
         countly.halt()
     }
 
@@ -1072,7 +1069,7 @@ class ModuleViewsTests {
 
         countly.sessions().beginSession()
         countly.views().startView("a", null)
-        validateView(countly, "a", 0.0, 2, 3, true, true, null, vals[0], "")
+        validateView(countly, "a", 0.0, 3, 4, true, true, null, vals[0], "")
 
         countly.consent().removeConsent(arrayOf(Countly.CountlyFeatureNames.sessions))
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.sessions))
@@ -1976,7 +1973,7 @@ class ModuleViewsTests {
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.views))
         countly.views().stopViewWithID(id)
 
-        validateView(countly, "a", 3.0, 2, 3, false, false, null, vals[0], "")
+        validateView(countly, "a", 3.0, 3, 4, false, false, null, vals[0], "")
         countly.halt()
     }
 

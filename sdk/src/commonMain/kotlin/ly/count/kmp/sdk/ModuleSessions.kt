@@ -67,10 +67,11 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             healthTracker.recordUsage("sessions", "begin:a")
         }
 
-        //The views and user profile modules are reached through _cly and teardown nulls those fields, so each is read
-        //once into a local. When one is gone only its step is skipped: the session itself still begins.
+        //The views, user profile and location modules are reached through _cly and teardown nulls those fields, so
+        //each is read once into a local. When one is gone only its step is skipped: the session itself still begins.
         val viewsModule = _cly.moduleViews
         val userProfileModule = _cly.moduleUserProfile
+        val locationModule = _cly.moduleLocation
 
         //prepare metrics
         val preparedMetrics = deviceInfo.getMetrics(metricOverride, L)
@@ -82,8 +83,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
             L.w("[ModuleSessions] beginSessionInternal, the user profile module is gone, not saving pending profile changes")
         }
 
-        //these location values are "no location information": the begin request carries no location for them
-        requestQueueProvider.beginSession(false, null, null, null, null, preparedMetrics)
+        if (locationModule != null) {
+            requestQueueProvider.beginSession(locationModule.locationDisabled, locationModule.locationCountryCode, locationModule.locationCity, locationModule.locationGpsCoordinates, locationModule.locationIpAddress, preparedMetrics)
+        } else {
+            //these location values are "no location information": the begin request carries no location for them
+            L.w("[ModuleSessions] beginSessionInternal, the location module is gone, beginning the session without location information")
+            requestQueueProvider.beginSession(false, null, null, null, null, preparedMetrics)
+        }
 
         //each session records the orientation the app is shown in
         if (viewsModule != null && viewsModule.trackOrientationChanges) {
@@ -229,6 +235,13 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
                 }
             } else {
                 L.d("[ModuleSessions] Ending session due to consent change")
+                val locationModule = _cly.moduleLocation
+                if (!_cly.isBeginSessionSent && locationModule != null) {
+                    //if session consent was removed and first begins session was not sent
+                    //that means that we might not have sent the initially given location information
+                    locationModule.sendCurrentLocationIfValid()
+                }
+
                 if (sessionIsRunning()) {
                     endSessionInternal(checkConsent = false)
                 } else {

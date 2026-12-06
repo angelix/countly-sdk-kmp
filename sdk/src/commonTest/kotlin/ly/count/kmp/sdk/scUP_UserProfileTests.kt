@@ -4,8 +4,7 @@
 // device ID change without merge, and setting a property packs the events recorded before it. Ported from the Countly
 // Android SDK's scUP_UserProfileTests, with the session duration scenario of its DeviceIdTests, with a test clock in
 // place of sleeps and the timer's tick called directly. The platform the tests run on reports no orientation, so no
-// orientation event goes out with a session, and without the location module no location request follows the consent
-// request, so some request indexes are upstream's less those requests.
+// orientation event goes out with a session, and some request indexes are upstream's less those events.
 //
 // Init options:
 // M:Manual Sessions enabled
@@ -265,8 +264,9 @@ class scUP_UserProfileTests {
         sendUserProperties(countly)
         sendUserData(countly)
 
-        TestUtils.assertQueueSizes(1, 0, countly)
+        TestUtils.assertQueueSizes(2, 0, countly)
         validateSessionConsentRequest(countly, 0, false)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
         countly.halt()
     }
 
@@ -371,8 +371,9 @@ class scUP_UserProfileTests {
         sendSameData(countly)
         countly.events().recordEvent("E")
 
-        TestUtils.assertQueueSizes(1, 0, countly)
+        TestUtils.assertQueueSizes(2, 0, countly)
         validateSessionConsentRequest(countly, 0, false)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
         countly.halt()
     }
 
@@ -475,22 +476,24 @@ class scUP_UserProfileTests {
         sendSameData(countly)
         countly.events().recordEvent("D")
 
-        TestUtils.assertQueueSizes(8, 0, countly)
+        TestUtils.assertQueueSizes(9, 0, countly)
         validateAllConsentRequest(countly, 0)
         validateSessionBeginRequest(countly, 1)
 
-        ModuleEventsTests.validateEventInRQ(countly, "A", null, idx = 2, rqCount = 8, eventIdx = 0, eventCount = 2)
-        ModuleEventsTests.validateEventInRQ(countly, "B", null, idx = 2, rqCount = 8, eventIdx = 1, eventCount = 2)
+        ModuleEventsTests.validateEventInRQ(countly, "A", null, idx = 2, rqCount = 9, eventIdx = 0, eventCount = 2)
+        ModuleEventsTests.validateEventInRQ(countly, "B", null, idx = 2, rqCount = 9, eventIdx = 1, eventCount = 2)
 
-        validateUserProfileRequest(countly, 3, 8, TestUtils.map(), TestUtils.map("a12345", "4"))
+        validateUserProfileRequest(countly, 3, 9, TestUtils.map(), TestUtils.map("a12345", "4"))
 
         validateSessionEndRequest(countly, 4, null)
 
-        ModuleEventsTests.validateEventInRQ(countly, "C", null, idx = 5, rqCount = 8)
+        ModuleEventsTests.validateEventInRQ(countly, "C", null, idx = 5, rqCount = 9)
 
         validateMergeRequest(countly, 6, "merge_id", TestUtils.commonDeviceId)
 
-        validateUserDataRequest(countly, 7, 8, "4", "merge_id")
+        validateUserDataRequest(countly, 7, 9, "4", "merge_id")
+
+        TestUtils.validateRequest(countly, "merge_id", mapOf("location" to ""), 8)
         countly.halt()
     }
 
@@ -515,9 +518,10 @@ class scUP_UserProfileTests {
         sendSameData(countly)
         countly.events().recordEvent("D")
 
-        TestUtils.assertQueueSizes(2, 0, countly)
+        TestUtils.assertQueueSizes(3, 0, countly)
         validateSessionConsentRequest(countly, 0, false)
-        validateMergeRequest(countly, 1, "merge_id", TestUtils.commonDeviceId)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
+        validateMergeRequest(countly, 2, "merge_id", TestUtils.commonDeviceId)
         countly.halt()
     }
 

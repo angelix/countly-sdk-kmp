@@ -89,6 +89,12 @@ public class Countly internal constructor() {
     internal var moduleAPM: ModuleAPM? = null
 
     @Volatile
+    internal var moduleLocation: ModuleLocation? = null
+
+    @Volatile
+    internal var moduleAttribution: ModuleAttribution? = null
+
+    @Volatile
     internal var moduleHealthCheck: ModuleHealthCheck? = null
 
     @Volatile
@@ -400,6 +406,8 @@ public class Countly internal constructor() {
         val sessionsModule = ModuleSessions(this, config)
         val remoteConfigModule = ModuleRemoteConfig(this, config)
         val apmModule = ModuleAPM(this, config)
+        val locationModule = ModuleLocation(this, config)
+        val attributionModule = ModuleAttribution(this, config)
         val connectionTestModule = ModuleConnectionTest(this, config)
         moduleHealthCheck = healthCheckModule
         moduleRequestQueue = requestQueueModule
@@ -412,6 +420,8 @@ public class Countly internal constructor() {
         moduleSessions = sessionsModule
         moduleRemoteConfig = remoteConfigModule
         moduleAPM = apmModule
+        moduleLocation = locationModule
+        moduleAttribution = attributionModule
         moduleConnectionTest = connectionTestModule
 
         //the health check is set at the end to detect any health issues with other modules before sending the report
@@ -427,6 +437,8 @@ public class Countly internal constructor() {
             sessionsModule,
             remoteConfigModule,
             apmModule,
+            locationModule,
+            attributionModule,
             connectionTestModule,
             healthCheckModule,
             config.testModuleListener,
@@ -1056,6 +1068,8 @@ public class Countly internal constructor() {
         moduleSessions = null
         moduleRemoteConfig = null
         moduleAPM = null
+        moduleLocation = null
+        moduleAttribution = null
         moduleRequestQueue = null
         moduleConfiguration = null
         moduleHealthCheck = null
@@ -1252,6 +1266,36 @@ public class Countly internal constructor() {
         }
 
         return moduleAPM!!.apmInterface
+    }
+
+    /**
+     * The user's location: setting it, sent with the first session or on its own, and disabling it.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun location(): ModuleLocation.Location {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing location")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing location")
+        }
+
+        return moduleLocation!!.locationInterface
+    }
+
+    /**
+     * The user's attribution: the campaign that brought them, and their advertising IDs.
+     *
+     * @throws IllegalStateException before [init]
+     */
+    public fun attribution(): ModuleAttribution.Attribution {
+        if (!isInitialized()) {
+            L.w("Countly.sharedInstance().init must be called before accessing attribution")
+            L.trackLogCode("w101")
+            throw IllegalStateException("Countly.sharedInstance().init must be called before accessing attribution")
+        }
+
+        return moduleAttribution!!.attributionInterface
     }
 
     /**

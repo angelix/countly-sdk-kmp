@@ -1,3 +1,8 @@
+public final class ly/count/kmp/sdk/AttributionIndirectKey {
+	public static final field AdvertisingID Ljava/lang/String;
+	public static final field INSTANCE Lly/count/kmp/sdk/AttributionIndirectKey;
+}
+
 public final class ly/count/kmp/sdk/ConfigApm {
 	public fun <init> ()V
 	public final fun enableAppStartTimeTracking ()Lly/count/kmp/sdk/ConfigApm;
@@ -35,6 +40,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public static final field Companion Lly/count/kmp/sdk/Countly$Companion;
 	public static final field DEFAULT_NAME Ljava/lang/String;
 	public final fun apm ()Lly/count/kmp/sdk/ModuleAPM$Apm;
+	public final fun attribution ()Lly/count/kmp/sdk/ModuleAttribution$Attribution;
 	public final fun consent ()Lly/count/kmp/sdk/ModuleConsent$Consent;
 	public final fun crashes ()Lly/count/kmp/sdk/ModuleCrash$Crashes;
 	public final fun deviceId ()Lly/count/kmp/sdk/ModuleDeviceId$DeviceId;
@@ -49,6 +55,7 @@ public final class ly/count/kmp/sdk/Countly {
 	public final fun init (Lly/count/kmp/sdk/CountlyConfig;)Lly/count/kmp/sdk/Countly;
 	public final fun isInitialized ()Z
 	public final fun isLoggingEnabled ()Z
+	public final fun location ()Lly/count/kmp/sdk/ModuleLocation$Location;
 	public final fun remoteConfig ()Lly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig;
 	public final fun requestQueue ()Lly/count/kmp/sdk/ModuleRequestQueue$RequestQueue;
 	public final fun sessions ()Lly/count/kmp/sdk/ModuleSessions$Sessions;
@@ -122,10 +129,12 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setAppKey (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setConsentEnabled ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setDeviceId (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setDirectAttribution (Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setDisableLocation ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setEventQueueSizeToSend (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setGlobalViewSegmentation (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setHttpPostForced (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setIndirectAttribution (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setLocation (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setLogListener (Lly/count/kmp/sdk/ModuleLog$LogCallback;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setLoggingEnabled (Z)Lly/count/kmp/sdk/CountlyConfig;
@@ -284,6 +293,14 @@ public final class ly/count/kmp/sdk/ModuleAPM$Apm {
 	public final fun startTrace (Ljava/lang/String;)V
 }
 
+public final class ly/count/kmp/sdk/ModuleAttribution : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleAttribution$Attribution {
+	public final fun recordDirectAttribution (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun recordIndirectAttribution (Ljava/util/Map;)V
+}
+
 public abstract class ly/count/kmp/sdk/ModuleBase {
 }
 
@@ -344,6 +361,14 @@ public final class ly/count/kmp/sdk/ModuleEvents$Events {
 	public final fun recordPastEvent (Ljava/lang/String;Ljava/util/Map;IDDJ)V
 	public final fun recordPastEvent (Ljava/lang/String;Ljava/util/Map;J)V
 	public final fun startEvent (Ljava/lang/String;)Z
+}
+
+public final class ly/count/kmp/sdk/ModuleLocation : ly/count/kmp/sdk/ModuleBase {
+}
+
+public final class ly/count/kmp/sdk/ModuleLocation$Location {
+	public final fun disableLocation ()V
+	public final fun setLocation (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 }
 
 public final class ly/count/kmp/sdk/ModuleLog {

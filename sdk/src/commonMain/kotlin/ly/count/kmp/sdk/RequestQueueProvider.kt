@@ -31,7 +31,7 @@ internal interface RequestQueueProvider {
 
     fun sendIndirectAttribution(attributionObj: String)
 
-    fun sendDirectAttributionLegacy(campaignID: String, userID: String?)
+    fun sendDirectAttributionCampaign(campaignID: String, userID: String?)
 
     fun sendDirectAttributionTest(attributionData: String)
 

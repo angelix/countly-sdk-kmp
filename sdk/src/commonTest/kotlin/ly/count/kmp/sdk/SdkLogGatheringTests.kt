@@ -3,7 +3,7 @@
 // held while nothing is decided, the consent a gathered line needs, how batches reach the request queue, and how a
 // device ID change, a stop from the server, the timer, the app leaving the foreground and halt end or flush a gather.
 // Ported from the Countly Android SDK's SdkLogGatheringTests, with the batches read from the requests the server
-// receives. Its case on blocked segmentation and location comes with the location module.
+// receives.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -442,6 +442,27 @@ class SdkLogGatheringTests {
         countly.consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.views))
         uploadEverythingGathered(countly)
         assertSomeLineContains(uploadedLines(), secretViewName)
+        countly.halt()
+    }
+
+    /**
+     * Gathered lines never carry what the server settings or consent keep out of the data: a segmentation key the
+     * filter blocks, and a location while location tracking is off. The filtered event itself is still logged.
+     */
+    @Test
+    fun logGathering_blockedSegmentationAndLocation_neverReachTheGatheredLines() = runCountlyTest {
+        val settings = gatheringResponse(false)
+            .segmentationFilterList(setOf("secret"), false)
+            .locationTracking(false)
+        val countly = initGathering(null, settings)
+
+        countly.events().recordEvent(secretEventKey, TestUtils.map("secret", secretSegmentationValue, "visible", "visible_value"))
+        countly.location().setLocation("TR", "cly_secret_city", "41.0151,28.9795", "10.20.30.40")
+        uploadEverythingGathered(countly)
+
+        val uploaded = uploadedLines()
+        assertSomeLineContains(uploaded, "visible_value")
+        assertNoLineContains(uploaded, secretSegmentationValue, "cly_secret_city", "41.0151,28.9795", "10.20.30.40")
         countly.halt()
     }
 

@@ -2,8 +2,7 @@
 // device ID changes in between, run under each combination of manual or automatic sessions and required or given
 // consent, and the requests each leaves in the queue. Ported from the Countly Android SDK's scSE_SessionsTests with a
 // test clock in place of sleeps. The platform the tests run on reports no orientation, so no orientation event goes
-// out with a session, and without the location module no location request follows the consent request at init, so
-// the request indexes are upstream's less those requests.
+// out with a session, and the request indexes are upstream's less those events.
 //
 // Init options:
 // M:Manual Sessions enabled
@@ -81,12 +80,13 @@ class scSE_SessionsTests {
 
         flowManualSessions(countly)
 
-        assertEquals(5, TestUtils.getCurrentRQ(countly).size)
+        assertEquals(6, TestUtils.getCurrentRQ(countly).size)
         validateSessionConsentRequest(countly, 0, true)
-        validateSessionBeginRequest(countly, 1)
-        validateSessionUpdateRequest(countly, 2, 2)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
+        validateSessionBeginRequest(countly, 2)
         validateSessionUpdateRequest(countly, 3, 2)
-        validateSessionEndRequest(countly, 4, 2)
+        validateSessionUpdateRequest(countly, 4, 2)
+        validateSessionEndRequest(countly, 5, 2)
         countly.halt()
     }
 
@@ -137,8 +137,9 @@ class scSE_SessionsTests {
 
         flowManualSessions(countly)
 
-        assertEquals(1, TestUtils.getCurrentRQ(countly).size)
+        assertEquals(2, TestUtils.getCurrentRQ(countly).size)
         validateSessionConsentRequest(countly, 0, false)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
         countly.halt()
     }
 
@@ -191,11 +192,12 @@ class scSE_SessionsTests {
         countly.sessions().beginSession()
         countly.sessions().endSession()
 
-        assertEquals(4, TestUtils.getCurrentRQ(countly).size)
+        assertEquals(5, TestUtils.getCurrentRQ(countly).size)
         validateSessionConsentRequest(countly, 0, true)
-        validateMergeRequest(countly, 1, "newID", TestUtils.commonDeviceId)
-        validateSessionBeginRequest(countly, 2, "newID")
-        validateSessionEndRequest(countly, 3, 2, "newID")
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
+        validateMergeRequest(countly, 2, "newID", TestUtils.commonDeviceId)
+        validateSessionBeginRequest(countly, 3, "newID")
+        validateSessionEndRequest(countly, 4, 2, "newID")
         countly.halt()
     }
 
@@ -281,13 +283,14 @@ class scSE_SessionsTests {
 
         flowAutomaticSessions(countly)
 
-        assertEquals(6, TestUtils.getCurrentRQ(countly).size)
+        assertEquals(7, TestUtils.getCurrentRQ(countly).size)
         validateSessionConsentRequest(countly, 0, true)
-        validateSessionBeginRequest(countly, 1)
-        validateMergeRequest(countly, 2, "newID", TestUtils.commonDeviceId)
-        validateSessionEndRequest(countly, 3, 2, "newID")
-        validateMergeRequest(countly, 4, "newID", "newID_2")
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
+        validateSessionBeginRequest(countly, 2)
+        validateMergeRequest(countly, 3, "newID", TestUtils.commonDeviceId)
+        validateSessionEndRequest(countly, 4, 2, "newID")
         validateMergeRequest(countly, 5, "newID", "newID_2")
+        validateMergeRequest(countly, 6, "newID", "newID_2")
         countly.halt()
     }
 
@@ -322,11 +325,12 @@ class scSE_SessionsTests {
 
         flowAutomaticSessions(countly)
 
-        assertEquals(4, TestUtils.getCurrentRQ(countly).size)
+        assertEquals(5, TestUtils.getCurrentRQ(countly).size)
         validateSessionConsentRequest(countly, 0, false)
-        validateMergeRequest(countly, 1, "newID", TestUtils.commonDeviceId)
-        validateMergeRequest(countly, 2, "newID", "newID_2")
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
+        validateMergeRequest(countly, 2, "newID", TestUtils.commonDeviceId)
         validateMergeRequest(countly, 3, "newID", "newID_2")
+        validateMergeRequest(countly, 4, "newID", "newID_2")
         countly.halt()
     }
 

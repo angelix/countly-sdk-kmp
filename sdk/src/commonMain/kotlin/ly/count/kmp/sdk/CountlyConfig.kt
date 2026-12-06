@@ -145,6 +145,9 @@ public open class CountlyConfig() {
     internal var locationCity: String? = null
     internal var locationLocation: String? = null
     internal var locationIpAddress: String? = null
+    internal var daCampaignType: String? = null
+    internal var daCampaignData: String? = null
+    internal var iaAttributionValues: Map<String, String?>? = null
     internal var metricOverride: Map<String, String?>? = null
     internal var maxRequestQueueSize: Int = 1000
     internal var providedLogCallback: ModuleLog.LogCallback? = null
@@ -559,6 +562,31 @@ public open class CountlyConfig() {
      */
     public fun setMaxRequestQueueSize(newMaxSize: Int): CountlyConfig {
         maxRequestQueueSize = newMaxSize
+        return this
+    }
+
+    /**
+     * Report direct user attribution
+     *
+     * @param campaignType the type of the campaign: "countly"
+     * @param campaignData the campaign's data: a JSON object with the campaign ID as "cid" and, optionally, the
+     * campaign user ID as "cuid"
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setDirectAttribution(campaignType: String?, campaignData: String?): CountlyConfig {
+        daCampaignType = campaignType
+        daCampaignData = campaignData
+        return this
+    }
+
+    /**
+     * Report indirect user attribution
+     *
+     * @param attributionValues the user's IDs by their type, such as [AttributionIndirectKey.AdvertisingID]
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setIndirectAttribution(attributionValues: Map<String, String?>?): CountlyConfig {
+        iaAttributionValues = attributionValues
         return this
     }
 

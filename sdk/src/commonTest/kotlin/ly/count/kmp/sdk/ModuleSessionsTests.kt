@@ -2,8 +2,8 @@
 // foreground with automatic session tracking, the consent they need, the session timer and hybrid mode, the calls that
 // are ignored and the codes and usage they count, and what stop and halt do to a running session. Ported from the
 // Countly Android SDK's ModuleSessionsTests with a test clock in place of sleeps. The platform the tests run on reports
-// no orientation, so no orientation event goes out with a session, and without the location module no location request
-// follows the consent request at init, so the request indexes are upstream's less those requests. The companion's
+// no orientation, so no orientation event goes out with a session, and the request indexes are upstream's less those
+// events. The companion's
 // checks of session requests are shared with the other tests of sessions.
 package ly.count.kmp.sdk
 
@@ -120,20 +120,21 @@ class ModuleSessionsTests {
     fun consentNotGivenNothingHappens() = runCountlyTest {
         val countly = initCountly { setRequiresConsent(true) }
 
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         validateSessionConsentRequest(countly, 0, false)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
 
         countly.dispatchScreenStarted(screen)
         countly.dispatchScreenStopped(screen)
 
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         countly.sessions().beginSession()
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         countly.sessions().updateSession()
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         countly.sessions().endSession()
 
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         countly.halt()
     }
 
@@ -185,40 +186,41 @@ class ModuleSessionsTests {
         val countly = initCountly { setRequiresConsent(true) }
         countly.dispatchScreenStarted(screen)
 
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
         validateSessionConsentRequest(countly, 0, false)
+        TestUtils.validateRequest(countly, TestUtils.commonDeviceId, mapOf("location" to ""), 1)
 
         countly.sessions().beginSession()
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
 
         countly.sessions().endSession()
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
 
         countly.sessions().endSession()
-        assertEquals(1, requestCount(countly))
+        assertEquals(2, requestCount(countly))
 
         countly.consent().giveConsent(arrayOf("sessions"))
-        assertEquals(3, requestCount(countly))
+        assertEquals(4, requestCount(countly))
 
-        validateSessionBeginRequest(countly, 1)
+        validateSessionBeginRequest(countly, 2)
 
-        validateSessionConsentRequest(countly, 2, true)
+        validateSessionConsentRequest(countly, 3, true)
 
         countly.sessions().beginSession()
-        assertEquals(3, requestCount(countly))
+        assertEquals(4, requestCount(countly))
 
         countly.sessions().endSession()
-        assertEquals(3, requestCount(countly))
+        assertEquals(4, requestCount(countly))
 
         clock.advanceBy(1000)
 
         countly.consent().removeConsent(arrayOf("sessions"))
 
-        assertEquals(5, requestCount(countly))
+        assertEquals(6, requestCount(countly))
 
-        validateSessionEndRequest(countly, 3, 1)
+        validateSessionEndRequest(countly, 4, 1)
 
-        validateSessionConsentRequest(countly, 4, false)
+        validateSessionConsentRequest(countly, 5, false)
         countly.halt()
     }
 
@@ -232,7 +234,7 @@ class ModuleSessionsTests {
 
         countly.dispatchScreenStarted(screen)
         assertTrue(countly.moduleSessions!!.sessionIsRunning())
-        validateSessionBeginRequest(countly, 2)
+        validateSessionBeginRequest(countly, 3)
         countly.halt()
     }
 
@@ -654,6 +656,27 @@ class ModuleSessionsTests {
         countly.moduleEvents!!.recordEventInternal("someKey", null, 1, 0.0, 0.0, null, null)
         val event = countly.countlyStore!!.getEventList().single()
         assertEquals<Map<String, Any>?>(mapOf("cly_cvn" to "", "cly_pen" to ""), event.segmentation)
+        countly.halt()
+    }
+
+    /**
+     * With the location module nulled by a teardown on another thread, a session still begins, without the location
+     * the module held.
+     */
+    @Test
+    fun beginSession_withTheLocationModuleNulled_beginsWithoutALocation() = runCountlyTest {
+        val countly = initCountly { enableManualSessionControl().setLocation("CC", "city", "gps", "ip") }
+        val log = LogRecorder()
+        countly.L.SetListener(log)
+
+        // the interleaving: teardown has nulled the module field while this call is in flight
+        countly.moduleLocation = null
+        countly.sessions().beginSession()
+
+        val begin = TestUtils.getCurrentRQ(countly).single()
+        assertEquals("1", begin["begin_session"])
+        assertEquals(emptySet<String>(), begin.keys.intersect(setOf("country_code", "city", "location", "ip")))
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleSessions] beginSessionInternal, the location module is gone, beginning the session without location information"))
         countly.halt()
     }
 

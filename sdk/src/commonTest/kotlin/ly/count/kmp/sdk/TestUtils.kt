@@ -105,6 +105,15 @@ internal object TestUtils {
             .filter { filter == null || it.contains(filter) }
             .map { requestParams(it) }
 
+    /** Checks that the request at [idx] in [countly]'s queue carries the parameters every request does, for [deviceId], and [expectedParams]. */
+    fun validateRequest(countly: Countly, deviceId: String, expectedParams: Map<String, String>, idx: Int) {
+        val request = getCurrentRQ(countly)[idx]
+        validateRequiredParams(request, deviceId)
+        for ((key, value) in expectedParams) {
+            assertEquals(value, request[key], "the request's $key")
+        }
+    }
+
     /** Checks the parameters every request carries: time, SDK identity, [deviceId], app key and app version. */
     fun validateRequiredParams(params: Map<String, String>, deviceId: String = commonDeviceId) {
         val hour = params.getValue("hour").toInt()

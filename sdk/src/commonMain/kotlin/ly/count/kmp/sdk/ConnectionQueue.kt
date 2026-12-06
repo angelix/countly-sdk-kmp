@@ -338,11 +338,11 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         tick()
     }
 
-    override fun sendDirectAttributionLegacy(campaignID: String, userID: String?) {
+    override fun sendDirectAttributionCampaign(campaignID: String, userID: String?) {
         if (!checkInternalState()) {
             return
         }
-        L.d("[Connection Queue] sendDirectAttributionLegacy")
+        L.d("[Connection Queue] sendDirectAttributionCampaign")
 
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.attribution)) {
             L.d("[Connection Queue] request ignored, 'attribution' consent not given")
@@ -359,7 +359,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, private val ht
         }
 
         if (res.isEmpty()) {
-            L.w("[Connection Queue] sendDirectAttributionLegacy, attribution not sent, both campaign ID and user ID are either null or empty")
+            L.w("[Connection Queue] sendDirectAttributionCampaign, attribution not sent, both campaign ID and user ID are either null or empty")
             return
         }
 

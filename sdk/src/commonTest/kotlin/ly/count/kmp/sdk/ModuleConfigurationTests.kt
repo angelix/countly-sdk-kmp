@@ -1,8 +1,7 @@
 // Tests for the SDK behavior settings: the defaults, the settings given through CountlyConfig.setSDKBehaviorSettings,
 // the settings stored by an earlier run, the settings the server answers the settings request with, their validation,
 // the listing filters, and when the settings are fetched again. Ported from the Countly Android SDK's
-// ModuleConfigurationTests; the cases that need the location module come with that module, and the content cases with
-// content. The automatic view tracking cases need the activities' names, which only Android reports, so they are
+// ModuleConfigurationTests; the content cases come with content. The automatic view tracking cases need the activities' names, which only Android reports, so they are
 // AutomaticViewTrackingTest's.
 package ly.count.kmp.sdk
 
@@ -2039,6 +2038,85 @@ class ModuleConfigurationTests {
         val countly = Countly().init(config())
         runCurrent()
         return countly
+    }
+
+    // ================ Location ================
+
+    /**
+     * Test that location tracking is properly disabled when configured
+     * Location updates are blocked when tracking is disabled
+     * Location updates include city, country, GPS coordinates and IP
+     */
+    @Test
+    fun scenario_locationTrackingDisabled() = runCountlyTest {
+        // the server can not be reached, so the requests the settings change ticks the queue with stay in it
+        server().fail("/i", IllegalStateException("the server can not be reached"))
+        // Initial setup with all features enabled
+        val settings = ServerConfigBuilder().defaults()
+        var countly = initWithAutomaticSessions(settings)
+        countly.dispatchScreenStarted(screen)
+        // Verify initial state
+        assertTrue(countly.moduleConfiguration!!.getLocationTrackingEnabled())
+        settings.validateAgainst(countly)
+        assertEquals(1, store.getRequests().size) // session request
+
+        countly.location().setLocation("country", "city", "gps", "ip")
+        assertEquals(2, store.getRequests().size) // location request
+        assertTrue(TestUtils.getCurrentRQ(countly)[1].containsKey("location"))
+
+        countly.dispatchScreenStopped(screen)
+        // stopping keeps the stored requests for the next init
+        countly.stop()
+
+        countly = initWithAutomaticSessions(settings.locationTracking(false))
+        countly.dispatchScreenStarted(screen)
+        assertFalse(countly.moduleConfiguration!!.getLocationTrackingEnabled())
+        settings.validateAgainst(countly)
+
+        assertEquals(5, store.getRequests().size)
+
+        countly.location().setLocation("country1", "city1", "gps1", "ip1")
+        countly.location().disableLocation()
+        countly.location().setLocation("country2", "city2", "gps2", "ip2")
+
+        val requests = TestUtils.getCurrentRQ(countly)
+        assertEquals(mapOf("location" to ""), requests[3].filterKeys { it in setOf("location", "city", "country_code", "ip") }) // this will be from server config
+        assertEquals(mapOf("location" to ""), requests[5].filterKeys { it in setOf("location", "city", "country_code", "ip") }) // this is from disable location
+
+        // first begin session + location request + first end session + location reset + second begin session + location reset
+        assertEquals(6, requests.size)
+        countly.halt()
+    }
+
+    // ================ Request queue ================
+
+    /**
+     * Test that request queue size limit is properly enforced
+     * 1. Requests are added until the limit is reached
+     * 2. When limit is reached, first item removed
+     * 3. Different types of requests (sessions, attribution, location) are counted towards the limit
+     */
+    @Test
+    fun requestQueueSize() = runCountlyTest {
+        val countly = initWithSettings(ServerConfigBuilder().requestQueueSize(3))
+
+        countly.sessions().beginSession()
+        ModuleSessionsTests.validateSessionBeginRequest(countly, 0)
+
+        countly.attribution().recordDirectAttribution("_special_test", "_special_test")
+        assertEquals(2, store.getRequests().size)
+
+        countly.location().setLocation("country", "city", "gps", "ip")
+        assertEquals(3, store.getRequests().size)
+
+        countly.requestQueue().addDirectRequest(mapOf("key" to "value"))
+
+        val requests = TestUtils.getCurrentRQ(countly)
+        assertEquals(3, requests.size)
+        assertFalse(requests[0].containsKey("begin_session")) // the oldest request made room for the newest
+        assertEquals("_special_test", requests[0]["attribution_data"])
+        assertEquals("value", requests[2]["key"])
+        countly.halt()
     }
 
     /**

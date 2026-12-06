@@ -95,7 +95,7 @@ class ConnectionQueueTests {
         queue.sendUserData("&user_details=%7B%7D")
         queue.sendIndirectAttribution("x")
         queue.sendDirectAttributionTest("x")
-        queue.sendDirectAttributionLegacy("x", "y")
+        queue.sendDirectAttributionCampaign("x", "y")
         queue.sendCrashReport("x", true)
         queue.recordEvents("x")
         queue.sendConsentChanges("x")
@@ -325,8 +325,8 @@ class ConnectionQueueTests {
 
         queue.sendIndirectAttribution("""{"adid":"a&b"}""")
         queue.sendDirectAttributionTest("""{"c":"d"}""")
-        queue.sendDirectAttributionLegacy("camp&1", "user=2")
-        queue.sendDirectAttributionLegacy("camp", null)
+        queue.sendDirectAttributionCampaign("camp&1", "user=2")
+        queue.sendDirectAttributionCampaign("camp", null)
 
         val (indirect, direct, legacy, campaignOnly) = env.storedParams()
         assertEquals("""{"adid":"a&b"}""", indirect["aid"])
@@ -345,15 +345,15 @@ class ConnectionQueueTests {
 
         queue.sendIndirectAttribution("")
         queue.sendDirectAttributionTest("")
-        queue.sendDirectAttributionLegacy("", null)
-        queue.sendDirectAttributionLegacy("", "")
+        queue.sendDirectAttributionCampaign("", null)
+        queue.sendDirectAttributionCampaign("", "")
 
         assertTrue(env.store.getRequests().isEmpty())
         assertTrue(logged(ModuleLog.LogLevel.Error, "[Connection Queue] provided attribution ID is not valid, aborting"))
         assertTrue(logged(ModuleLog.LogLevel.Warning, "[Connection Queue] sendDirectAttributionTest, attribution not sent, data is empty"))
         assertEquals(
             2,
-            env.logLines.count { it == ModuleLog.LogLevel.Warning to "[Connection Queue] sendDirectAttributionLegacy, attribution not sent, both campaign ID and user ID are either null or empty" },
+            env.logLines.count { it == ModuleLog.LogLevel.Warning to "[Connection Queue] sendDirectAttributionCampaign, attribution not sent, both campaign ID and user ID are either null or empty" },
         )
     }
 
@@ -463,7 +463,7 @@ class ConnectionQueueTests {
             "users" to { queue.sendUserData("&user_details=x") },
             "attribution" to { queue.sendIndirectAttribution("x") },
             "attribution" to { queue.sendDirectAttributionTest("x") },
-            "attribution" to { queue.sendDirectAttributionLegacy("x", null) },
+            "attribution" to { queue.sendDirectAttributionCampaign("x", null) },
             "crashes" to { queue.sendCrashReport("x", true) },
             "apm" to { queue.sendAPMCustomTrace("x", 1, 2, 3, "") },
             "apm" to { queue.sendAPMNetworkTrace("x", 1, 200, 1, 1, 2, 3) },
