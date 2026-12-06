@@ -1,5 +1,15 @@
-// On Android the app start is measured from when the SDK's Countly class was loaded, which is when the app first
-// reaches the SDK, normally in its Application.onCreate as the process starts.
+// On Android the system reports when it started the app's process as a time since boot, which the wall clock gives as
+// a timestamp.
 package ly.count.kmp.sdk
 
-internal actual fun processStartTimestampMs(): Long? = Countly.applicationStart
+import android.os.Process
+import android.os.SystemClock
+import kotlin.time.Clock
+
+internal actual fun processStartTimestampMs(): Long? =
+    wallTimeOfTimeSinceBoot(Process.getStartElapsedRealtime(), SystemClock.elapsedRealtime(), Clock.System.now().toEpochMilliseconds())
+
+internal actual fun appLaunchMeasuredFromProcessStart(): Boolean = true
+
+/** The wall time of [sinceBootMs], a time since boot, when it is [nowSinceBootMs] since boot and [nowMs] on the wall clock. */
+internal fun wallTimeOfTimeSinceBoot(sinceBootMs: Long, nowSinceBootMs: Long, nowMs: Long): Long = nowMs - (nowSinceBootMs - sinceBootMs)

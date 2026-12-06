@@ -36,6 +36,11 @@ internal object IosLifecycleBridge {
     /** Whether the bridge reported the app in the foreground. */
     private val inForeground = atomic(false)
 
+    private val startedInTheBackground = atomic(false)
+
+    /** Whether the app was in the background when the bridge was installed, as in a launch in the background. */
+    val sdkStartedInTheBackground: Boolean get() = startedInTheBackground.value
+
     /** The interface orientation last read, as Android names it; null before a read, or when none could be read. */
     @Volatile
     internal var interfaceOrientation: Int? = null
@@ -115,6 +120,9 @@ internal object IosLifecycleBridge {
     private fun reportActiveApplication() {
         //a process that UIKit did not start as an app, such as a test, has no application
         val application: UIApplication? = UIApplication.sharedApplication
+        if (application != null && application.applicationState == UIApplicationState.UIApplicationStateBackground) {
+            startedInTheBackground.value = true
+        }
         if (application != null && application.applicationState == UIApplicationState.UIApplicationStateActive) {
             appBecameActive()
         }

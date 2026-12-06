@@ -3,6 +3,7 @@
 // trace is checked against the internal limits and sent through the request queue, which checks the APM consent.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.synchronized
 import ly.count.kmp.sdk.internal.json.jsonString
 import kotlin.math.max
@@ -32,6 +33,17 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
     internal val trackForegroundBackground: Boolean = config.apm.trackForegroundBackground
 
     internal var appStartRecorded: Boolean = false
+
+    private val appStartRecord: AppStartRecord = config.appStartRecord
+
+    /** Whether the process's app start was recorded before this instance was initialised. */
+    private val appStartRecordedBeforeInit: Boolean = appStartRecord.isRecorded()
+
+    /** Whether the app's launch is measured from its process start; a test gives its own answer. */
+    internal var launchMeasured: () -> Boolean = ::appLaunchMeasuredFromProcessStart
+
+    /** Whether the app gave the start of its app start, so that it is not measured from the process start. */
+    private val appStartGiven: Boolean = config.apm.appStartTimestampOverride != null
 
     //interface for SDK users
     internal val apmInterface: Apm
@@ -357,6 +369,27 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
 
         requestQueueProvider.sendAPMAppStart(durationMs, appStartTimestamp, appLoadedTimestamp)
         appStartRecorded = true
+        appStartRecord.markRecorded()
+    }
+
+    /**
+     * Records the app start that ends at [appLoadedTimestamp], the first screen's start, unless the process's app start
+     * was recorded before this instance was initialised: measured from the process start, it would end at this
+     * instance's first screen instead of the app's. Nor is it recorded from the process start of a launch that did not
+     * begin with its process.
+     */
+    private fun recordAutomaticAppStart(appLoadedTimestamp: Long) {
+        if (appStartRecordedBeforeInit) {
+            L.d("[ModuleAPM] recordAutomaticAppStart, the app start of the process was recorded before this instance was initialised, it is not recorded again")
+            return
+        }
+
+        if (!appStartGiven && !launchMeasured()) {
+            L.d("[ModuleAPM] recordAutomaticAppStart, the app's launch did not begin with its process, as when the system prewarmed it or launched it in the background, the app start is not recorded")
+            return
+        }
+
+        recordAppStart(appLoadedTimestamp)
     }
 
     internal fun calculateAppRunningTimes(previousCount: Int, newCount: Int) {
@@ -419,7 +452,7 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         if (!hasFirstOnResumeHappened) {
             hasFirstOnResumeHappened = true
             if (!useManualAppLoadedTrigger) {
-                recordAppStart(currentTimestamp)
+                recordAutomaticAppStart(currentTimestamp)
             }
         }
     }
@@ -465,7 +498,7 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         if (trackAppStartTime && !useManualAppLoadedTrigger && _cly.lifecycleAtLeastStarted()) {
             L.d("[ModuleAPM] SDK detects that the app is in the foreground. Recording automatic app start duration")
             val currentTimestamp = UtilsTime.clock.now().toEpochMilliseconds()
-            recordAppStart(currentTimestamp)
+            recordAutomaticAppStart(currentTimestamp)
         }
     }
 
@@ -628,5 +661,24 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
 
             return ret.toString()
         }
+    }
+}
+
+/**
+ * Whether an app start was recorded in the app's process, by any instance. The automatic app start is measured from the
+ * process start, so an instance initialised after one was recorded, as after a halt, records none.
+ */
+internal class AppStartRecord {
+    private val recorded = atomic(false)
+
+    fun isRecorded(): Boolean = recorded.value
+
+    fun markRecorded() {
+        recorded.value = true
+    }
+
+    companion object {
+        /** The record of this process. */
+        val process: AppStartRecord = AppStartRecord()
     }
 }

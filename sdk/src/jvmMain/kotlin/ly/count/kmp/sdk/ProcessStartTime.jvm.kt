@@ -10,3 +10,5 @@ internal actual fun processStartTimestampMs(): Long? =
         //a runtime without the management API cannot tell
         null
     }
+
+internal actual fun appLaunchMeasuredFromProcessStart(): Boolean = true

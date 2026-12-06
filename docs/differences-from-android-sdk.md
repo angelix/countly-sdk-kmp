@@ -52,6 +52,12 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 
 - **Halt and a later init.** Custom request headers added while the SDK runs and forced HTTP POST end with the run that
   set them: the next `init` takes both from its own config.
+- **The automatic app start of a later init.** Measured from the process's start, it is recorded only by the instances
+  initialised before the process's app start was recorded. The Android SDK records one at every `init`, so an `init`
+  after a halt sends an app start that runs from the process's start to that instance's first screen.
+- **Where the app start is measured from.** On Android, from when the system started the app's process. The Android
+  SDK measures it from when its `Countly` class is loaded, which its `Countly.applicationOnCreate()` asks the app to do
+  in `Application.onCreate`, and an app that calls the SDK later loses the time before.
 - **Stop and a later init.** A request on its way when the instance stops is sent once, in explicit storage mode too:
   the next `init` starts sending after it.
 - **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
@@ -176,7 +182,7 @@ the Android SDK.
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
-| App start time | From the process's start | From the process's start | From the JVM's start |
+| App start time | From the process's start | From the process's start; none for a prewarmed launch, or when the SDK starts in the background | From the JVM's start |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
 

@@ -80,6 +80,9 @@ public open class CountlyConfig() {
     /** Storage used in place of the platform's own, for tests. */
     internal var storageOverride: KeyValueStorage? = null
 
+    /** Where the instance notes that the app start was recorded: the process's own, or one a test gives. */
+    internal var appStartRecord: AppStartRecord = AppStartRecord.process
+
     /** HTTP engine used in place of the platform's own, for tests. */
     internal var httpEngineOverride: HttpClientEngine? = null
 

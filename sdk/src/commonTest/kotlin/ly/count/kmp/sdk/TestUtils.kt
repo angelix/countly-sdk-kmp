@@ -59,6 +59,7 @@ internal object TestUtils {
         }
         config.platformContext = testPlatformContext()
         config.storageOverride = InMemoryKeyValueStorage()
+        config.appStartRecord = AppStartRecord()
         config.httpEngineOverride = server.engine
         config.backgroundDispatcher = StandardTestDispatcher(scheduler)
         config.backgroundParentJob = backgroundJobs.getOrPut(scheduler) { Job() }

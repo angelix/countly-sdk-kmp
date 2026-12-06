@@ -128,6 +128,83 @@ class scAP_AppPerfomanceMonit {
         countly.halt()
     }
 
+    /**
+     * An init after the process's app start was recorded, as one after a halt, records no automatic app start: it
+     * would measure from the start to the init's own first screen.
+     */
+    @Test
+    fun automaticAppStart_initAfterTheProcessRecordedIt_recordsNone() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.setAppStartTimestampOverride(10000L)
+        config.apm.enableAppStartTimeTracking()
+        val first = Countly().init(config)
+        first.dispatchScreenStarted(act)
+        assertEquals(1, apmRequests(first).size)
+        first.halt()
+
+        val laterConfig = createAPMConfig()
+        laterConfig.apm.setAppStartTimestampOverride(10000L)
+        laterConfig.apm.enableAppStartTimeTracking()
+        laterConfig.appStartRecord = config.appStartRecord
+        val later = Countly().init(laterConfig)
+        later.dispatchScreenStarted(act2)
+
+        assertEquals(emptyList(), apmRequests(later))
+        later.halt()
+    }
+
+    /** A launch not measured from its process start, as a prewarmed or background launch on iOS, records no app start. */
+    @Test
+    fun automaticAppStart_launchNotMeasuredFromTheProcessStart_recordsNone() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.enableAppStartTimeTracking()
+        val countly = Countly().init(config)
+        countly.moduleAPM!!.launchMeasured = { false }
+
+        countly.dispatchScreenStarted(act)
+
+        assertEquals(emptyList(), apmRequests(countly))
+        assertTrue(config.appStartRecord.isRecorded().not())
+        countly.halt()
+    }
+
+    /** An app start the app gives the start of is recorded however the launch began. */
+    @Test
+    fun automaticAppStart_givenStart_isRecordedForALaunchNotMeasuredFromTheProcessStart() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.setAppStartTimestampOverride(10000L)
+        config.apm.enableAppStartTimeTracking()
+        val countly = Countly().init(config)
+        countly.moduleAPM!!.launchMeasured = { false }
+
+        countly.dispatchScreenStarted(act)
+
+        validateDeviceTrace(apmRequests(countly).single(), "app_start", 10000L, clock.nowMs)
+        countly.halt()
+    }
+
+    /** Instances initialised before the process's app start was recorded each record it. */
+    @Test
+    fun automaticAppStart_instancesInitialisedBeforeItWasRecorded_eachRecordIt() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.setAppStartTimestampOverride(10000L)
+        config.apm.enableAppStartTimeTracking()
+        val otherConfig = createAPMConfig()
+        otherConfig.apm.setAppStartTimestampOverride(10000L)
+        otherConfig.apm.enableAppStartTimeTracking()
+        otherConfig.appStartRecord = config.appStartRecord
+        val first = Countly().init(config)
+        val other = Countly().init(otherConfig)
+
+        first.dispatchScreenStarted(act)
+        other.dispatchScreenStarted(act)
+
+        assertEquals(1, apmRequests(first).size)
+        assertEquals(1, apmRequests(other).size)
+        first.halt()
+        other.halt()
+    }
+
     /** With the manual app loaded trigger, no screen records the app start, and without setAppIsLoaded nothing does. */
     @Test
     fun AP_202_manualAppStartTrigger_notUsed() = runCountlyTest {
