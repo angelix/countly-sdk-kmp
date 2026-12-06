@@ -49,7 +49,11 @@ private fun Any?.toJsonElement(): JsonElement = when {
     else -> JsonPrimitive(toString())
 }
 
-private fun JsonElement.toJSONValue(): Any = when (this) {
+/**
+ * This element as the value Android's org.json holds for it. Throws [JSONException] for a number that is NaN or
+ * infinite.
+ */
+internal fun JsonElement.toJSONValue(): Any = when (this) {
     is JsonNull -> JSONObject.NULL
     is JsonObject -> toJSONObject()
     is JsonArray -> toJSONArray()

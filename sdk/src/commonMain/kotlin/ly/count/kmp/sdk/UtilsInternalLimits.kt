@@ -3,7 +3,9 @@
 // types the SDK does not send. Each cut records its health check log code.
 package ly.count.kmp.sdk
 
+import kotlinx.serialization.json.JsonArray
 import ly.count.kmp.sdk.internal.json.JSONArray
+import ly.count.kmp.sdk.internal.json.JSONObject
 
 internal object UtilsInternalLimits {
     /**
@@ -271,7 +273,8 @@ internal object UtilsInternalLimits {
             val entry = iterator.next()
             // a map from Java code can hold a null key
             val key: String? = entry.key
-            val value = entry.value
+            // a remote config array reaches the app as a kotlinx JsonArray: it goes as the JSON array it holds
+            val value = entry.value.let { if (it is JsonArray) JSONObject.wrap(it) else it }
 
             if (key.isNullOrEmpty() || !isSupportedDataType(value)) {
                 // found unsupported data type or null key or value, removing

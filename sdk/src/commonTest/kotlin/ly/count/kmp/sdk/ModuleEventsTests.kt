@@ -9,6 +9,8 @@ package ly.count.kmp.sdk
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.test.AfterTest
@@ -897,6 +899,21 @@ class ModuleEventsTests {
         countly.events().recordEvent("key", segmentation, 1, 1.0, 1.0)
 
         validateEventInRQ(countly, "key", TestUtils.map("a", 1), 1, 1.0, 1.0, idx = 0)
+        countly.halt()
+    }
+
+    /**
+     * A remote config value holding an array, a kotlinx JsonArray, goes in the segmentation as the array it is, without
+     * the elements a segmentation array can not hold.
+     */
+    @Test
+    fun recordEvent_remoteConfigArrayInSegmentation() = runCountlyTest {
+        val countly = initCountly { setEventQueueSizeToSend(1) }
+        val array = Json.parseToJsonElement("""[1, "a", true, 2.5, {"k": "v"}, null]""").jsonArray
+
+        countly.events().recordEvent("key", TestUtils.map("array", array), 1, 1.0, 1.0)
+
+        validateEventInRQ(countly, "key", TestUtils.map("array", JSONArray(listOf(1, "a", true, 2.5))), 1, 1.0, 1.0, idx = 0)
         countly.halt()
     }
 

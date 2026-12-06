@@ -16,6 +16,7 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 | `Exception` parameters, as in `recordHandledException` | `Throwable` |
 | `org.json.JSONObject` and `JSONArray` in feedback widget data (`getFeedbackWidgetData`, `RetrieveFeedbackWidgetData`, `reportFeedbackWidgetManually`) | kotlinx.serialization `JsonObject` and `JsonArray` |
 | Remote config values holding JSON: `JSONObject`, `JSONArray`, `JSONObject.NULL` | `JsonObject`, `JsonArray`, `JsonNull` |
+| A `JSONArray` as a segmentation or user property value | A `JsonArray`, such as a remote config value, or a `List` |
 | Java callback interfaces, such as `RCDownloadCallback` | `fun interface`s with the same names and methods, so a lambda can stand for them |
 | Classes of constants with a constructor: `AttributionIndirectKey`, `Countly.CountlyFeatureNames` | Kotlin `object`s, with no constructor |
 | `ModuleFeedback.CountlyFeedbackWidget`, built empty and filled field by field, its `tags` a `String[]` | Built with its values, `CountlyFeedbackWidget(widgetId, type, name, tags)`, which can not be changed after; its `tags` a `List<String>` |

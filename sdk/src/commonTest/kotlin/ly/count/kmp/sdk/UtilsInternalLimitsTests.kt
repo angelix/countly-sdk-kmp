@@ -3,6 +3,8 @@
 // the health check log codes each of those records.
 package ly.count.kmp.sdk
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import ly.count.kmp.sdk.internal.json.JSONArray
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -442,6 +444,16 @@ class UtilsInternalLimitsTests {
         assertTrue(UtilsInternalLimits.isSupportedDataType(doubleArrayOf(-0.0, Double.MAX_VALUE)))
         assertTrue(UtilsInternalLimits.isSupportedDataType(floatArrayOf(Float.MIN_VALUE)))
         assertTrue(UtilsInternalLimits.isSupportedDataType(listOf(1.5, 2)))
+    }
+
+    /** A kotlinx JsonArray, as remote config values hold arrays, stays a JSON array, without its unsupported elements. */
+    @Test
+    fun removeUnsupportedDataTypes_kotlinxJsonArray() {
+        val segm = mutableMapOf<String, Any?>("array" to Json.parseToJsonElement("""[1, "a", {"k": "v"}]""").jsonArray)
+
+        assertTrue(UtilsInternalLimits.removeUnsupportedDataTypes(segm, log))
+        assertEquals(mapOf<String, Any?>("array" to JSONArray(listOf(1, "a"))), segm)
+        assertEquals(mapOf("w206" to 1), log.pendingLogCodes())
     }
 
     /** A NaN or infinite number, or a list holding one, is removed from the segmentation, which keeps its other values. */

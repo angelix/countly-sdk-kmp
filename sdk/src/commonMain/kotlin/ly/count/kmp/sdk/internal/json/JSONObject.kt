@@ -3,6 +3,7 @@
 // builds requests and stored data with it so that they match the Android SDK byte for byte.
 package ly.count.kmp.sdk.internal.json
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -172,12 +173,18 @@ internal class JSONObject() {
 
         /**
          * Returns [value] in a form a JSON object or array can hold: null becomes [NULL],
-         * collections and arrays become [JSONArray], maps become [JSONObject], and strings, numbers,
-         * booleans and characters stay as they are. Returns null for any other value.
+         * kotlinx JSON elements become the values org.json holds for them, collections and arrays
+         * become [JSONArray], maps become [JSONObject], and strings, numbers, booleans and
+         * characters stay as they are. Returns null for any other value.
          */
         fun wrap(value: Any?): Any? = when {
             value == null -> NULL
             value is JSONObject || value is JSONArray || value === NULL -> value
+            value is JsonElement -> try {
+                value.toJSONValue()
+            } catch (e: JSONException) {
+                null
+            }
             value is Collection<*> -> JSONArray(value)
             value is Map<*, *> -> try {
                 JSONObject(value)

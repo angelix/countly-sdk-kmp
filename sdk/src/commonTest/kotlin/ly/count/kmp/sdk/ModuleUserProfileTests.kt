@@ -4,6 +4,8 @@
 // ModuleUserProfileTests.
 package ly.count.kmp.sdk
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
 import okio.FileSystem
@@ -839,6 +841,19 @@ class ModuleUserProfileTests {
 
         validateUserProfileRequest(countly, 0, 1, TestUtils.map(), TestUtils.map("a", 1))
         assertEquals(4, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
+    /** A remote config value holding an array, a kotlinx JsonArray, is saved as the array it is. */
+    @Test
+    fun setProperty_remoteConfigArray() = runCountlyTest {
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler))
+        val array = Json.parseToJsonElement("""[1, "a", true, 2.5]""").jsonArray
+
+        countly.userProfile().setProperty("array", array)
+        countly.userProfile().save()
+
+        assertEquals("""{"custom":{"array":[1,"a",true,2.5]}}""", TestUtils.getCurrentRQ(countly).single()["user_details"])
         countly.halt()
     }
 
