@@ -150,6 +150,12 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
      * enters temporary ID mode.
      */
     internal fun changeDeviceIdWithoutMergeInternal(deviceId: String) {
+        if (deviceId.isEmpty()) {
+            L.w("[ModuleDeviceId] changeDeviceIdWithoutMergeInternal, provided device ID can't be empty string")
+            healthTracker.recordLogCode("w601")
+            return
+        }
+
         if (isTemporaryIdEnabled() && deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
             // we already are in temporary mode and we want to set temporary mode
             // in this case we just ignore the request since nothing has to be done

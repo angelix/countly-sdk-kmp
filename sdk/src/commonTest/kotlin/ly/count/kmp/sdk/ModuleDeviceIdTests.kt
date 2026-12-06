@@ -125,6 +125,21 @@ class ModuleDeviceIdTests {
         countly.halt()
     }
 
+    /** An empty ID without merge is ignored with a warning and a w601, so the stored ID stays the current one. */
+    @Test
+    fun changeWithoutMerge_emptyIdIsIgnored() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = Countly().init(TestUtils.createBaseConfig(testScheduler).setLogListener(log))
+
+        countly.deviceId().changeWithoutMerge("")
+
+        validateDeviceIdDeveloperSupplied(TestUtils.commonDeviceId, countly)
+        assertEquals(TestUtils.commonDeviceId, countly.countlyStore!!.getDeviceID())
+        assertEquals(1, TestUtils.logCode(countly, "w601"))
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleDeviceId] changeDeviceIdWithoutMergeInternal, provided device ID can't be empty string"))
+        countly.halt()
+    }
+
     /** Entering temporary ID mode and leaving it with a change: queued requests get the new ID. */
     @Test
     fun temporaryIdMode_enterAndExit() = runCountlyTest {
