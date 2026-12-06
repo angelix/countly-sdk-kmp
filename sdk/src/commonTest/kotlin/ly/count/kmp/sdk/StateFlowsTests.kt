@@ -97,6 +97,23 @@ class StateFlowsTests {
         collector.cancel()
     }
 
+    /** A collector that falls behind gets the newest 64 lines it has not taken; older ones are dropped for it. */
+    @Test
+    fun logMessagesKeepsTheNewest64LinesForASlowCollector() = runCountlyTest {
+        val countly = Countly()
+        val received = mutableListOf<String>()
+        val collector = launch { countly.logMessages.collect { received += it.message } }
+        runCurrent()
+
+        for (line in 0 until 100) {
+            countly.L.i("line $line")
+        }
+        runCurrent()
+
+        assertEquals((36 until 100).map { "line $it" }, received)
+        collector.cancel()
+    }
+
     /** A late collector does not see what was logged before it subscribed. */
     @Test
     fun logMessagesDoesNotReplay() = runCountlyTest {

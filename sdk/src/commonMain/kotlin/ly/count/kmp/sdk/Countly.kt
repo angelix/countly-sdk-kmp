@@ -174,7 +174,11 @@ public class Countly internal constructor() {
     /** Whether the instance is initialised: true from the end of [init] until [halt] or [stop]. */
     public val initialized: StateFlow<Boolean> = initializedState.asStateFlow()
 
-    /** Every line the instance logs, while it is collected; nothing is replayed to a late collector. */
+    /**
+     * Every line the instance logs, while it is collected; nothing is replayed to a late collector. A collector that
+     * falls behind, as one on a busy main thread can, gets the newest 64 lines it has not taken, and the older ones are
+     * dropped for it.
+     */
     public val logMessages: SharedFlow<LogMessage> = L.messages
 
     /** The names of the features consent is given to. */

@@ -57,7 +57,7 @@ collector; a `SharedFlow` carries events as they happen and replays none to a la
 | Flow | Type | Carries |
 |---|---|---|
 | `Countly.initialized` | `StateFlow<Boolean>` | Whether the instance is initialised: true from the end of `init` until `halt` or `stop` |
-| `Countly.logMessages` | `SharedFlow<LogMessage>` | Every line the instance logs while the flow is collected, whether console logging is on or not |
+| `Countly.logMessages` | `SharedFlow<LogMessage>` | Every line the instance logs while the flow is collected, whether console logging is on or not. A collector that falls behind gets the newest 64 lines it has not taken |
 | `remoteConfig().cachedValues` | `StateFlow<Map<String, RCData>>` | The stored remote config values, published again whenever a download, a device ID change or `clearAll` changes them |
 | `remoteConfig().downloads` | `SharedFlow<RCDownloadResult>` | The result of every finished download |
 | `deviceId().state` | `StateFlow<DeviceIdState>` | The device ID and its type |
