@@ -3,6 +3,7 @@
 package ly.count.kmp.sample
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,7 +51,9 @@ class SampleController(
 
     init {
         //one collection for the controller's life: a halt keeps the shared instance and its log
-        scope.launch { countly.logMessages.collect(log::append) }
+        //unconfined, so it collects from construction on and appends each line on the thread that logs it: the SDK
+        //keeps no lines from before a collector and drops lines a collector waiting for a busy thread falls behind on
+        scope.launch(Dispatchers.Unconfined) { countly.logMessages.collect(log::append) }
     }
 
     /** Initialises the SDK with [settings], unless it is running already or the settings can not start it. */
@@ -75,6 +78,8 @@ class SampleController(
         config.crashes.enableCrashReporting()
         config.apm.enableAppStartTimeTracking()
         platformSetup(config)
+        //init turns console logging on when the config asks, but never off, and a halt leaves it as it was
+        countly.setLoggingEnabled(settings.loggingEnabled)
         try {
             countly.init(config)
             note("Started the SDK for ${settings.serverUrl.trim()}.")

@@ -6,12 +6,16 @@ package ly.count.kmp.sample
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import ly.count.kmp.sdk.Countly
 import ly.count.kmp.sdk.DeviceIdType
 import ly.count.kmp.sdk.setStorageDirectory
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.PrintStream
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +25,12 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SampleControllerTest {
-    private val storage: File = Files.createTempDirectory("sample-controller").toFile()
+    //each test's own directory, under the build directory, which a clean removes; no test deletes it, as the SDK
+    //may still be writing its last changes to it in the background after the halt
+    private val storage: File = Files.createTempDirectory(
+        Files.createDirectories(Path.of("build", "tmp", "sampleControllerTest")),
+        "sample-controller",
+    ).toFile()
     private val settings = SampleSettings(
         serverUrl = "http://localhost:1",
         appKey = "sample-test-key",
@@ -33,10 +42,11 @@ class SampleControllerTest {
     @AfterTest
     fun tearDown() {
         Countly.sharedInstance().halt()
-        storage.deleteRecursively()
     }
 
-    private fun lastLine(controller: SampleController): String = controller.log.lines.value.last().message
+    //the SDK's background work may log after the sample's last note
+    private fun lastNote(controller: SampleController): String =
+        controller.log.lines.value.last { it.message.startsWith("[Sample]") }.message
 
     @Test
     fun actionBeforeStart_isRefusedWithALogLine() = runTest(UnconfinedTestDispatcher()) {
@@ -44,7 +54,7 @@ class SampleControllerTest {
 
         controller.recordEvent("purchase", "")
 
-        assertTrue(lastLine(controller).contains("Start the SDK first"))
+        assertTrue(lastNote(controller).contains("Start the SDK first"))
     }
 
     @Test
@@ -64,7 +74,7 @@ class SampleControllerTest {
         controller.start(settings.copy(appKey = ""))
 
         assertFalse(controller.running.value)
-        assertTrue(lastLine(controller).contains("The app key is empty."))
+        assertTrue(lastNote(controller).contains("The app key is empty."))
     }
 
     @Test
@@ -85,7 +95,7 @@ class SampleControllerTest {
         controller.start(settings)
 
         assertTrue(controller.running.value)
-        assertTrue(lastLine(controller).contains("already running"))
+        assertTrue(lastNote(controller).contains("already running"))
     }
 
     @Test
@@ -110,7 +120,7 @@ class SampleControllerTest {
 
         controller.runEveryAction()
 
-        assertTrue(lastLine(controller).contains("Start the SDK first"))
+        assertTrue(lastNote(controller).contains("Start the SDK first"))
     }
 
     @Test
@@ -133,7 +143,8 @@ class SampleControllerTest {
     @Test
     fun launch_withAutorun_savesTheSettingsAndStarts() = runTest(UnconfinedTestDispatcher()) {
         val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
-        val store = SettingsStore(MapSettings())
+        //saved with console logging off: the first launch's default turns it on
+        val store = SettingsStore(MapSettings()).apply { save(settings.copy(serverUrl = "http://localhost:2")) }
 
         controller.launch(LaunchOptions(serverUrl = "http://localhost:1", appKey = "launch-key", autorun = true), store)
 
@@ -165,5 +176,85 @@ class SampleControllerTest {
         controller.giveAllConsent()
 
         assertEquals(true, controller.consents.value[Countly.CountlyFeatureNames.events])
+    }
+
+    @Test
+    fun start_withConsoleLoggingOff_turnsOffAnEarlierStartsConsoleLogging() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        val console = captureConsole {
+            controller.start(settings.copy(loggingEnabled = true))
+            controller.halt()
+            controller.start(settings.copy(loggingEnabled = false))
+        }
+
+        assertTrue(console.contains(INIT_LINE), "the first start logs to the console")
+        assertFalse(Countly.sharedInstance().isLoggingEnabled())
+    }
+
+    /** Runs [block] with the console's output and error streams going to a string, and returns that string. */
+    private fun captureConsole(block: () -> Unit): String {
+        val captured = ByteArrayOutputStream()
+        val stream = PrintStream(captured, true, Charsets.UTF_8)
+        val out = System.out
+        val err = System.err
+        System.setOut(stream)
+        System.setErr(stream)
+        try {
+            block()
+        } finally {
+            System.setOut(out)
+            System.setErr(err)
+        }
+        return captured.toString(Charsets.UTF_8)
+    }
+
+    // The tests below run the controller's scope on a dispatcher that runs a coroutine only when the test calls
+    // runCurrent, as a screen's main thread runs one only once it has handled a click.
+
+    @Test
+    fun log_keepsTheSdkLinesOfAStartMadeAtOnce() = runTest {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.start(settings)
+        runCurrent()
+
+        assertTrue(controller.log.lines.value.any { it.message.contains(INIT_LINE) })
+    }
+
+    @Test
+    fun log_keepsEveryLineOfALongBurst() = runTest {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        runCurrent()
+
+        controller.start(settings)
+        controller.runEveryAction()
+        runCurrent()
+
+        assertTrue(controller.log.lines.value.any { it.message.contains(INIT_LINE) })
+    }
+
+    @Test
+    fun log_putsTheSampleNoteAfterTheSdkLinesOfItsAction() = runTest {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        runCurrent()
+        controller.start(settings)
+        runCurrent()
+
+        controller.recordEvent("purchase", "")
+        runCurrent()
+
+        val messages = controller.log.lines.value.map { it.message }
+        val eventLine = messages.indexOfFirst { it.contains(EVENT_LINE) }
+        val eventNote = messages.indexOfFirst { it == "[Sample] Recorded the event purchase." }
+        assertTrue(eventLine in 0 until eventNote, "event line at $eventLine, note at $eventNote in $messages")
+    }
+
+    private companion object {
+        /** A line the SDK logs on every init. */
+        const val INIT_LINE = "[Init] Initializing Countly"
+
+        /** A line the SDK logs when it records the event purchase. */
+        const val EVENT_LINE = "[ModuleEvents] recordEventInternal, key:[purchase]"
     }
 }
