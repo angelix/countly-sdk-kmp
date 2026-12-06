@@ -5,6 +5,7 @@
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.TestScope
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -15,6 +16,14 @@ class ScenarioDeviceIdInitTests {
     private val storage = InMemoryKeyValueStorage()
     private val countlyStore = CountlyStore(storage, ModuleLog())
 
+    /** The instances a test initialised; halted after it, so none stays joined to the process-wide lifecycle dispatcher. */
+    private val instances = mutableListOf<Countly>()
+
+    @AfterTest
+    fun tearDown() {
+        instances.forEach { it.halt() }
+    }
+
     /** A config without a device ID whose instance keeps its data in the test's storage. */
     private fun TestScope.config(): CountlyConfig {
         val config = TestUtils.createBaseConfig(testScheduler, deviceId = null)
@@ -23,7 +32,7 @@ class ScenarioDeviceIdInitTests {
     }
 
     /** A new instance initialised from [config]. */
-    private fun init(config: CountlyConfig): Countly = Countly().init(config)
+    private fun init(config: CountlyConfig): Countly = Countly().init(config).also { instances += it }
 
     private fun assertDeviceId(expectedId: String, expectedType: DeviceIdType, countly: Countly) {
         assertEquals(expectedId, countly.deviceId().getID())

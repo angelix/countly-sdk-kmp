@@ -150,7 +150,7 @@ class ModuleConsentTests {
      * features true, and erases the location.
      */
     @Test
-    fun initTimeSetConsentRQ() = runCountlyTest {
+    fun initTimeSetConsentRQ_2() = runCountlyTest {
         val initialConsent = arrayOf(Countly.CountlyFeatureNames.clicks, Countly.CountlyFeatureNames.push, Countly.CountlyFeatureNames.users, Countly.CountlyFeatureNames.feedback)
         val countly = initWithConsent(true, initialConsent)
 

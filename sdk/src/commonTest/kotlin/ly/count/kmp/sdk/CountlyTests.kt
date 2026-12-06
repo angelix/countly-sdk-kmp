@@ -1,6 +1,8 @@
 // Tests for the SDK instance: construction, init and its validation, a second init, halt, the registry of
-// named instances, the accessors and the logging switch. Ported from the Countly Android SDK's CountlyTests
-// (the init, halt and logging cases) and its multi-instance behavior.
+// named instances, the accessors, the logging switch, the screens it counts as they start and stop, when it moves the
+// recorded events into the request queue, and what its timer sends. Ported from the Countly Android SDK's CountlyTests
+// and its multi-instance behavior; the starts and stops come through the lifecycle dispatcher, as the platform reports
+// them, and the requests they queue are checked where upstream checks the calls made to a mocked queue.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -21,13 +23,67 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CountlyTests {
+    private val clock = TestClock(1_700_000_000_000L)
+
+    /** The instances a test joined to the lifecycle dispatcher, halted after it so that they leave the dispatcher. */
+    private val joined = mutableListOf<Countly>()
+
     @AfterTest
     fun tearDown() {
+        joined.forEach { it.halt() }
         Countly.haltAllInstances()
         Countly.listInstances().filter { it != Countly.DEFAULT_NAME }.forEach { Countly.removeInstance(it) }
+        restoreSystemTime()
     }
 
     private fun TestScope.initCountly(config: CountlyConfig = TestUtils.createBaseConfig(testScheduler)): Countly = Countly().init(config)
+
+    /** An instance from [config] joined to the lifecycle dispatcher, as one whose platform reports the lifecycle. */
+    private fun TestScope.joinedCountly(config: CountlyConfig = TestUtils.createBaseConfig(testScheduler)): Countly {
+        val countly = initCountly(config)
+        //where the platform reports the lifecycle by itself, init joined the instance already; joining again changes nothing
+        CountlyLifecycleDispatcher.register(countly)
+        joined += countly
+        return countly
+    }
+
+    /**
+     * Starts and stops screens through the lifecycle dispatcher, as the platform reports them. The dispatcher's screen
+     * count is process-wide, so [close] stops the screens left started.
+     */
+    private class Screens : AutoCloseable {
+        private var started = 0
+
+        fun start() {
+            started++
+            CountlyLifecycleDispatcher.screenStarted(null)
+        }
+
+        fun stop() {
+            started--
+            CountlyLifecycleDispatcher.screenStopped(null)
+        }
+
+        override fun close() {
+            repeat(started) { stop() }
+        }
+    }
+
+    /**
+     * Puts [count] events straight into [countly]'s event queue, as recording them would without moving them on. More than
+     * ten within one millisecond get timestamps out of order (TimeUniquesEnsurer), so a request may list them reordered.
+     */
+    private fun queueEvents(countly: Countly, count: Int) {
+        repeat(count) { index ->
+            countly.countlyStore!!.addEvent(Event().apply { key = "queued_$index"; this.count = 1; timestamp = UtilsTime.currentTimestampMs() })
+        }
+    }
+
+    /** The keys of the events in [request], in order. */
+    private fun eventKeys(request: Map<String, String>): List<String> {
+        val events = ly.count.kmp.sdk.internal.json.JSONArray(request.getValue("events"))
+        return (0 until events.length()).map { events.getJSONObject(it).getString("key") }
+    }
 
     @Test
     fun testConstructor() {
@@ -503,5 +559,235 @@ class CountlyTests {
         assertTrue(log.has(ModuleLog.LogLevel.Debug, "[addCustomNetworkRequestHeaders] Provided map was null or empty, ignoring"))
         assertEquals<Map<String, String>?>(mapOf("X-A" to "2", "X-B" to "3"), countly.requestHeaderCustomValues)
         countly.halt()
+    }
+
+    /** The first screen to start is counted, starts the session's duration and begins the automatic session. */
+    @Test
+    fun testOnStart_firstCall() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+
+            assertEquals(1, countly.getActivityCount())
+            val prevSessionDurationStartTime = countly.moduleSessions!!.prevSessionDurationStartTime
+            assertTrue(prevSessionDurationStartTime > 0)
+            assertTrue(prevSessionDurationStartTime <= UtilsTime.monotonicTimeMs())
+            assertEquals(1, TestUtils.getCurrentRQ(countly).count { "begin_session" in it })
+        }
+    }
+
+    /** A second screen is counted and changes neither the session's duration start nor the session. */
+    @Test
+    fun testOnStart_subsequentCall() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            val prevSessionDurationStartTime = countly.moduleSessions!!.prevSessionDurationStartTime
+            screens.start()
+
+            assertEquals(2, countly.getActivityCount())
+            assertEquals(prevSessionDurationStartTime, countly.moduleSessions!!.prevSessionDurationStartTime)
+            assertEquals(1, TestUtils.getCurrentRQ(countly).count { "begin_session" in it })
+        }
+    }
+
+    /** A stop with no screen started is ignored. */
+    @Test
+    fun testOnStop_unbalanced() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.stop()
+
+            assertEquals(0, countly.getActivityCount())
+            assertEquals(0, TestUtils.getCurrentRQ(countly).count { "end_session" in it })
+        }
+    }
+
+    /** The last screen to stop ends the session; with no event queued, nothing but the session goes out. */
+    @Test
+    fun testOnStop_reallyStopping_emptyEventQueue() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            screens.stop()
+
+            assertEquals(0, countly.getActivityCount())
+            assertTrue(countly.moduleSessions!!.prevSessionDurationStartTime > 0)
+            val rq = TestUtils.getCurrentRQ(countly)
+            assertEquals(1, rq.count { "end_session" in it })
+            assertEquals(0, rq.count { "events" in it })
+        }
+    }
+
+    /** The last screen to stop sends the queued events, then ends the session. */
+    @Test
+    fun testOnStop_reallyStopping_nonEmptyEventQueue() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            countly.events().recordEvent("queued")
+            screens.stop()
+
+            assertEquals(0, countly.getActivityCount())
+            val rq = TestUtils.getCurrentRQ(countly)
+            val eventsAt = rq.indexOfFirst { "events" in it && "queued" in eventKeys(it) }
+            val endAt = rq.indexOfFirst { "end_session" in it }
+            assertTrue(eventsAt in 0 until endAt, "the events go out before the session ends: $rq")
+            assertEquals(0, countly.countlyStore!!.getEventQueueSize())
+        }
+    }
+
+    /** A stop that leaves a screen started ends nothing and sends nothing. */
+    @Test
+    fun testOnStop_notStopping() = runCountlyTest {
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            screens.start()
+            val prevSessionDurationStartTime = countly.moduleSessions!!.prevSessionDurationStartTime
+            countly.events().recordEvent("queued")
+            screens.stop()
+
+            assertEquals(1, countly.getActivityCount())
+            assertEquals(prevSessionDurationStartTime, countly.moduleSessions!!.prevSessionDurationStartTime)
+            val rq = TestUtils.getCurrentRQ(countly)
+            assertEquals(0, rq.count { "end_session" in it })
+            assertEquals(0, rq.count { "events" in it })
+        }
+    }
+
+    /** An empty event queue queues no request. */
+    @Test
+    fun testSendEventsIfNeeded_emptyQueue() = runCountlyTest {
+        val countly = initCountly()
+        val queued = TestUtils.getCurrentRQ(countly)
+
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(false)
+
+        assertEquals(queued, TestUtils.getCurrentRQ(countly))
+    }
+
+    /** Fewer events than the threshold stay in the event queue. */
+    @Test
+    fun testSendEventsIfNeeded_lessThanThreshold() = runCountlyTest {
+        val countly = initCountly()
+        queueEvents(countly, 9)
+
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(false)
+
+        assertEquals(0, TestUtils.getCurrentRQ(countly).count { "events" in it })
+        assertEquals(9, countly.countlyStore!!.getEventQueueSize())
+    }
+
+    /** As many events as the threshold go out in one request. */
+    @Test
+    fun testSendEventsIfNeeded_equalToThreshold() = runCountlyTest {
+        val countly = initCountly()
+        queueEvents(countly, Countly.EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT)
+
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(false)
+
+        val eventRequests = TestUtils.getCurrentRQ(countly).filter { "events" in it }
+        assertEquals(1, eventRequests.size)
+        assertEquals(List(100) { "queued_$it" }.sorted(), eventKeys(eventRequests.single()).sorted())
+        assertEquals(0, countly.countlyStore!!.getEventQueueSize())
+    }
+
+    /** More events than the threshold all go out in one request. */
+    @Test
+    fun testSendEventsIfNeeded_moreThanThreshold() = runCountlyTest {
+        val countly = initCountly()
+        queueEvents(countly, 120)
+
+        countly.moduleRequestQueue!!.sendEventsIfNeeded(false)
+
+        val eventRequests = TestUtils.getCurrentRQ(countly).filter { "events" in it }
+        assertEquals(1, eventRequests.size)
+        assertEquals(List(120) { "queued_$it" }.sorted(), eventKeys(eventRequests.single()).sorted())
+        assertEquals(0, countly.countlyStore!!.getEventQueueSize())
+    }
+
+    /** Without a session the timer still has the queue send what it holds. */
+    @Test
+    fun testOnTimer_noActiveSession() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val countly = initCountly(TestUtils.createBaseConfig(testScheduler, server))
+        runCurrent()
+        countly.countlyStore!!.addRequest("timer_probe=1", false)
+
+        countly.onTimer()
+        runCurrent()
+
+        assertEquals(listOf("1"), server.received.mapNotNull { it.params["timer_probe"] })
+        assertTrue(countly.countlyStore!!.getRequests().isEmpty())
+    }
+
+    /** In a session the timer sends the time since the last update; with no event queued, nothing more. */
+    @Test
+    fun testOnTimer_activeSession_emptyEventQueue() = runCountlyTest {
+        clock.install()
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            clock.advanceBy(2000)
+
+            countly.onTimer()
+
+            val rq = TestUtils.getCurrentRQ(countly)
+            assertEquals(listOf("2"), rq.mapNotNull { it["session_duration"] })
+            assertEquals(0, rq.count { "events" in it })
+        }
+    }
+
+    /** In a session the timer sends the queued events and the time since the last update. */
+    @Test
+    fun testOnTimer_activeSession_nonEmptyEventQueue() = runCountlyTest {
+        clock.install()
+        val countly = joinedCountly()
+        Screens().use { screens ->
+            screens.start()
+            countly.events().recordEvent("queued")
+            clock.advanceBy(2000)
+
+            countly.onTimer()
+
+            val rq = TestUtils.getCurrentRQ(countly)
+            assertEquals(listOf("2"), rq.mapNotNull { it["session_duration"] })
+            assertEquals(listOf(listOf("queued")), rq.filter { "events" in it }.map(::eventKeys))
+        }
+    }
+
+    /** With session updates turned off, the timer sends no update; with no event queued, nothing at all. */
+    @Test
+    fun testOnTimer_activeSession_emptyEventQueue_sessionTimeUpdatesDisabled() = runCountlyTest {
+        clock.install()
+        val countly = joinedCountly(TestUtils.createBaseConfig(testScheduler).setDisableUpdateSessionRequests(true))
+        Screens().use { screens ->
+            screens.start()
+            val queued = TestUtils.getCurrentRQ(countly)
+            clock.advanceBy(2000)
+
+            countly.onTimer()
+
+            assertEquals(queued, TestUtils.getCurrentRQ(countly))
+        }
+    }
+
+    /** With session updates turned off, the timer still sends the queued events. */
+    @Test
+    fun testOnTimer_activeSession_nonEmptyEventQueue_sessionTimeUpdatesDisabled() = runCountlyTest {
+        clock.install()
+        val countly = joinedCountly(TestUtils.createBaseConfig(testScheduler).setDisableUpdateSessionRequests(true))
+        Screens().use { screens ->
+            screens.start()
+            countly.events().recordEvent("queued")
+            clock.advanceBy(2000)
+
+            countly.onTimer()
+
+            val rq = TestUtils.getCurrentRQ(countly)
+            assertEquals(0, rq.count { "session_duration" in it })
+            assertEquals(listOf(listOf("queued")), rq.filter { "events" in it }.map(::eventKeys))
+        }
     }
 }
