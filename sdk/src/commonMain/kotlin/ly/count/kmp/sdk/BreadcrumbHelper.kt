@@ -2,7 +2,12 @@
 // size limit, the oldest dropped once there are as many as the breadcrumb limit allows.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+
 internal class BreadcrumbHelper(private val L: ModuleLog) {
+    //a crash report copies the breadcrumbs on the crashing thread, while the app may be adding one on another
+    private val lock = SynchronizedObject()
     private val logs = ArrayDeque<String>()
 
     /**
@@ -17,18 +22,26 @@ internal class BreadcrumbHelper(private val L: ModuleLog) {
 
         val truncatedBreadcrumb = UtilsInternalLimits.truncateValueSize(breadcrumb, valueSize, L, "[BreadcrumbHelper] addBreadcrumb")
 
-        //a limit lowered since the last breadcrumb drops every oldest one beyond it
-        while (logs.size >= maxBreadcrumbs) {
-            L.d("[BreadcrumbHelper] addBreadcrumb, Breadcrumb amount limit exceeded, deleting the oldest one")
-            logs.removeFirst()
+        var dropped = 0
+        synchronized(lock) {
+            //a limit lowered since the last breadcrumb drops every oldest one beyond it
+            while (logs.size >= maxBreadcrumbs) {
+                logs.removeFirst()
+                dropped++
+            }
+            logs.addLast(truncatedBreadcrumb)
         }
-        logs.addLast(truncatedBreadcrumb)
+        repeat(dropped) {
+            L.d("[BreadcrumbHelper] addBreadcrumb, Breadcrumb amount limit exceeded, deleting the oldest one")
+        }
     }
 
-    /** The breadcrumbs, oldest first. */
-    fun getBreadcrumbs(): List<String> = logs
+    /** A copy of the breadcrumbs, oldest first. */
+    fun getBreadcrumbs(): List<String> = synchronized(lock) { logs.toList() }
 
     fun clearBreadcrumbs() {
-        logs.clear()
+        synchronized(lock) {
+            logs.clear()
+        }
     }
 }

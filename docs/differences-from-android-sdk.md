@@ -83,6 +83,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **View tracking turned off by the behavior settings.** A view stopped while it is off ends without an event. The
   Android SDK keeps that view open, and a later stop, once view tracking is back on, reports a duration that includes
   the time in between.
+- **Breadcrumbs of an uncaught exception.** The report copies them whole while the app adds a breadcrumb on another
+  thread. The Android SDK copies the live list, which can fail and lose the report of the crash.
 - **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
   per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
