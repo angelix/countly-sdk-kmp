@@ -65,7 +65,8 @@ Countly.sharedInstance().init(config)
 ## What the SDK does on the JVM
 
 - **Storage**: each SDK instance keeps its data in a properties file of its own in the storage directory.
-- **Exit**: on its first init the SDK registers a shutdown hook. When the JVM exits, the hook writes what the SDK holds
+- **Exit**: the SDK's threads do not keep the JVM running, so it exits when the app's own threads end, without a
+  `halt`. On its first init the SDK registers a shutdown hook. When the JVM exits, the hook writes what the SDK holds
   in memory to its files. It sends nothing: requests still queued are sent after the app's next init. The exit waits
   at most 3 seconds for the files, so an exit called from one of the SDK's callbacks still ends the JVM.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports uncaught exceptions through the default

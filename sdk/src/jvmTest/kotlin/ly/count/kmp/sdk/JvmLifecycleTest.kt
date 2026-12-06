@@ -1,6 +1,6 @@
 // Tests for the lifecycle on the JVM, where nothing reports the app's lifecycle by itself: the app tells the SDK it
-// came to or left the foreground with onStart and onStop, and a shutdown hook writes what the SDK holds only in
-// memory to its files when the JVM exits.
+// came to or left the foreground with onStart and onStop, a shutdown hook writes what the SDK holds only in memory to
+// its files when the JVM exits, and the SDK's threads leave the JVM to exit when the app's main returns.
 package ly.count.kmp.sdk
 
 import java.io.File
@@ -143,6 +143,14 @@ class JvmLifecycleTest {
         val output = runInOwnJvm(ShutdownScenarios.EXIT_FROM_LOG_LISTENER)
 
         assertEquals("exiting", output.trim())
+    }
+
+    /** The JVM exits when the app's main returns, though the SDK sent a request and was not halted. */
+    @Test
+    fun mainReturningAfterARequest_endsTheJvm() {
+        val output = runInOwnJvm(ShutdownScenarios.MAIN_RETURNS_AFTER_A_REQUEST)
+
+        assertEquals("sent", output.trim())
     }
 
     /** Runs [scenario] of [ShutdownScenarios] in a JVM of its own and returns what it printed; fails when it does not exit. */
