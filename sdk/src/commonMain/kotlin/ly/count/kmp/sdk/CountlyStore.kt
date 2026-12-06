@@ -131,8 +131,7 @@ internal class CountlyStore(
     private fun storageWriteRequestQueue(requestQueue: String, writeInSync: Boolean) = timed("CountlyStore_storageWriteRequestQueue") {
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
-                esCache[REQUEST_PREFERENCE] = requestQueue
-                shared.esDirtyFlag = true
+                writeCache(REQUEST_PREFERENCE, requestQueue)
                 //a synchronous write is a fatal crash report, and nothing persists the cache once the process ends
                 if (writeInSync) {
                     esWriteCacheToStorage(null)
@@ -152,8 +151,7 @@ internal class CountlyStore(
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
                 L.v("[CountlyStore] Writing EQ to cache")
-                esCache[EVENTS_PREFERENCE] = eventQueue
-                shared.esDirtyFlag = true
+                writeCache(EVENTS_PREFERENCE, eventQueue)
             } else {
                 L.v("[CountlyStore] Writing EQ to preferences")
                 writeStorage { putString(EVENTS_PREFERENCE, eventQueue) }
@@ -163,7 +161,7 @@ internal class CountlyStore(
 
     override fun esWriteCacheToStorage(callback: ExplicitStorageCallback?) {
         synchronized(lock) {
-            L.v("[CountlyStore] Trying to write ES cache to storage[$explicitStorageModeEnabled], is dirty flag:[$shared.esDirtyFlag]")
+            L.v("[CountlyStore] Trying to write ES cache to storage[$explicitStorageModeEnabled], is dirty flag:[${shared.esDirtyFlag}]")
             if (!explicitStorageModeEnabled) {
                 return
             }
@@ -511,6 +509,19 @@ internal class CountlyStore(
         }
     }
 
+    /**
+     * Puts [value] under [key] in the explicit storage cache, which the stores over the same storage share, unless
+     * [erase] emptied the storage.
+     */
+    private fun writeCache(key: String, value: String) {
+        synchronized(lock) {
+            if (!erased) {
+                esCache[key] = value
+                shared.esDirtyFlag = true
+            }
+        }
+    }
+
     override fun getDeviceID(): String? = storage.getString(PREFERENCE_KEY_ID_ID)
 
     override fun getDeviceIDType(): String? = storage.getString(PREFERENCE_KEY_ID_TYPE)
@@ -549,8 +560,7 @@ internal class CountlyStore(
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
                 L.v("[CountlyStore] Writing health check state to cache")
-                esCache[PREFERENCE_HEALTH_CHECK_STATE] = counterState
-                shared.esDirtyFlag = true
+                writeCache(PREFERENCE_HEALTH_CHECK_STATE, counterState)
             } else {
                 L.v("[CountlyStore] Writing health check state to preferences")
                 writeStorage { putString(PREFERENCE_HEALTH_CHECK_STATE, counterState) }

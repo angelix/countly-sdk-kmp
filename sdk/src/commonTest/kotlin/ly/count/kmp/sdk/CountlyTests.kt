@@ -411,6 +411,36 @@ class CountlyTests {
     }
 
     /**
+     * In explicit storage mode, a request on its way at a halt that fails afterwards leaves no health check counters
+     * in the cache the next init over the same storage reads.
+     */
+    @Test
+    fun testHalt_explicitStorageModeRequestFailingAfterwardsLeavesNoHealthCounters() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.route = { request ->
+            if (request.params["n"] == "on_its_way") {
+                gate.await()
+                respond("", HttpStatusCode.InternalServerError)
+            } else {
+                null
+            }
+        }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.halt()
+        gate.complete(Unit)
+        runCurrent()
+        countly.init(config)
+
+        assertFalse(countly.countlyStore!!.getHealthCheckCounterState().contains("RStatC"), countly.countlyStore!!.getHealthCheckCounterState())
+        countly.halt()
+    }
+
+    /**
      * In explicit storage mode, a request on its way at a stop is sent once: the next init over the same storage does
      * not send it again after the stopped instance's processor sent it.
      */

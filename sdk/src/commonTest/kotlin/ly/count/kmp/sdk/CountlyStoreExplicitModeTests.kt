@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CountlyStoreExplicitModeTests {
     private lateinit var storage: InMemoryKeyValueStorage
@@ -264,5 +265,17 @@ class CountlyStoreExplicitModeTests {
         assertEquals(0, store.getEvents().size)
         assertEquals(2, store.getRequests().size)
         countly.halt()
+    }
+
+    /** The write of the cache logs whether the cache holds changes. */
+    @Test
+    fun writingTheCache_logsWhetherItHoldsChanges() {
+        val log = LogRecorder()
+        val storeExplicit = CountlyStore(storage, ModuleLog().apply { SetListener(log) }, true)
+        storeExplicit.addRequest("a", false)
+
+        storeExplicit.esWriteCacheToStorage(null)
+
+        assertTrue(log.has(ModuleLog.LogLevel.Verbose, "[CountlyStore] Trying to write ES cache to storage[true], is dirty flag:[true]"), log.lines.toString())
     }
 }
