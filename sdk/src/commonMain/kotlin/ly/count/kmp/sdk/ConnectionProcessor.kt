@@ -234,7 +234,7 @@ internal class ConnectionProcessor(
      * [requestData] decoded, then the checksum of the decoded data and the salt.
      */
     private fun multipartBody(requestData: String): OutgoingContent {
-        val boundary = UtilsTime.currentTimestampMs().toString(16) // Just generate some unique random value as the boundary
+        val boundary = UtilsTime.wallClockMs().toString(16) // Just generate some unique random value as the boundary
         val form = Buffer()
         for (param in requestData.split("&")) {
             if (param.isEmpty()) {

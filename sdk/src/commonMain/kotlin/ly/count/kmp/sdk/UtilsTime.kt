@@ -48,10 +48,16 @@ internal object UtilsTime {
     fun getCurrentInstant(): Instant = Instant.get(currentTimestampMs())
 
     /**
-     * The current time in milliseconds. It is later than the value returned before, even when the
-     * clock has not moved since the previous call, unless the clock went back.
+     * The current time in milliseconds, for stamping an event or a request. It is later than the value
+     * returned before, even when the clock has not moved since the previous call, unless the clock went back.
      */
-    fun currentTimestampMs(): Long = timeGenerator.uniqueTimestamp(clock.now().toEpochMilliseconds())
+    fun currentTimestampMs(): Long = timeGenerator.uniqueTimestamp(::wallClockMs)
+
+    /**
+     * The clock's reading in milliseconds, for telling how long ago something was. It draws no timestamp, so
+     * however often it is read, it moves the timestamps of events and requests no further ahead of the clock.
+     */
+    fun wallClockMs(): Long = clock.now().toEpochMilliseconds()
 
     /** Monotonic time in nanoseconds, for measuring how long an operation takes. */
     fun getNanoTime(): Long = monotonicClock.elapsedNanos()
@@ -67,14 +73,14 @@ internal object UtilsTime {
     fun monotonicTimeSeconds(): Long = monotonicTimeMs() / 1000L
 
     /** The current time in whole seconds. */
-    fun currentTimestampSeconds(): Int = (clock.now().toEpochMilliseconds() / 1000L).toInt()
+    fun currentTimestampSeconds(): Int = (wallClockMs() / 1000L).toInt()
 
     /**
      * The offset from UTC in minutes at [timestampMs] in the zone named [zoneId], or in the device's
      * time zone when it is null.
      */
     fun timezoneOffsetMinutes(
-        timestampMs: Long = clock.now().toEpochMilliseconds(),
+        timestampMs: Long = wallClockMs(),
         zoneId: String? = null,
     ): Int = utcOffsetMinutes(timestampMs, zoneId)
 
@@ -82,13 +88,16 @@ internal object UtilsTime {
      * Hands out millisecond timestamps, each a millisecond after the one before when the clock has
      * not moved past it, so a burst within one millisecond keeps its order. When the clock reads less
      * than it did at the previous call, it went back, and the timestamps follow it from its value.
+     * The clock is read under the lock a timestamp is drawn under, so the readings are drawn in the order
+     * they were taken, and a thread held up with its reading is not taken for the clock going back.
      */
     internal class TimeUniquesEnsurer : SynchronizedObject() {
         //the clock's previous reading, and the previous timestamp, which a burst moves ahead of it
         private var lastClockMs = Long.MIN_VALUE
         private var lastTsMs = Long.MIN_VALUE
 
-        fun uniqueTimestamp(clockMs: Long): Long = synchronized(this) {
+        fun uniqueTimestamp(readClockMs: () -> Long): Long = synchronized(this) {
+            val clockMs = readClockMs()
             // change time back case
             val ms = if (clockMs < lastClockMs) clockMs else maxOf(clockMs, lastTsMs + 1)
             lastClockMs = clockMs

@@ -53,7 +53,7 @@ internal object Utils {
         }
 
         // calculate the threshold timestamp by subtracting dropAgeHours from the current time
-        val thresholdTimestampMs = UtilsTime.currentTimestampMs() - dropAgeHours * 3_600_000L // 1 hour = 3600000 milliseconds
+        val thresholdTimestampMs = UtilsTime.wallClockMs() - dropAgeHours * 3_600_000L // 1 hour = 3600000 milliseconds
 
         // check if the request's timestamp is older than the threshold
         val result = requestTimestampMs < thresholdTimestampMs

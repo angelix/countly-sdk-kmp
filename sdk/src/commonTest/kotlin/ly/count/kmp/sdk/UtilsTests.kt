@@ -70,6 +70,17 @@ class UtilsTests {
         assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", 1, "Test", log))
     }
 
+    /** Checking the age of requests draws no timestamp, so however many are checked, the next timestamp is the next one. */
+    @Test
+    fun isRequestTooOld_drawsNoTimestamp() {
+        TestClock(1_692_963_331_000L).install()
+        val before = UtilsTime.currentTimestampMs()
+
+        repeat(1_000) { Utils.isRequestTooOld("request&timestamp=1692963331000", 1, "Test", log) }
+
+        assertEquals(before + 1, UtilsTime.currentTimestampMs())
+    }
+
     /** Verifying if the isRequestTooOld works correctly if a request does not have a timestamp. */
     @Test
     fun isRequestTooOld_noTimestampInRequest() {

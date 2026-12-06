@@ -77,27 +77,27 @@ class UtilsTimeTests {
     @Test
     fun uniqueTimestampsStepPastRepeatedClockValues() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
-        assertEquals(listOf(1_000L, 1_001L, 1_002L), List(3) { ensurer.uniqueTimestamp(1_000L) })
-        assertEquals(1_010L, ensurer.uniqueTimestamp(1_010L))
+        assertEquals(listOf(1_000L, 1_001L, 1_002L), List(3) { ensurer.uniqueTimestamp { 1_000L } })
+        assertEquals(1_010L, ensurer.uniqueTimestamp { 1_010L })
     }
 
     @Test
     fun uniqueTimestampsFollowClockGoingBack() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
-        repeat(3) { ensurer.uniqueTimestamp(5_000L) }
-        assertEquals(1_000L, ensurer.uniqueTimestamp(1_000L))
-        assertEquals(1_001L, ensurer.uniqueTimestamp(1_000L))
+        repeat(3) { ensurer.uniqueTimestamp { 5_000L } }
+        assertEquals(1_000L, ensurer.uniqueTimestamp { 1_000L })
+        assertEquals(1_001L, ensurer.uniqueTimestamp { 1_000L })
         // the values from before the clock went back are forgotten
-        assertEquals(5_000L, ensurer.uniqueTimestamp(5_000L))
+        assertEquals(5_000L, ensurer.uniqueTimestamp { 5_000L })
     }
 
     /** The clock going back is noticed at its first reading below the one before, however few timestamps were drawn. */
     @Test
     fun uniqueTimestampsNoticeTheClockGoingBackAtOnce() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
-        repeat(2) { ensurer.uniqueTimestamp(5_000L) }
-        assertEquals(1_000L, ensurer.uniqueTimestamp(1_000L))
-        assertEquals(5_000L, ensurer.uniqueTimestamp(5_000L))
+        repeat(2) { ensurer.uniqueTimestamp { 5_000L } }
+        assertEquals(1_000L, ensurer.uniqueTimestamp { 1_000L })
+        assertEquals(5_000L, ensurer.uniqueTimestamp { 5_000L })
     }
 
     /**
@@ -107,7 +107,7 @@ class UtilsTimeTests {
     @Test
     fun uniqueTimestamps_aLongBurstStaysInOrder() {
         val ensurer = UtilsTime.TimeUniquesEnsurer()
-        val drawn = List(12) { ensurer.uniqueTimestamp(1_000L) }
+        val drawn = List(12) { ensurer.uniqueTimestamp { 1_000L } }
         assertEquals((1_000L..1_011L).toList(), drawn)
     }
 

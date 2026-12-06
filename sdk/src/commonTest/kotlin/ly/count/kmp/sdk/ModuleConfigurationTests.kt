@@ -1129,6 +1129,47 @@ class ModuleConfigurationTests {
         countly.halt()
     }
 
+    /**
+     * Whether the update interval has passed goes by the clock. The timestamps of a burst within one millisecond run
+     * ahead of the clock, and the time of a fetch is not one of them.
+     */
+    @Test
+    fun firstScreenStart_afterTheIntervalOnTheClock_fetchesTheSettingsAfterABurstOfTimestamps() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        answerSettings(null)
+        val config = config()
+        val countly = Countly().init(config)
+        CountlyLifecycleDispatcher.register(countly)
+        runCurrent()
+        repeat(MINUTE_MS.toInt()) { UtilsTime.currentTimestampMs() }
+        fetchSettings(countly, config)
+        assertEquals(2, settingsRequests().size)
+
+        clock.advanceBy(4 * HOUR_MS + 1)
+        CountlyLifecycleDispatcher.screenStarted(null)
+        runCurrent()
+
+        assertEquals(3, settingsRequests().size)
+        CountlyLifecycleDispatcher.screenStopped(null)
+        countly.halt()
+    }
+
+    /** Checking whether a settings fetch is due draws no timestamp. */
+    @Test
+    fun settingsFetchDueCheck_drawsNoTimestamp() = runCountlyTest {
+        TestClock(1_000_000_000L).install()
+        answerSettings(null)
+        val countly = Countly().init(config())
+        runCurrent()
+        val before = UtilsTime.currentTimestampMs()
+
+        repeat(100) { countly.moduleConfiguration!!.fetchIfTimeIsUpForFetchingServerConfig() }
+
+        assertEquals(before + 1, UtilsTime.currentTimestampMs())
+        assertEquals(1, settingsRequests().size)
+        countly.halt()
+    }
+
     /** Networking turned off by the settings does not stop the settings requests, so the server can turn it on again. */
     @Test
     fun networkingDisabled_settingsAreStillFetched() = runCountlyTest {

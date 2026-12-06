@@ -501,6 +501,25 @@ class ConnectionProcessorTests {
         }
     }
 
+    /** The boundary of a multipart form is read off the clock and draws no timestamp. */
+    @Test
+    fun picturePath_multipartBoundaryDrawsNoTimestamp() = runTest {
+        val picture = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "countly-test-${Uuid.random()}.png"
+        FileSystem.SYSTEM.write(picture) { write(byteArrayOf(1, 2, 3)) }
+        try {
+            TestClock(1_700_000_000_000L).install()
+            store.addRequest("app_key=k&picturePath=" + UtilsNetworking.urlEncodeString(picture.toString()), false)
+            val before = UtilsTime.currentTimestampMs()
+
+            processor().run()
+
+            assertEquals(1, server.received.single().files.size)
+            assertEquals(before + 1, UtilsTime.currentTimestampMs())
+        } finally {
+            FileSystem.SYSTEM.delete(picture)
+        }
+    }
+
     /** A picture that can not be read is left out, so the rest of the request still reaches the server. */
     @Test
     fun picturePath_unreadableFile_isLeftOut() = runTest {

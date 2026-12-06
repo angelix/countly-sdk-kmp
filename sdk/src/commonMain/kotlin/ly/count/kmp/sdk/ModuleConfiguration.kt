@@ -556,7 +556,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             return
         }
 
-        lastServerConfigFetchTimestamp = UtilsTime.currentTimestampMs()
+        lastServerConfigFetchTimestamp = UtilsTime.wallClockMs()
         val requestData = requestQueueProvider.prepareServerConfigRequest() + (if (requestCompressionEnabled) requestKeyGzip else "")
         val cp = requestQueueProvider.createConnectionProcessor()
         val fetchStartNs = UtilsTime.getNanoTime()
@@ -793,7 +793,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         }
 
         if (lastServerConfigFetchTimestamp > 0) {
-            val currentTime = UtilsTime.currentTimestampMs()
+            val currentTime = UtilsTime.wallClockMs()
             val timePassed = currentTime - lastServerConfigFetchTimestamp
 
             if (timePassed > currentServerConfigUpdateInterval.toLong() * 60 * 60 * 1000) {

@@ -108,7 +108,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **A lowered breadcrumb limit.** The next breadcrumb drops every oldest one beyond the limit. The Android SDK drops one
   per breadcrumb, so it holds more than the limit in memory, though a crash report still carries no more.
 - **Events recorded within one millisecond.** Each gets a timestamp after the one before, however many there are, so
-  they keep their order. The Android SDK remembers its last ten timestamps, and the twelfth in one millisecond gets the
+  they keep their order, and the timestamps of a burst run ahead of the clock by a millisecond an event until the
+  clock passes them. The Android SDK remembers its last ten timestamps, and the twelfth in one millisecond gets the
   first one's again, so the event queue, which it sorts by timestamp, reorders them.
 - **Gathered log lines that are long.** A batch is complete at the batch size or at 64 KiB of messages, whichever
   comes first, so long lines go out before the buffer's 128 KiB ceiling drops them. The Android SDK completes a batch
