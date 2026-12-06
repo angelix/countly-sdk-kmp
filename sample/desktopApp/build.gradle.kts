@@ -29,7 +29,8 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "ly.count.kmp.sample.desktop.MainKt"
-        // Skia's native library loads through System.load, which newer JDKs allow only when asked.
+        // Skia's native library loads through System.load, which from JDK 24 on (JEP 472) prints a warning unless
+        // native access is enabled for the caller.
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
     }
 }
