@@ -997,6 +997,25 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * An answer that arrives after halt, which cleared what the instance stored, is not applied and stores nothing, so
+     * the next init starts without it.
+     */
+    @Test
+    fun answerAfterHalt_isNotAppliedOrStored() = runCountlyTest {
+        val release = CompletableDeferred<Unit>()
+        server().onRequest = { if (it.params["method"] == "sc") release.await() }
+        answerSettings(ServerConfigBuilder().defaults().requestQueueSize(1500).build())
+        val countly = Countly().init(config())
+        runCurrent()
+
+        countly.halt()
+        release.complete(Unit)
+        runCurrent()
+
+        assertTrue(store.getServerConfig().isNullOrEmpty(), store.getServerConfig())
+    }
+
+    /**
      * A filter handed out keeps its list and its type through a later answer, which hands out a filter of its own, so
      * a thread filtering while the answer arrives never filters with the list of one and the type of the other.
      */

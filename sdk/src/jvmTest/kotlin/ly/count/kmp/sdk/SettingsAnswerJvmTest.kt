@@ -1,7 +1,8 @@
 // Tests that a behavior settings answer, which arrives on a background thread, applies as one step against the app's
 // calls on other threads: a device ID changed by the app while the answer applies does not take the log gathering
-// directive the answer carries for the device before. It runs on the JVM, where the test can change the device ID
-// from a thread of its own at a chosen point of the answer.
+// directive the answer carries for the device before, and an answer arriving while the app halts the instance is
+// neither stored nor gathered under. It runs on the JVM, where the test can call the instance from a thread of its own
+// at a chosen point of the answer.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.CompletableDeferred
@@ -13,6 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsAnswerJvmTest {
     @Test
@@ -40,5 +43,31 @@ class SettingsAnswerJvmTest {
         assertNotEquals(LogGatheringState.GATHERING, countly.moduleConfiguration!!.currentVLogGatheringState)
         assertFalse(countly.L.isGatheringLogs())
         countly.halt()
+    }
+
+    @Test
+    fun instanceHaltedWhileAnAnswerArrives_theAnswerIsNotStoredOrGathered() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/o/sdk", body = ServerConfigBuilder().defaults().logGatheringOn("gather_id", ModuleConfiguration.logGatheringAllLevels, ModuleConfiguration.logGatheringMinBatchSize).build())
+        var settingsAnswered = false
+        server.onRequest = { if (it.params["method"] == "sc") settingsAnswered = true }
+        var countly: Countly? = null
+        var halt: Thread? = null
+        val config = TestUtils.createBaseConfig(testScheduler, server).setLogListener { line, _ ->
+            //immediate requests run one at a time, so the first to finish after the settings were answered is theirs
+            if (halt == null && settingsAnswered && line.contains("[ImmediateRequestMaker] onPostExecute")) {
+                halt = thread { countly!!.halt() }
+                halt!!.join()
+            }
+        }
+
+        countly = Countly().init(config)
+        runCurrent()
+
+        assertTrue(halt != null)
+        assertNull(CountlyStore(config.storageOverride!!, ModuleLog()).getServerConfig())
+        //halt leaves the log as a fresh process has it, still undecided
+        assertEquals(LogGatheringState.UNDECIDED, countly.L.logGatheringState)
+        assertFalse(countly.L.isGatheringLogs())
     }
 }
