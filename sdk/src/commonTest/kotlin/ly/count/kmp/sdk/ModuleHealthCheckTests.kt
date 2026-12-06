@@ -484,4 +484,19 @@ class ModuleHealthCheckTests {
         assertTrue(healthChecks().last().params.containsKey("metrics"))
         withConsent.halt()
     }
+
+    /** A log code recorded while the instance is stopped is counted by the next run's health check. */
+    @Test
+    fun logCodeWhileStopped_reachesTheNextRunsHealthCheck() = runCountlyTest {
+        val config = config()
+        val countly = Countly().init(config)
+        runCurrent()
+        countly.stop()
+
+        countly.L.trackLogCode("w999")
+        countly.init(config)
+
+        assertEquals(1, healthCode(countly, "w999"))
+        countly.halt()
+    }
 }

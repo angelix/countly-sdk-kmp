@@ -55,6 +55,9 @@ internal class CountlyStore(
     /** In explicit storage mode, whether the cache holds queue changes not yet written to storage. */
     private var esDirtyFlag = false
 
+    /** Whether [erase] emptied the storage, after which this store writes nothing. */
+    private var erased = false
+
     /**
      * In explicit storage mode, the request queue, event queue and health check state by storage
      * key. A key that is missing has not been read from storage yet.
@@ -114,7 +117,7 @@ internal class CountlyStore(
                     esWriteCacheToStorage(null)
                 }
             } else {
-                storage.putString(REQUEST_PREFERENCE, requestQueue)
+                writeStorage { putString(REQUEST_PREFERENCE, requestQueue) }
                 if (writeInSync) {
                     storage.flush()
                 }
@@ -132,7 +135,7 @@ internal class CountlyStore(
                 esDirtyFlag = true
             } else {
                 L.v("[CountlyStore] Writing EQ to preferences")
-                storage.putString(EVENTS_PREFERENCE, eventQueue)
+                writeStorage { putString(EVENTS_PREFERENCE, eventQueue) }
             }
         }
     }
@@ -148,7 +151,7 @@ internal class CountlyStore(
                 for ((key, cachedValue) in esCache) {
                     //write only the values that differ from what is in persistent storage
                     if (cachedValue != (storage.getString(key) ?: "")) {
-                        storage.putString(key, cachedValue)
+                        writeStorage { putString(key, cachedValue) }
                         writePerformed = true
                     }
                 }
@@ -169,13 +172,13 @@ internal class CountlyStore(
     }
 
     override fun setServerConfig(config: String) {
-        storage.putString(PREFERENCE_SERVER_CONFIG, config)
+        writeStorage { putString(PREFERENCE_SERVER_CONFIG, config) }
     }
 
     override fun getServerConfig(): String? = storage.getString(PREFERENCE_SERVER_CONFIG)
 
     override fun setContentTriggerGaps(gaps: String) {
-        storage.putString(PREFERENCE_CONTENT_TRIGGER_GAPS, gaps)
+        writeStorage { putString(PREFERENCE_CONTENT_TRIGGER_GAPS, gaps) }
     }
 
     override fun getContentTriggerGaps(): String = storage.getString(PREFERENCE_CONTENT_TRIGGER_GAPS) ?: ""
@@ -373,19 +376,19 @@ internal class CountlyStore(
     }
 
     override fun setStarRatingPreferences(preferences: String) {
-        storage.putString(STAR_RATING_PREFERENCE, preferences)
+        writeStorage { putString(STAR_RATING_PREFERENCE, preferences) }
     }
 
     override fun getStarRatingPreferences(): String = storage.getString(STAR_RATING_PREFERENCE) ?: ""
 
     override fun setRemoteConfigValues(values: String) {
-        storage.putString(REMOTE_CONFIG_VALUES, values)
+        writeStorage { putString(REMOTE_CONFIG_VALUES, values) }
     }
 
     override fun getRemoteConfigValues(): String = storage.getString(REMOTE_CONFIG_VALUES) ?: ""
 
     override fun setCachedAdvertisingId(advertisingId: String) {
-        storage.putString(CACHED_ADVERTISING_ID, advertisingId)
+        writeStorage { putString(CACHED_ADVERTISING_ID, advertisingId) }
     }
 
     override fun getCachedAdvertisingId(): String = storage.getString(CACHED_ADVERTISING_ID) ?: ""
@@ -423,16 +426,36 @@ internal class CountlyStore(
         }
     }
 
+    /**
+     * Removes every stored value, as [clear] does, for good: this store writes nothing afterwards, so what its halted
+     * instance still finishes, such as a request already on its way, leaves nothing for the next init.
+     */
+    fun erase() {
+        synchronized(lock) {
+            clear()
+            erased = true
+        }
+    }
+
+    /** Writes to [storage] with [write], unless [erase] emptied it. */
+    private inline fun writeStorage(write: KeyValueStorage.() -> Unit) {
+        synchronized(lock) {
+            if (!erased) {
+                storage.write()
+            }
+        }
+    }
+
     override fun getDeviceID(): String? = storage.getString(PREFERENCE_KEY_ID_ID)
 
     override fun getDeviceIDType(): String? = storage.getString(PREFERENCE_KEY_ID_TYPE)
 
     override fun setDeviceID(id: String?) {
-        storage.putOrRemove(PREFERENCE_KEY_ID_ID, id)
+        writeStorage { putOrRemove(PREFERENCE_KEY_ID_ID, id) }
     }
 
     override fun setDeviceIDType(type: String?) {
-        storage.putOrRemove(PREFERENCE_KEY_ID_TYPE, type)
+        writeStorage { putOrRemove(PREFERENCE_KEY_ID_TYPE, type) }
     }
 
     private fun KeyValueStorage.putOrRemove(key: String, value: String?) {
@@ -446,7 +469,7 @@ internal class CountlyStore(
     override fun getDataSchemaVersion(): Int = storage.getString(STORAGE_SCHEMA_VERSION)?.toIntOrNull() ?: -1
 
     override fun setDataSchemaVersion(version: Int) {
-        storage.putString(STORAGE_SCHEMA_VERSION, version.toString())
+        writeStorage { putString(STORAGE_SCHEMA_VERSION, version.toString()) }
     }
 
     /**
@@ -464,7 +487,7 @@ internal class CountlyStore(
                 esCache[PREFERENCE_HEALTH_CHECK_STATE] = counterState
             } else {
                 L.v("[CountlyStore] Writing health check state to preferences")
-                storage.putString(PREFERENCE_HEALTH_CHECK_STATE, counterState)
+                writeStorage { putString(PREFERENCE_HEALTH_CHECK_STATE, counterState) }
             }
         }
     }
@@ -476,14 +499,14 @@ internal class CountlyStore(
      */
     override fun incrementAutomaticCrashCount() {
         synchronized(lock) {
-            storage.putString(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES, (readAutomaticCrashCount() + 1).toString())
+            writeStorage { putString(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES, (readAutomaticCrashCount() + 1).toString()) }
         }
     }
 
     override fun takeAutomaticCrashCount(): Int = synchronized(lock) {
         val count = readAutomaticCrashCount()
         if (count != 0) {
-            storage.remove(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES)
+            writeStorage { remove(PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES) }
         }
         count
     }

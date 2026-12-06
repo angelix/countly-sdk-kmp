@@ -5,6 +5,8 @@
 // them, and the requests they queue are checked where upstream checks the calls made to a mocked queue.
 package ly.count.kmp.sdk
 
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -381,6 +383,31 @@ class CountlyTests {
         val store = CountlyStore(config.storageOverride!!, ModuleLog())
         assertEquals(0, store.getRequests().size)
         assertNull(store.getDeviceID())
+    }
+
+    /** A request on its way at a halt that fails afterwards leaves no health check counters in the erased storage. */
+    @Test
+    fun testHalt_requestFailingAfterwardsLeavesNoHealthCounters() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.route = { request ->
+            if (request.params["n"] == "on_its_way") {
+                gate.await()
+                respond("", HttpStatusCode.InternalServerError)
+            } else {
+                null
+            }
+        }
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.halt()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals("", CountlyStore(config.storageOverride!!, ModuleLog()).getHealthCheckCounterState())
     }
 
     /** In explicit storage mode, stop writes the requests held in memory to storage, so a later init has them. */

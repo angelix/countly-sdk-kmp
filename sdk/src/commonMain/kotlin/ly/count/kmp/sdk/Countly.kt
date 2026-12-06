@@ -1104,10 +1104,12 @@ public class Countly internal constructor() {
         modules = emptyList()
 
         if (clearStore) {
-            store.clear()
+            store.erase()
         }
 
         L.haltLogGathering()
+        //the log keeps what is counted from now on for the health check of the next init
+        L.setHealthChecker(null)
 
         moduleConsent = null
         moduleDeviceId = null
