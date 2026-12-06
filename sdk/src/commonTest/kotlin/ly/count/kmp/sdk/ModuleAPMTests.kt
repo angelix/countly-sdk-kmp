@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModuleAPMTests {
@@ -91,18 +92,39 @@ class ModuleAPMTests {
     @Test
     fun customMetricFilter_invalidFields() = runCountlyTest {
         val countly = initCountly()
-        val customMetrics = LinkedHashMap<String, Int?>()
+        //a map from Java code can hold a null key, which its Kotlin type does not show
+        val javaMetrics = LinkedHashMap<String?, Int?>()
+        @Suppress("UNCHECKED_CAST")
+        val customMetrics = javaMetrics as MutableMap<String, Int?>
 
         countly.moduleAPM!!.removeReservedInvalidKeys(customMetrics)
         assertEquals(0, customMetrics.size)
 
-        customMetrics["a11"] = 2
-        customMetrics["2"] = null
-        customMetrics[""] = 44
+        javaMetrics["a11"] = 2
+        javaMetrics[null] = 1
+        javaMetrics["2"] = null
+        javaMetrics[""] = 44
+        javaMetrics[null] = null
 
         countly.moduleAPM!!.removeReservedInvalidKeys(customMetrics)
-        assertEquals(mapOf<String, Int?>("a11" to 2), customMetrics)
-        assertEquals(2, TestUtils.logCode(countly, "w700"))
+        assertEquals(mapOf<String?, Int?>("a11" to 2), javaMetrics)
+        assertEquals(3, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
+    /** A metric with a null key, as a Java app's map can hold, is dropped with a w700 and the trace sent without it. */
+    @Test
+    fun endTrace_aNullMetricKey_isDropped() = runCountlyTest {
+        val countly = initCountly()
+        val javaMetrics = linkedMapOf<String?, Int?>("frames" to 7, null to 3)
+        @Suppress("UNCHECKED_CAST")
+        val customMetrics = javaMetrics as Map<String, Int?>
+
+        countly.apm().startTrace("render")
+        countly.apm().endTrace("render", customMetrics)
+
+        validateCustomTrace(apmRequests(countly).single(), "render", 0, mapOf("frames" to 7))
+        assertEquals(1, TestUtils.logCode(countly, "w700"))
         countly.halt()
     }
 
@@ -161,6 +183,20 @@ class ModuleAPMTests {
         countly.halt()
     }
 
+    /** A custom metric key of 32 characters is kept; one of 33 is dropped with a w700. */
+    @Test
+    fun customMetricFilter_keyLengthLimit() = runCountlyTest {
+        val countly = initCountly()
+        val key32 = "k".repeat(32)
+        val customMetrics = linkedMapOf<String, Int?>(key32 to 1, "k".repeat(33) to 2)
+
+        countly.moduleAPM!!.removeReservedInvalidKeys(customMetrics)
+
+        assertEquals(linkedMapOf<String, Int?>(key32 to 1), customMetrics)
+        assertEquals(1, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
     @Test
     fun customMetricToString() = runCountlyTest {
         val countly = initCountly()
@@ -207,6 +243,20 @@ class ModuleAPMTests {
         // value 1111 has gotten by subtraction of values (8765 - 7654)
         validateNetworkTrace(apmRequests(countly).single(), "aaa", 0, 123, 0, 7654, 8765)
         assertEquals(3, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
+    /** Response codes from 100 to 599 are sent as they are; one outside them is sent as 0 with a w700. */
+    @Test
+    fun recordNetworkTrace_responseCodeBounds() = runCountlyTest {
+        val countly = initCountly()
+
+        for (code in listOf(99, 100, 599, 600)) {
+            countly.apm().recordNetworkTrace("request_$code", code, 1, 1, 1, 2)
+        }
+
+        assertEquals(listOf(0, 100, 599, 0), apmRequests(countly).map { it.getJSONObject("apm_metrics").getInt("response_code") })
+        assertEquals(2, TestUtils.logCode(countly, "w700"))
         countly.halt()
     }
 
@@ -546,6 +596,18 @@ class ModuleAPMTests {
         countly.halt()
     }
 
+    /** A trace key of 2048 characters is sent whole. */
+    @Test
+    fun traceKey_of2048Characters_isSentWhole() = runCountlyTest {
+        val countly = initCountly { sdkInternalLimits.setMaxKeyLength(5000) }
+        val key = "k".repeat(2048)
+
+        countly.apm().recordNetworkTrace(key, 200, 1, 1, 1, 2)
+
+        assertEquals(key, apmRequests(countly).single().getString("name"))
+        countly.halt()
+    }
+
     /** Removing the APM consent drops every running custom and network trace; removing another feature's does not. */
     @Test
     fun consentRemoval_dropsTheRunningTraces() = runCountlyTest {
@@ -578,6 +640,17 @@ class ModuleAPMTests {
 
         assertTrue(module.codeTraces.isEmpty())
         assertTrue(module.networkTraces.isEmpty())
+    }
+
+    /** Halt clears the module from the instance. */
+    @Test
+    fun halt_clearsTheModule() = runCountlyTest {
+        val countly = initCountly()
+
+        countly.halt()
+
+        assertNull(countly.moduleAPM)
+        assertFalse(countly.modules.any { it is ModuleAPM }, "the module list keeps the module")
     }
 
     /** The APM is reached only through an initialised instance. */

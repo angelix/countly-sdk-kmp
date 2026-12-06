@@ -262,6 +262,66 @@ class scAP_AppPerfomanceMonit {
         countly.halt()
     }
 
+    /**
+     * With the manual app loaded trigger, an init with a screen already started records no app start; setAppIsLoaded
+     * does.
+     */
+    @Test
+    fun manualAppStartTrigger_initInTheForeground_waitsForSetAppIsLoaded() = runCountlyTest {
+        val config = createAPMConfig()
+        val override = clock.nowMs - 1000
+        config.apm.enableAppStartTimeTracking().enableManualAppLoadedTrigger().setAppStartTimestampOverride(override)
+        val countly = Countly()
+        countly.seedActivityCount(1)
+        countly.init(config)
+
+        assertTrue(apmRequests(countly).isEmpty())
+
+        clock.advanceBy(500)
+        countly.apm().setAppIsLoaded()
+
+        validateDeviceTrace(apmRequests(countly).single(), "app_start", override, clock.nowMs)
+        countly.halt()
+    }
+
+    /** Without the manual app loaded trigger, setAppIsLoaded records nothing; the first screen records the app start. */
+    @Test
+    fun setAppIsLoaded_withoutTheManualTrigger_recordsNothing() = runCountlyTest {
+        val config = createAPMConfig()
+        val override = clock.nowMs - 1000
+        config.apm.enableAppStartTimeTracking().setAppStartTimestampOverride(override)
+        val countly = Countly().init(config)
+        val log = LogRecorder()
+        countly.L.SetListener(log)
+
+        countly.apm().setAppIsLoaded()
+
+        assertTrue(apmRequests(countly).isEmpty())
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[Apm] trying to record that app has finished loading without enabling manual trigger"))
+
+        clock.advanceBy(300)
+        countly.dispatchScreenStarted(act)
+
+        validateDeviceTrace(apmRequests(countly).single(), "app_start", override, clock.nowMs)
+        countly.halt()
+    }
+
+    /** An app start that ends at the moment it started is dropped with an error. */
+    @Test
+    fun appStart_ofNoDuration_isDropped() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.enableAppStartTimeTracking().setAppStartTimestampOverride(clock.nowMs)
+        val countly = Countly().init(config)
+        val log = LogRecorder()
+        countly.L.SetListener(log)
+
+        countly.dispatchScreenStarted(act)
+
+        assertTrue(apmRequests(countly).isEmpty())
+        assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleAPM] Encountered negative app start duration:[0] dropping app start duration request"))
+        countly.halt()
+    }
+
     /** An app start that would end before it started is dropped with an error, and not tried again. */
     @Test
     fun appStart_endingBeforeItsStart_isDropped() = runCountlyTest {

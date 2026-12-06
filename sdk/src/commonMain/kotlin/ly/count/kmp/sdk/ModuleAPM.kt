@@ -128,8 +128,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
     }
 
     /**
-     * Removes from [customMetrics] the keys the SDK reports itself, and the entries the server would not take: an
-     * empty key, a missing value, or a key longer than 32 characters. A key the server changes is kept with a warning.
+     * Removes from [customMetrics] the keys the SDK reports itself, and the entries the server would not take: a
+     * missing or empty key, a missing value, or a key longer than 32 characters. A key the server changes is kept
+     * with a warning.
      */
     internal fun removeReservedInvalidKeys(customMetrics: MutableMap<String, Int?>?) {
         if (customMetrics == null) {
@@ -143,10 +144,13 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
 
         val it = customMetrics.entries.iterator()
         while (it.hasNext()) {
-            val (key, value) = it.next()
+            val entry = it.next()
+            // a map from Java code can hold a null key
+            val key: String? = entry.key
+            val value = entry.value
 
             //remove invalid values
-            if (key.isEmpty() || value == null) {
+            if (key.isNullOrEmpty() || value == null) {
                 it.remove()
                 L.w("[ModuleAPM] custom metrics can't contain null or empty key/value")
                 healthTracker.recordLogCode("w700")
