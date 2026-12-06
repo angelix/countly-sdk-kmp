@@ -55,7 +55,8 @@ pinned certificates it can not read, ends the app.
   grow past the 4 MB a suite holds on devices, in a file in the app's Application Support directory, as the official
   iOS SDK does. The suites are not the official iOS SDK's, so an app moving from it starts with a new device ID unless
   it sets one. When the app runs before the device was first unlocked after a restart, the queue's file can not be read
-  yet: its requests are kept, and the ones recorded meanwhile join them once it can be.
+  yet: its requests are kept, and the ones recorded meanwhile join them once it can be. Until then the ones recorded
+  meanwhile are held in memory only, and are lost if the app ends first.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports Kotlin exceptions nothing caught and
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.

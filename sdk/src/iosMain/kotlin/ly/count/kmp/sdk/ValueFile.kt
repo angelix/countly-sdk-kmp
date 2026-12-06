@@ -160,7 +160,7 @@ internal class ValueFile(
 
                 error.value?.code == NSFileReadNoPermissionError -> {
                     if (!fileNotReadYet) {
-                        L.w("[ValueFile] The storage file [$path] may not be read yet, keeping its value until it can be")
+                        L.w("[ValueFile] The storage file [$path] may not be read yet: its value is kept, and what is set meanwhile is held in memory until it can be")
                     }
                     fileNotReadYet = true
                 }

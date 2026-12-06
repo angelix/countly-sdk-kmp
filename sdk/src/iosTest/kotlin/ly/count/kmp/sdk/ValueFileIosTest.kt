@@ -60,6 +60,7 @@ class ValueFileIosTest {
         refuseReading()
         val file = valueFile()
         assertNull(file.get())
+        assertEquals(listOf("[ValueFile] The storage file [$path] may not be read yet: its value is kept, and what is set meanwhile is held in memory until it can be"), log.messages(ModuleLog.LogLevel.Warning))
         file.set("set meanwhile")
         file.write()
         assertEquals("set meanwhile", file.get())
