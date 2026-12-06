@@ -3,6 +3,7 @@
 // stores into a temporary directory and reports to a server that is not there.
 package ly.count.kmp.sample
 
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -101,6 +102,56 @@ class SampleControllerTest {
 
         assertTrue(controller.running.value)
         assertEquals("device-8", controller.deviceIdState.value?.id)
+    }
+
+    @Test
+    fun runEveryAction_beforeStart_isRefused() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.runEveryAction()
+
+        assertTrue(lastLine(controller).contains("Start the SDK first"))
+    }
+
+    @Test
+    fun runEveryAction_runsEachFeaturesAction() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        controller.start(settings)
+
+        controller.runEveryAction()
+
+        val sampleLines = controller.log.lines.value.map { it.message }.filter { it.startsWith("[Sample]") }
+        assertEquals(emptyList(), sampleLines.filter { it.contains("Failed") || it.contains("Start the SDK first") })
+        listOf(
+            "Began a session.", "Recorded the event purchase.", "Ended the timed event level.", "Stopped the view Settings.",
+            "Recorded a handled exception.", "Saved the user profile.", "Set the location.", "Ended the trace image_processing.",
+            "Recorded a network trace for api_profile.", "Asked the server for the remote config values.",
+            "Asked the SDK to send its stored requests.",
+        ).forEach { expected -> assertTrue(sampleLines.any { it.endsWith(expected) }, "missing: $expected") }
+    }
+
+    @Test
+    fun launch_withAutorun_savesTheSettingsAndStarts() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings())
+
+        controller.launch(LaunchOptions(serverUrl = "http://localhost:1", appKey = "launch-key", autorun = true), store)
+
+        assertEquals("launch-key", store.load().appKey)
+        assertEquals("http://localhost:1", store.load().serverUrl)
+        assertTrue(controller.running.value)
+    }
+
+    @Test
+    fun launch_withoutAutorun_onlySavesTheSettings() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings())
+
+        controller.launch(LaunchOptions(serverUrl = null, appKey = "launch-key", autorun = false), store)
+
+        assertEquals("launch-key", store.load().appKey)
+        assertEquals(defaultServerUrl, store.load().serverUrl)
+        assertFalse(controller.running.value)
     }
 
     @Test

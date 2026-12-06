@@ -27,3 +27,4 @@ rootProject.name = "countly-sdk-kmp-sample"
 includeBuild("..")
 
 include(":shared")
+include(":desktopApp")

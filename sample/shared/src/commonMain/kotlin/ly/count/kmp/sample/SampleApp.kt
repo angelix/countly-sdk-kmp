@@ -94,6 +94,9 @@ private fun SetupSection(controller: SampleController, store: SettingsStore, pla
             OutlinedButton(onClick = controller::stop) { Text("Stop") }
             OutlinedButton(onClick = controller::halt) { Text("Halt and erase") }
         }
+        Actions {
+            Button(onClick = controller::runEveryAction) { Text("Run every action") }
+        }
     }
 }
 
@@ -144,9 +147,9 @@ internal fun Field(label: String, value: String, onValueChange: (String) -> Unit
     OutlinedTextField(value, onValueChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
 }
 
-/** A labelled switch. */
+/** A labelled switch, for the platform controls too. */
 @Composable
-internal fun Toggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun Toggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label)
         Switch(checked, onCheckedChange)

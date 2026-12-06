@@ -83,6 +83,47 @@ class SampleController(
         }
     }
 
+    /**
+     * Applies [options] from the app's launch: the server and app key they carry replace the saved ones, and with
+     * autorun the SDK starts and runs every action.
+     */
+    fun launch(options: LaunchOptions, store: SettingsStore) {
+        val saved = store.load()
+        val settings = saved.copy(serverUrl = options.serverUrl ?: saved.serverUrl, appKey = options.appKey ?: saved.appKey)
+        store.save(settings)
+        if (options.autorun) {
+            start(settings)
+            runEveryAction()
+        }
+    }
+
+    /** Runs one action of each feature with the example values, so the dashboard has data for each. */
+    fun runEveryAction() {
+        if (!countly.isInitialized()) {
+            note("Start the SDK first.")
+            return
+        }
+        //Android and iOS sessions follow the app, so only a manual setup needs one begun
+        if (!sessionRunning.value) {
+            beginSession()
+        }
+        recordEvent(Examples.EVENT_KEY, Examples.EVENT_SEGMENTATION, Examples.EVENT_COUNT, Examples.EVENT_SUM)
+        startTimedEvent(Examples.TIMED_EVENT_KEY)
+        endTimedEvent(Examples.TIMED_EVENT_KEY, Examples.TIMED_EVENT_SEGMENTATION)
+        startView(Examples.VIEW_NAME, Examples.VIEW_SEGMENTATION)
+        stopView(Examples.VIEW_NAME)
+        addBreadcrumb(Examples.BREADCRUMB)
+        recordHandledException()
+        saveUserProfile(Examples.PROFILE_NAME, Examples.PROFILE_EMAIL, Examples.PROFILE_CUSTOM)
+        incrementProfileCounter(Examples.PROFILE_COUNTER)
+        setLocation(Examples.COUNTRY_CODE, Examples.CITY, Examples.GPS, "")
+        startTrace(Examples.TRACE)
+        endTrace(Examples.TRACE, Examples.TRACE_METRICS)
+        recordNetworkTrace(Examples.NETWORK_REQUEST, Examples.RESPONSE_CODE)
+        downloadRemoteConfig()
+        sendStoredRequests()
+    }
+
     /** Stops the SDK and keeps what it stored, so the next start sends what is still queued. */
     fun stop() = act("Stopped the SDK; what it stored is kept.") { countly.stop() }
 

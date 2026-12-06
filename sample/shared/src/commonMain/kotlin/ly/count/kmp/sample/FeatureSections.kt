@@ -48,16 +48,16 @@ private fun SessionsSection(controller: SampleController) = Section("Sessions") 
 
 @Composable
 private fun EventsSection(controller: SampleController) = Section("Events") {
-    var key by remember { mutableStateOf("purchase") }
-    var segmentation by remember { mutableStateOf("item=premium, tier=2") }
-    var count by remember { mutableStateOf("1") }
-    var sum by remember { mutableStateOf("9.99") }
+    var key by remember { mutableStateOf(Examples.EVENT_KEY) }
+    var segmentation by remember { mutableStateOf(Examples.EVENT_SEGMENTATION) }
+    var count by remember { mutableStateOf(Examples.EVENT_COUNT.toString()) }
+    var sum by remember { mutableStateOf(Examples.EVENT_SUM.toString()) }
     Field("Key", key) { key = it }
     Field("Segmentation (key=value, ...)", segmentation) { segmentation = it }
     Field("Count", count) { count = it }
     Field("Sum", sum) { sum = it }
     Actions {
-        Button(onClick = { controller.recordEvent(key, segmentation, count.toIntOrNull() ?: 1, sum.toDoubleOrNull() ?: 0.0) }) {
+        Button(onClick = { controller.recordEvent(key, segmentation, count.toIntOrNull() ?: Examples.EVENT_COUNT, sum.toDoubleOrNull() ?: 0.0) }) {
             Text("Record")
         }
         OutlinedButton(onClick = { controller.startTimedEvent(key) }) { Text("Start timed") }
@@ -67,8 +67,8 @@ private fun EventsSection(controller: SampleController) = Section("Events") {
 
 @Composable
 private fun ViewsSection(controller: SampleController) = Section("Views") {
-    var name by remember { mutableStateOf("Settings") }
-    var segmentation by remember { mutableStateOf("opened_from=menu") }
+    var name by remember { mutableStateOf(Examples.VIEW_NAME) }
+    var segmentation by remember { mutableStateOf(Examples.VIEW_SEGMENTATION) }
     Field("Name", name) { name = it }
     Field("Segmentation (key=value, ...)", segmentation) { segmentation = it }
     Actions {
@@ -79,7 +79,7 @@ private fun ViewsSection(controller: SampleController) = Section("Views") {
 
 @Composable
 private fun CrashesSection(controller: SampleController) = Section("Crashes") {
-    var breadcrumb by remember { mutableStateOf("profile screen opened") }
+    var breadcrumb by remember { mutableStateOf(Examples.BREADCRUMB) }
     Field("Breadcrumb", breadcrumb) { breadcrumb = it }
     Actions {
         OutlinedButton(onClick = { controller.addBreadcrumb(breadcrumb) }) { Text("Leave breadcrumb") }
@@ -90,10 +90,10 @@ private fun CrashesSection(controller: SampleController) = Section("Crashes") {
 
 @Composable
 private fun UserProfileSection(controller: SampleController) = Section("User profile") {
-    var name by remember { mutableStateOf("Jane Doe") }
-    var email by remember { mutableStateOf("jane@example.com") }
-    var custom by remember { mutableStateOf("plan=pro") }
-    var counter by remember { mutableStateOf("logins") }
+    var name by remember { mutableStateOf(Examples.PROFILE_NAME) }
+    var email by remember { mutableStateOf(Examples.PROFILE_EMAIL) }
+    var custom by remember { mutableStateOf(Examples.PROFILE_CUSTOM) }
+    var counter by remember { mutableStateOf(Examples.PROFILE_COUNTER) }
     Field("Name", name) { name = it }
     Field("Email", email) { email = it }
     Field("Custom properties (key=value, ...)", custom) { custom = it }
@@ -130,7 +130,7 @@ private fun RemoteConfigSection(controller: SampleController) = Section("Remote 
 
 @Composable
 private fun DeviceIdSection(controller: SampleController) = Section("Device ID") {
-    var id by remember { mutableStateOf("user-42") }
+    var id by remember { mutableStateOf(Examples.DEVICE_ID) }
     Field("New device ID", id) { id = it }
     Actions {
         Button(onClick = { controller.changeDeviceIdWithMerge(id) }) { Text("Change, merging") }
@@ -141,10 +141,10 @@ private fun DeviceIdSection(controller: SampleController) = Section("Device ID")
 
 @Composable
 private fun ApmSection(controller: SampleController) = Section("Performance") {
-    var trace by remember { mutableStateOf("image_processing") }
-    var metrics by remember { mutableStateOf("images=12") }
-    var request by remember { mutableStateOf("api_profile") }
-    var responseCode by remember { mutableStateOf("200") }
+    var trace by remember { mutableStateOf(Examples.TRACE) }
+    var metrics by remember { mutableStateOf(Examples.TRACE_METRICS) }
+    var request by remember { mutableStateOf(Examples.NETWORK_REQUEST) }
+    var responseCode by remember { mutableStateOf(Examples.RESPONSE_CODE.toString()) }
     Field("Trace", trace) { trace = it }
     Field("Trace metrics (key=whole number, ...)", metrics) { metrics = it }
     Actions {
@@ -154,7 +154,7 @@ private fun ApmSection(controller: SampleController) = Section("Performance") {
     Field("Network request", request) { request = it }
     Field("Response code", responseCode) { responseCode = it }
     Actions {
-        Button(onClick = { controller.recordNetworkTrace(request, responseCode.toIntOrNull() ?: 200) }) {
+        Button(onClick = { controller.recordNetworkTrace(request, responseCode.toIntOrNull() ?: Examples.RESPONSE_CODE) }) {
             Text("Record network trace")
         }
     }
@@ -162,9 +162,9 @@ private fun ApmSection(controller: SampleController) = Section("Performance") {
 
 @Composable
 private fun LocationSection(controller: SampleController) = Section("Location") {
-    var countryCode by remember { mutableStateOf("GR") }
-    var city by remember { mutableStateOf("Athens") }
-    var gps by remember { mutableStateOf("37.98,23.73") }
+    var countryCode by remember { mutableStateOf(Examples.COUNTRY_CODE) }
+    var city by remember { mutableStateOf(Examples.CITY) }
+    var gps by remember { mutableStateOf(Examples.GPS) }
     var ip by remember { mutableStateOf("") }
     Field("Country code", countryCode) { countryCode = it }
     Field("City", city) { city = it }
