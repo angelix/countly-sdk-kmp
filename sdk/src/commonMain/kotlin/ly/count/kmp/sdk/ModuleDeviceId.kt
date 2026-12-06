@@ -82,20 +82,20 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
 
     /** Puts [targetDeviceId] in place of the temporary ID in every stored request. */
     internal fun replaceTempIDWithRealIDinRQ(targetDeviceId: String) {
-        val storedRequests = storageProvider.getRequests()
         val temporaryIdTag = "&device_id=" + ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId
         val newIdTag = "&device_id=" + UtilsNetworking.urlEncodeString(targetDeviceId)
-        var foundOne = false
-        for (a in storedRequests.indices) {
-            if (storedRequests[a].contains(temporaryIdTag)) {
-                L.d("[ModuleDeviceId] [exitTemporaryIdMode] Found a tag to replace in: [${storedRequests[a]}]")
-                storedRequests[a] = storedRequests[a].replace(temporaryIdTag, newIdTag)
-                foundOne = true
+        storageProvider.updateRequests { requests ->
+            val storedRequests = requests.toTypedArray()
+            var foundOne = false
+            for (a in storedRequests.indices) {
+                if (storedRequests[a].contains(temporaryIdTag)) {
+                    L.d("[ModuleDeviceId] [exitTemporaryIdMode] Found a tag to replace in: [${storedRequests[a]}]")
+                    storedRequests[a] = storedRequests[a].replace(temporaryIdTag, newIdTag)
+                    foundOne = true
+                }
             }
-        }
 
-        if (foundOne) {
-            storageProvider.replaceRequests(storedRequests)
+            if (foundOne) storedRequests.asList() else null
         }
     }
 

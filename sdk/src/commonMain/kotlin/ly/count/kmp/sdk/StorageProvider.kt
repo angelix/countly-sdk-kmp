@@ -32,6 +32,12 @@ internal interface StorageProvider {
     /** Replaces the whole request queue with [newConns]. */
     fun replaceRequestList(newConns: List<String>)
 
+    /**
+     * Replaces the request queue with what [update] makes of the stored requests, with no other change to the queue
+     * in between, so a request removed once sent is not written back. A null from [update] leaves the queue as it is.
+     */
+    fun updateRequests(update: (List<String>) -> List<String>?)
+
     /** Removes the queued events equal to any of [eventsToRemove]. */
     fun removeEvents(eventsToRemove: List<Event>)
 

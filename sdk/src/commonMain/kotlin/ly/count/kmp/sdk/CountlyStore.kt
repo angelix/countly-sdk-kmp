@@ -330,6 +330,15 @@ internal class CountlyStore(
         storageWriteRequestQueue(Utils.joinCountlyStore(newConns, DELIMITER), false)
     }
 
+    override fun updateRequests(update: (List<String>) -> List<String>?) = timed("CountlyStore_updateRequests") {
+        synchronized(lock) {
+            val updated = update(getRequests().asList())
+            if (updated != null) {
+                replaceRequestList(updated)
+            }
+        }
+    }
+
     override fun recordEventToEventQueue(
         key: String,
         segmentation: MutableMap<String, Any>?,

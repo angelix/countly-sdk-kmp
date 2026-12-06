@@ -186,9 +186,11 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
     internal fun requestQueueOverwriteAppKeysInternal() {
         L.i("[ModuleRequestQueue] Calling requestQueueOverwriteAppKeys")
 
-        val filteredRequests = requestQueueReplaceWithAppKey(storageProvider.getRequests(), baseInfoProvider.getAppKey())
-        if (filteredRequests != null) {
-            storageProvider.replaceRequestList(filteredRequests)
+        var replaced = false
+        storageProvider.updateRequests { requests ->
+            requestQueueReplaceWithAppKey(requests.toTypedArray(), baseInfoProvider.getAppKey()).also { replaced = it != null }
+        }
+        if (replaced) {
             attemptToSendStoredRequestsInternal()
         }
     }
@@ -197,8 +199,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
     internal fun requestQueueEraseAppKeysRequestsInternal() {
         L.i("[ModuleRequestQueue] Calling requestQueueEraseAppKeysRequests")
 
-        val filteredRequests = requestQueueRemoveWithoutAppKey(storageProvider.getRequests(), baseInfoProvider.getAppKey())
-        storageProvider.replaceRequestList(filteredRequests)
+        storageProvider.updateRequests { requests -> requestQueueRemoveWithoutAppKey(requests.toTypedArray(), baseInfoProvider.getAppKey()) }
         attemptToSendStoredRequestsInternal()
     }
 

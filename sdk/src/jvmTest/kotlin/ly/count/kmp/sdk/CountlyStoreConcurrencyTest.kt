@@ -1,5 +1,6 @@
 // Checks that requests and events added from several threads at once are all kept: each add reads
 // the stored queue, changes it and writes it back, so unguarded adds would lose each other's entries.
+// An update of the stored requests, read and written the same way, does not undo a removal made meanwhile.
 package ly.count.kmp.sdk
 
 import java.util.concurrent.CountDownLatch
@@ -36,5 +37,27 @@ class CountlyStoreConcurrencyTest {
         val store = CountlyStore(InMemoryKeyValueStorage(), ModuleLog())
         addConcurrently { t, i -> store.recordEventToEventQueue("e_${t}_$i", null, 1, 0.0, 0.0, 1_000L, 0, 0, null, null, null, null) }
         assertEquals(threads * addsPerThread, store.getEventList().map { it.key }.toSet().size)
+    }
+
+    /**
+     * A request the processor removes, once sent, while the stored requests are being updated stays removed: the update
+     * does not write it back.
+     */
+    @Test
+    fun requestRemovedWhileTheRequestsUpdate_staysRemoved() {
+        val store = CountlyStore(InMemoryKeyValueStorage(), ModuleLog())
+        store.addRequest("sent", false)
+        store.addRequest("kept", false)
+        val removal = thread(start = false) { store.removeRequest("sent") }
+
+        store.updateRequests { requests ->
+            removal.start()
+            //an update that let the removal in would see it finish here
+            removal.join(200)
+            requests
+        }
+        removal.join()
+
+        assertEquals(listOf("kept"), store.getRequests().toList())
     }
 }
