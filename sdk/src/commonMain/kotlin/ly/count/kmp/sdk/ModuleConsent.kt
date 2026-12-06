@@ -49,24 +49,25 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
             featureConsentValues[featureName] = false
         }
 
-        //react to given consent during init
-        if (resolvedRequiresConsent) {
-            requiresConsent = resolvedRequiresConsent
-            val enabledFeatureNames = config.enabledFeatureNames
-            if (enabledFeatureNames == null && !config.enableAllConsents) {
+        //react to given consent during init; it is recorded while consent is not required too, as the behavior
+        //settings can require it later
+        requiresConsent = resolvedRequiresConsent
+        val enabledFeatureNames = config.enabledFeatureNames
+        if (enabledFeatureNames == null && !config.enableAllConsents) {
+            if (resolvedRequiresConsent) {
                 L.i("[ModuleConsent] constructor, Consent has been required but no consent was given during init")
-            } else if (config.enableAllConsents) {
-                //set all consent values to "true"
-                L.i("[ModuleConsent] constructor, Giving consent for all features")
-                for (featureName in validFeatureNames) {
-                    featureConsentValues[featureName] = true
-                }
-            } else if (enabledFeatureNames != null) {
-                //set provided consent values
-                L.i("[ModuleConsent] constructor, Giving consent for features named: [${enabledFeatureNames.contentToString()}]")
-                for (providedFeature in enabledFeatureNames) {
-                    featureConsentValues[providedFeature] = true
-                }
+            }
+        } else if (config.enableAllConsents) {
+            //set all consent values to "true"
+            L.i("[ModuleConsent] constructor, Giving consent for all features")
+            for (featureName in validFeatureNames) {
+                featureConsentValues[featureName] = true
+            }
+        } else if (enabledFeatureNames != null) {
+            //set provided consent values
+            L.i("[ModuleConsent] constructor, Giving consent for features named: [${enabledFeatureNames.contentToString()}]")
+            for (providedFeature in enabledFeatureNames) {
+                featureConsentValues[providedFeature] = true
             }
         }
 

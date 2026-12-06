@@ -2425,6 +2425,29 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * The consents the config gives hold once the server requires consent, though the settings the SDK started with
+     * did not require it: the session goes on, and the consent state sent to the server holds them.
+     */
+    @Test
+    fun consentRequiredByTheServer_keepsTheConsentsTheConfigGave() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        val countly = Countly().init(config().setSDKBehaviorSettings(settings("""{"cr":false}""")).setRequiresConsent(true).giveAllConsents())
+        countly.dispatchScreenStarted(screen)
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+
+        runCurrent()
+
+        assertTrue(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertTrue(ModuleConsent.validFeatureNames.all { countly.consent().getConsent(it) })
+        val consentStates = (server().received.map { it.params } + TestUtils.getCurrentRQ(countly)).mapNotNull { it["consent"] }
+        assertEquals(1, consentStates.size, consentStates.toString())
+        assertTrue(JSONObject(consentStates.single()).asMap().values.all { it == true }, consentStates.single())
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /**
      * Consent no longer required by the server gives every feature its consent, as giving it does: in the foreground,
      * the automatic session begins.
      */
