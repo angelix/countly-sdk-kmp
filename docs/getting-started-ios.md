@@ -56,6 +56,7 @@ pinned certificates it can not read, ends the app.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports Kotlin exceptions nothing caught and
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.
+  Its lines are sent whole, as the iOS SDK sends them, unless `setMaxStackTraceLineLength` or the server sets a length.
   Signal crashes (a bad memory access, for example) are not reported yet.
 - **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,

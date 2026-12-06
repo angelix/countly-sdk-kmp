@@ -306,7 +306,7 @@ class CountlyTests {
         assertEquals(100, limits.maxSegmentationValues)
         assertEquals(100, limits.maxBreadcrumbCount)
         assertEquals(30, limits.maxStackTraceLinesPerThread)
-        assertEquals(200, limits.maxStackTraceLineLength)
+        assertEquals(maxStackTraceLineLengthDefault, limits.maxStackTraceLineLength)
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[Init] provided 'maxKeyLength' is less than '1'. Setting it to '1'."))
         assertTrue(log.has(ModuleLog.LogLevel.Warning, "[Init] provided 'maxValueSize' is less than '1'. Setting it to '1'."))
         assertEquals(2, TestUtils.logCode(countly, "w121"))

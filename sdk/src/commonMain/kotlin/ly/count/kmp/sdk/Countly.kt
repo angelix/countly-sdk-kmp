@@ -1525,7 +1525,6 @@ public class Countly internal constructor() {
         internal const val maxSegmentationValuesDefault = 100
         internal const val maxBreadcrumbCountDefault = 100
         internal const val maxStackTraceLinesPerThreadDefault = 30
-        internal const val maxStackTraceLineLengthDefault = 200
 
         /**
          * When this class was loaded, as a unix timestamp in milliseconds: the time the app start is measured from

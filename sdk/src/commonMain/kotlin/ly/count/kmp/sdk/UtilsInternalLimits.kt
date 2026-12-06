@@ -331,19 +331,23 @@ internal object UtilsInternalLimits {
      */
     fun applyInternalLimitsToStackTraces(stackTrace: String, maxStackTraceLineLength: Int, tag: String, L: ModuleLog): String {
         val sb = StringBuilder(stackTrace.length)
-        var anyLineCut = false
+        var cutLineCount = 0
         val stackTraceLines = stackTrace.splitDroppingTrailingEmpty("\n")
 
         for (i in stackTraceLines.indices) {
-            val truncatedLine = truncateString(stackTraceLines[i], maxStackTraceLineLength, L, tag, null)
+            val truncatedLine = stackTraceLines[i].take(maxStackTraceLineLength)
             if (i != 0) {
                 sb.append('\n')
             }
             sb.append(truncatedLine)
-            anyLineCut = anyLineCut or (truncatedLine.length != stackTraceLines[i].length)
+            if (truncatedLine.length != stackTraceLines[i].length) {
+                cutLineCount++
+            }
         }
 
-        if (anyLineCut) {
+        //one warning for the whole trace, as a trace may hold hundreds of long lines
+        if (cutLineCount > 0) {
+            L.w("$tag, $cutLineCount stack trace lines exceed the limit of $maxStackTraceLineLength characters. Truncating them to $maxStackTraceLineLength characters.")
             L.trackLogCode("w205")
         }
 

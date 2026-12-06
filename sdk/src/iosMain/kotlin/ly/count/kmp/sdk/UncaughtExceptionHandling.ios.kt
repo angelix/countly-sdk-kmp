@@ -55,6 +55,8 @@ internal actual fun installUncaughtExceptionHandler(onUncaught: (Throwable) -> U
         handler
     }
 
+internal actual val maxStackTraceLineLengthDefault: Int = Int.MAX_VALUE
+
 internal actual fun crashStackTrace(throwable: Throwable): String =
     if (throwable is ObjectiveCException) {
         (listOf(throwable.message) + throwable.callStackSymbols).joinToString("\n")

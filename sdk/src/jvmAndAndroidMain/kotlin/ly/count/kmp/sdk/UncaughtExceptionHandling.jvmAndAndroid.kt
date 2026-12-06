@@ -19,6 +19,8 @@ internal actual fun installUncaughtExceptionHandler(onUncaught: (Throwable) -> U
         handler
     }
 
+internal actual val maxStackTraceLineLengthDefault: Int = 200
+
 internal actual fun crashStackTrace(throwable: Throwable): String = throwable.stackTraceToString()
 
 internal actual fun allThreadsStackTraces(maxThreadCount: Int, maxLinesPerThread: Int): String {

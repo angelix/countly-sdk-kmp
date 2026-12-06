@@ -328,7 +328,7 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             keyRLimitTraceLength,
             sb,
             limits.maxStackTraceLineLength,
-            developerValueOr(developerLimits.maxStackTraceLineLength, 1, Countly.maxStackTraceLineLengthDefault),
+            developerValueOr(developerLimits.maxStackTraceLineLength, 1, maxStackTraceLineLengthDefault),
         ) { it > 0 }
         currentVRequiresConsent = extractBoolean(keyRConsentRequired, sb, currentVRequiresConsent, clyConfig.shouldRequireConsent)
         currentVDropAgeHours = extractInt(keyRDropOldRequestTime, sb, currentVDropAgeHours, max(clyConfig.dropAgeHours, 0)) { it >= 0 }

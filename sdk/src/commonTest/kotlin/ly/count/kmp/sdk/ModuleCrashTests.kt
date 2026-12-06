@@ -1317,7 +1317,7 @@ class ModuleCrashTests {
          * The stack trace of [throwable] as a crash report carries it: each line cut to [lineLength] characters, and the
          * whole cut at 20,000 characters.
          */
-        fun extractStackTrace(throwable: Throwable, lineLength: Int = Countly.maxStackTraceLineLengthDefault): String =
+        fun extractStackTrace(throwable: Throwable, lineLength: Int = maxStackTraceLineLengthDefault): String =
             throwable.stackTraceToString().split("\n").dropLastWhile { it.isEmpty() }.joinToString("\n") { it.take(lineLength) }.take(20_000)
 
         /**

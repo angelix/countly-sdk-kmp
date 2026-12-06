@@ -173,6 +173,7 @@ the Android SDK.
 | Remote config and feedback callbacks | On the main thread | On the main thread | Where the SDK calls them: on its background thread, or on the calling thread for a refusal |
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
+| Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
 | App start time | From the process's start | From the process's start | From the JVM's start |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |

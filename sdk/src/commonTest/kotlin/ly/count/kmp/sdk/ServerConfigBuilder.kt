@@ -213,7 +213,7 @@ internal class ServerConfigBuilder {
         valueSizeLimit(Countly.maxValueSizeDefault)
         segmentationValuesLimit(Countly.maxSegmentationValuesDefault)
         breadcrumbLimit(Countly.maxBreadcrumbCountDefault)
-        traceLengthLimit(Countly.maxStackTraceLineLengthDefault)
+        traceLengthLimit(maxStackTraceLineLengthDefault)
         traceLinesLimit(Countly.maxStackTraceLinesPerThreadDefault)
         userPropertyCacheLimit(100)
 

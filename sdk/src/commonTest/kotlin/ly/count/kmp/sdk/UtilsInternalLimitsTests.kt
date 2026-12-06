@@ -613,6 +613,16 @@ class UtilsInternalLimitsTests {
         assertEquals(mapOf("w205" to 1), log.pendingLogCodes())
     }
 
+    /** A stack trace with lines cut logs one warning for the whole trace, not one per line. */
+    @Test
+    fun applyInternalLimitsToStackTraces_warnsOncePerTrace() {
+        val recording = RecordingLog()
+
+        UtilsInternalLimits.applyInternalLimitsToStackTraces("first line\nsecond line\nthird line", 2, "tag", recording.log)
+
+        assertEquals(1, recording.lines.count { it.first == ModuleLog.LogLevel.Warning })
+    }
+
     @Test
     fun applyInternalLimitsToStackTraces_empty() {
         assertTrue(UtilsInternalLimits.applyInternalLimitsToStackTraces("", 2, "tag", log).isEmpty())

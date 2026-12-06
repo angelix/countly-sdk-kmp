@@ -23,6 +23,12 @@ internal expect fun installUncaughtExceptionHandler(onUncaught: (Throwable) -> U
 internal expect fun crashStackTrace(throwable: Throwable): String
 
 /**
+ * The length a crash report's stack trace lines are cut to when neither the app nor the server sets one: 200 where the
+ * Android SDK's traces come from, and no cut on iOS, where the iOS SDK sends the lines whole.
+ */
+internal expect val maxStackTraceLineLengthDefault: Int
+
+/**
  * The stack traces of up to [maxThreadCount] of the process's threads, each cut to [maxLinesPerThread] frames, and each
  * after an empty line and a line naming the thread. Empty where the platform can not read the other threads' stacks.
  */
