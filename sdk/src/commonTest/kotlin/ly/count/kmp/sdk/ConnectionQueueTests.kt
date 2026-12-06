@@ -873,6 +873,37 @@ class ConnectionQueueTests {
         assertTrue(env.store.getRequests().isEmpty())
     }
 
+    /**
+     * The same when a queue between the two took the storage over and was torn down before it started a processor: the
+     * third queue's processor still starts after the first one's, which is sending.
+     */
+    @Test
+    fun claimStorage_theRequestOnItsWayIsSentOnce_afterAQueueBetweenThatStartedNoProcessor() = runTest(env.dispatcher) {
+        val namespace = "claimOnItsWayThroughAQueueBetween"
+        val earlier = env.queue()
+        earlier.claimStorage(namespace)
+        val release = CompletableDeferred<Unit>()
+        env.server.onRequest = { release.await() }
+        earlier.addRequestToQueue("a=1", false, null)
+        earlier.addRequestToQueue("b=2", false, null)
+        earlier.tick()
+        runCurrent()
+        earlier.tearDown()
+        val between = env.queue()
+        between.claimStorage(namespace)
+        between.tearDown()
+
+        val successor = env.queue()
+        successor.claimStorage(namespace)
+        successor.tick()
+        runCurrent()
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "b"), env.server.received.map { it.params.keys.first { key -> key == "a" || key == "b" } })
+        assertTrue(env.store.getRequests().isEmpty())
+    }
+
     /** Stopping the processor makes it leave the queue before its next request. */
     @Test
     fun stopProcessor_stopsBeforeTheNextRequest() = runTest(env.dispatcher) {

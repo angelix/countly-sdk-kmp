@@ -721,7 +721,13 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         val previous = synchronized(claimsLock) { processorStopByNamespace.put(storageNamespace, processorStop) }
         if (previous != null && previous !== processorStop) {
             previous.isSet = true
-            previousProcessor = previous.running
+            val stillSending = previous.running
+            previousProcessor = stillSending
+            if (stillSending != null) {
+                //until this queue starts a processor, a queue that takes the storage over from it waits for that one too
+                processorStop.running = stillSending
+                stillSending.invokeOnCompletion { processorStop.ended(stillSending) }
+            }
         }
     }
 
@@ -784,7 +790,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
                 }
                 processorJob = job
                 processorStop.running = job
-                job.invokeOnCompletion { if (processorStop.running === job) processorStop.running = null }
+                job.invokeOnCompletion { processorStop.ended(job) }
             } else if (rqEmpty) {
                 // only fire callback when queue is genuinely empty
                 internalRequestCallbacks[InternalRequestCallback.GLOBAL_RC_CALLBACK]?.onRQFinished()
@@ -923,20 +929,37 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     /** True when no requests are stored. */
     internal fun isRequestQueueEmpty(): Boolean = storageProvider.getRequestQueueRaw().isEmpty()
 
-    /** Set when the processors of a queue have to stop before their next request. */
-    private class ProcessorStopFlag {
-        @Volatile
-        var isSet: Boolean = false
-
-        /** The queue's processor while it runs, which the processors of a queue that takes the storage over wait for. */
-        @Volatile
-        var running: Job? = null
-    }
-
     private companion object {
         private val claimsLock = SynchronizedObject()
 
         /** The processor stop flag of the newest queue per storage namespace. */
         private val processorStopByNamespace = HashMap<String, ProcessorStopFlag>()
+    }
+}
+
+/** Set when the processors of a queue have to stop before their next request. */
+internal class ProcessorStopFlag : SynchronizedObject() {
+    @Volatile
+    var isSet: Boolean = false
+
+    private var runningJob: Job? = null
+
+    /**
+     * The processor that the processors of a queue that takes the storage over wait for: the queue's own while it
+     * runs, and until the queue starts one, the processor still running that it took the storage over from.
+     */
+    var running: Job?
+        get() = synchronized(this) { runningJob }
+        set(value) {
+            synchronized(this) { runningJob = value }
+        }
+
+    /** Forgets the processor [job] as it ended, unless a later one runs already. */
+    fun ended(job: Job) {
+        synchronized(this) {
+            if (runningJob === job) {
+                runningJob = null
+            }
+        }
     }
 }
