@@ -12,7 +12,8 @@ import kotlin.concurrent.Volatile
  * Passes the platform's lifecycle reports to the instances that joined. The instance list is replaced as a whole,
  * never changed in place, so a report reaches the instances of one snapshot however a teardown on another thread
  * changes the list meanwhile. Each instance decides under its own lock whether it still takes reports, so a report
- * never reaches an instance in the middle of its teardown.
+ * never reaches an instance in the middle of its teardown. A start or stop carries the joining it was counted for:
+ * an instance that left and joined again in between started from a count that holds it already, and drops it.
  */
 internal object CountlyLifecycleDispatcher {
     /**
@@ -57,6 +58,7 @@ internal object CountlyLifecycleDispatcher {
     fun register(cly: Countly): Int = synchronized(stateLock) {
         if (cly !in instances) {
             instances = instances + cly
+            cly.lifecycleRegistration = Any()
             if (countExact) {
                 cly.seedActivityCount(startedScreenCount)
             }
@@ -68,6 +70,7 @@ internal object CountlyLifecycleDispatcher {
     fun deregister(cly: Countly) {
         synchronized(stateLock) {
             instances = instances - cly
+            cly.lifecycleRegistration = null
         }
     }
 
@@ -75,12 +78,15 @@ internal object CountlyLifecycleDispatcher {
     fun screenStarted(screen: AppScreen?) {
         val toNotify = synchronized(stateLock) {
             startedScreenCount++
-            instances
+            registrations()
         }
-        for (cly in toNotify) {
-            cly.dispatchScreenStarted(screen)
+        for ((cly, registration) in toNotify) {
+            cly.dispatchScreenStarted(screen, registration)
         }
     }
+
+    /** Each instance with the joining a report counted now is for. Call while holding [stateLock]. */
+    private fun registrations(): List<Pair<Countly, Any?>> = instances.map { it to it.lifecycleRegistration }
 
     /** Reports that [screen] came to the front. */
     fun screenResumed(screen: AppScreen) {
@@ -95,10 +101,10 @@ internal object CountlyLifecycleDispatcher {
             if (startedScreenCount > 0) {
                 startedScreenCount--
             }
-            instances
+            registrations()
         }
-        for (cly in toNotify) {
-            cly.dispatchScreenStopped(screen)
+        for ((cly, registration) in toNotify) {
+            cly.dispatchScreenStopped(screen, registration)
         }
     }
 

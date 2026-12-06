@@ -744,6 +744,13 @@ public class Countly internal constructor() {
     /** How many of the app's screens are started, as this instance counted them. */
     internal fun getActivityCount(): Int = activityCount.value
 
+    /**
+     * The token of this instance's current joining of the lifecycle dispatcher, null while it has not joined. A start or
+     * stop counted for an earlier joining carries another, and the count this joining started from holds it already.
+     */
+    @Volatile
+    internal var lifecycleRegistration: Any? = null
+
     /** Adds the screens already started when this instance joined the lifecycle dispatcher. */
     internal fun seedActivityCount(startedScreens: Int) {
         activityCount.addAndGet(startedScreens)
@@ -754,8 +761,9 @@ public class Countly internal constructor() {
      * instance is initialised, so a report never reaches an instance in the middle of its teardown or after it.
      */
 
-    internal fun dispatchScreenStarted(screen: AppScreen?) = synchronized(lock) {
-        if (!sdkIsInitialised) {
+    /** Hears that [screen] started; [registration] is the joining the dispatcher counted the start for. */
+    internal fun dispatchScreenStarted(screen: AppScreen?, registration: Any? = lifecycleRegistration) = synchronized(lock) {
+        if (!sdkIsInitialised || registration !== lifecycleRegistration) {
             return@synchronized
         }
         if (L.logEnabled()) {
@@ -776,8 +784,9 @@ public class Countly internal constructor() {
         }
     }
 
-    internal fun dispatchScreenStopped(screen: AppScreen?) = synchronized(lock) {
-        if (!sdkIsInitialised) {
+    /** Hears that [screen] stopped; [registration] is the joining the dispatcher counted the stop for. */
+    internal fun dispatchScreenStopped(screen: AppScreen?, registration: Any? = lifecycleRegistration) = synchronized(lock) {
+        if (!sdkIsInitialised || registration !== lifecycleRegistration) {
             return@synchronized
         }
         if (L.logEnabled()) {
