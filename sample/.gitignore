@@ -1,0 +1,7 @@
+# Files of the sample that stay on the machine that made them.
+
+# The local Countly server's admin account and app key, made at its first run.
+server/.local-credentials
+
+# The Xcode project XcodeGen generates from iosApp/project.yml.
+iosApp/iosApp.xcodeproj/

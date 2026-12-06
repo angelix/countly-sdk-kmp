@@ -1,0 +1,59 @@
+# A local Countly server for the sample app: MongoDB, the Countly API and dashboard, and nginx in front
+# of them at http://localhost:8080. Follows the docker-compose.yml of the Countly server repository
+# (github.com/Countly/countly-server), with the official mongo and nginx images and pinned versions.
+name: countly-kmp-sample
+
+volumes:
+  mongodb_data:
+
+networks:
+  countly:
+
+services:
+  mongodb:
+    image: mongo:8.0
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      countly:
+    restart: unless-stopped
+
+  countly-api:
+    image: countly/api:25.03.61
+    environment:
+      - COUNTLY_PLUGINS=mobile,web,desktop,plugins,density,locale,browser,sources,views,logger,systemlogs,populator,reports,crashes,push,star-rating,slipping-away-users,compare,server-stats,dbviewer,times-of-day,compliance-hub,alerts,onboarding,consolidate,remote-config,hooks,dashboards,sdk,data-manager
+      - COUNTLY_CONFIG__MONGODB_HOST=mongodb
+      - COUNTLY_CONFIG_API_API_WORKERS=4
+      # Countly reads configuration values as JSON, hence the quotes around the string.
+      - COUNTLY_CONFIG__FILESTORAGE="gridfs"
+      - NODE_OPTIONS=--max-old-space-size=2048 --no-node-snapshot
+    networks:
+      countly:
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  countly-frontend:
+    image: countly/frontend:25.03.61
+    environment:
+      - COUNTLY_PLUGINS=mobile,web,desktop,plugins,density,locale,browser,sources,views,logger,systemlogs,populator,reports,crashes,push,star-rating,slipping-away-users,compare,server-stats,dbviewer,times-of-day,compliance-hub,alerts,onboarding,consolidate,remote-config,hooks,dashboards,sdk,data-manager
+      - COUNTLY_CONFIG__MONGODB_HOST=mongodb
+      - NODE_OPTIONS=--max-old-space-size=2048 --no-node-snapshot
+    networks:
+      countly:
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.29
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      countly:
+    depends_on:
+      - countly-api
+      - countly-frontend
+    restart: unless-stopped
