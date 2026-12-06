@@ -111,9 +111,7 @@ kotlin {
     }
 }
 
-// JVM tests run without a display, as on a server, so they never open the desktop's graphics.
 tasks.named<Test>("jvmTest") {
-    systemProperty("java.awt.headless", "true")
     // DocumentationSnippetsTest reads the documentation and the sample files of every test source set, so a change to
     // them runs the JVM tests again instead of reusing their last result.
     inputs.files(

@@ -1,9 +1,8 @@
 // Tests the device metrics measured on the JVM: the OS, CPU, memory and disk the JVM reports, the
-// app version the app gives, and the metrics that have no meaning on a desktop or server.
+// app version the app gives, the screen resolution it never reads, and the metrics that have no
+// meaning on a desktop or server.
 package ly.count.kmp.sdk
 
-import java.awt.DisplayMode
-import java.awt.GraphicsEnvironment
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
@@ -30,22 +29,13 @@ class JvmMetricProviderTest {
         assertEquals(System.getProperty("os.arch"), provider.getCpu())
     }
 
-    /** The test task runs with java.awt.headless=true, as a server does. */
+    /**
+     * The screen resolution is not read, even on a machine with a display: reading it would load the desktop's
+     * graphics, which on macOS gives the process a Dock icon. An app gives it through a metric provider.
+     */
     @Test
-    fun headlessResolutionIsNull() {
-        assertTrue(GraphicsEnvironment.isHeadless())
+    fun resolutionIsNotRead() {
         assertNull(provider.getResolution())
-    }
-
-    @Test
-    fun resolutionIsTheDisplayModeSize() {
-        assertEquals("2560x1440", JvmMetricProvider.resolutionText(DisplayMode(2560, 1440, 32, 60)))
-    }
-
-    /** Reading the screen fails without a display, here because the JVM is headless. */
-    @Test
-    fun unreadableScreen_resolutionIsNull() {
-        assertNull(JvmMetricProvider.screenResolution())
     }
 
     @Test

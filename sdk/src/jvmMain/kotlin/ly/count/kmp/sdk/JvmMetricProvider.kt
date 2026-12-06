@@ -1,11 +1,9 @@
 // Measures the device metrics on the JVM as the Countly Java SDK does: the OS, its version and the
 // CPU architecture from system properties, memory from the operating system's MXBean, disk space
-// from the file-system roots and the locale from the JVM's default. The screen resolution is read
-// only when the JVM has a display. Metrics with no desktop meaning are left out.
+// from the file-system roots and the locale from the JVM's default. The screen resolution is not
+// read, as reading it loads the desktop's graphics. Metrics with no desktop meaning are left out.
 package ly.count.kmp.sdk
 
-import java.awt.DisplayMode
-import java.awt.GraphicsEnvironment
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
@@ -24,9 +22,6 @@ internal class JvmMetricProvider(private val appVersion: String?) : MetricProvid
     }
 
     override fun getAppVersion(): String? = appVersion
-
-    /** Returns the default screen's resolution, or null when the JVM is headless, as on a server. */
-    override fun getResolution(): String? = if (GraphicsEnvironment.isHeadless()) null else screenResolution()
 
     override fun getTotalRAM(): String? = osBean()?.let { (it.totalMemorySize / BYTES_IN_MB).toString() }
 
@@ -49,19 +44,5 @@ internal class JvmMetricProvider(private val appVersion: String?) : MetricProvid
 
     companion object {
         private const val BYTES_IN_MB = 1024L * 1024
-
-        /**
-         * Returns the default screen's resolution, or null when it cannot be read, as when the JVM is
-         * headless or cannot reach the display.
-         */
-        internal fun screenResolution(): String? =
-            try {
-                resolutionText(GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode)
-            } catch (t: Throwable) {
-                null
-            }
-
-        /** Returns a display mode's size as "WxH". */
-        internal fun resolutionText(mode: DisplayMode): String = "${mode.width}x${mode.height}"
     }
 }

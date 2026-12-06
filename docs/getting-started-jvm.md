@@ -43,10 +43,10 @@ countly.sessions().beginSession()
 
 ## Device metrics
 
-The SDK reads the operating system and its version, the CPU architecture, the locale, the time zone, the memory and
-disk space and, when the JVM has a display, the screen resolution. It never opens a window to read them, so it also
-runs on a headless JVM. A JVM can not tell the device's model or manufacturer; give them, or replace any other metric,
-with a metric provider:
+The SDK reads the operating system and its version, the CPU architecture, the locale, the time zone, and the memory and
+disk space. It does not read the screen resolution, as that would load the desktop's graphics, which on macOS gives the
+process a Dock icon. A JVM can not tell the device's model or manufacturer; give them, the resolution, or replace any
+other metric, with a metric provider:
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
