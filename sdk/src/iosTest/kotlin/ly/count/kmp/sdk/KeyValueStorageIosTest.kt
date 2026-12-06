@@ -1,7 +1,8 @@
 // Runs the key-value storage contract against the iOS storage, an NSUserDefaults suite per SDK
 // instance, and checks the suite names the default and named storages use, and that the request queue, which
 // NSUserDefaults refuses on devices from 4 MB, is kept in a file of its own in Application Support, shared by the
-// storages over one suite.
+// storages over one suite. A store in explicit storage mode keeps the requests of a queue file it could not read at
+// first.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.BetaInteropApi
@@ -16,6 +17,9 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.writeToFile
+import platform.posix.S_IRUSR
+import platform.posix.S_IWUSR
+import platform.posix.chmod
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -117,6 +121,29 @@ class KeyValueStorageIosTest : KeyValueStorageContractTest() {
         second.putString(CountlyStore.REQUEST_PREFERENCE, second.getString(CountlyStore.REQUEST_PREFERENCE) + ":::b")
 
         assertEquals("a:::b", first.getString(CountlyStore.REQUEST_PREFERENCE))
+    }
+
+    /**
+     * In explicit storage mode too, the requests of a queue file the app may not read at first are kept: a request
+     * added meanwhile joins them once the file can be read, in what the store reads and in the file after the caches
+     * were written.
+     */
+    @Test
+    fun explicitStorageMode_queueFileNotReadableAtFirst_keepsItsRequests() {
+        val path = requestQueueFile("unread")
+        NSFileManager.defaultManager.createDirectoryAtPath(path.substringBeforeLast('/'), true, null, null)
+        NSString.create(string = "stored=1").writeToFile(path, true, NSUTF8StringEncoding, null)
+        assertEquals(0, chmod(path, 0.toUShort()))
+        val store = CountlyStore(create("unread"), ModuleLog(), explicitStorageMode = true)
+        assertEquals(emptyList(), store.getRequests().toList())
+        store.addRequest("added=1", false)
+
+        assertEquals(0, chmod(path, (S_IRUSR or S_IWUSR).toUShort()))
+
+        assertEquals(listOf("stored=1", "added=1"), store.getRequests().toList())
+        store.addRequest("added=2", false)
+        store.esWriteCacheToStorage(null)
+        assertEquals("stored=1:::added=1:::added=2", readFile(path))
     }
 
     @Test

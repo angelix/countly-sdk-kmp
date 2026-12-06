@@ -69,7 +69,7 @@ internal class CountlyStore(
 
     /**
      * In explicit storage mode, the request queue, event queue and health check state by storage key. A key that is
-     * missing has not been read from storage yet.
+     * missing has not been read from storage yet, or storage could not read its value yet ([keptInCache]).
      */
     private val esCache: HashMap<String, String> = shared.esCache
 
@@ -136,9 +136,19 @@ internal class CountlyStore(
     /** False when the SDK behavior settings turned tracking off. */
     private fun trackingEnabled(): Boolean = configurationProvider?.getTrackingEnabled() ?: true
 
-    /** Reads [key], in explicit storage mode from the cache, which the first read fills from storage. */
+    /**
+     * Whether [key] is read from and written to the explicit storage cache: in explicit storage mode, unless storage
+     * could not read its value yet. Storage joins such a value with what is put meanwhile once it can read it, and a
+     * cache filled before that would be written over the joined value; so until a read finds it joined, the value is
+     * read from and put into storage, which keeps it in memory while it can not read the stored one.
+     */
+    private fun keptInCache(key: String): Boolean = synchronized(lock) {
+        explicitStorageModeEnabled && (key in esCache || !storage.holdsUnreadValue(key))
+    }
+
+    /** Reads [key], in explicit storage mode from the cache, which the first read fills from storage ([keptInCache]). */
     private fun storageRead(key: String): String = synchronized(lock) {
-        if (explicitStorageModeEnabled) {
+        if (keptInCache(key)) {
             esCache.getOrPut(key) {
                 L.v("[CountlyStore] Reading initial [$key] from storage")
                 storage.getString(key) ?: ""
@@ -161,7 +171,7 @@ internal class CountlyStore(
 
     private fun storageWriteRequestQueue(requestQueue: String, writeInSync: Boolean) = timed("CountlyStore_storageWriteRequestQueue") {
         synchronized(lock) {
-            if (explicitStorageModeEnabled) {
+            if (keptInCache(REQUEST_PREFERENCE)) {
                 writeCache(REQUEST_PREFERENCE, requestQueue)
                 //a synchronous write is a fatal crash report, and nothing persists the cache once the process ends
                 if (writeInSync) {
@@ -180,7 +190,7 @@ internal class CountlyStore(
 
     private fun storageWriteEventQueue(eventQueue: String) = timed("CountlyStore_storageWriteEventQueue") {
         synchronized(lock) {
-            if (explicitStorageModeEnabled) {
+            if (keptInCache(EVENTS_PREFERENCE)) {
                 L.v("[CountlyStore] Writing EQ to cache")
                 writeCache(EVENTS_PREFERENCE, eventQueue)
             } else {
@@ -615,7 +625,7 @@ internal class CountlyStore(
 
     override fun setHealthCheckCounterState(counterState: String) {
         synchronized(lock) {
-            if (explicitStorageModeEnabled) {
+            if (keptInCache(PREFERENCE_HEALTH_CHECK_STATE)) {
                 L.v("[CountlyStore] Writing health check state to cache")
                 writeCache(PREFERENCE_HEALTH_CHECK_STATE, counterState)
             } else {

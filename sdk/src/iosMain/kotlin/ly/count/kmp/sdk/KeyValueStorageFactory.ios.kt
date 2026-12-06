@@ -80,4 +80,6 @@ internal class StorageWithValueFiles(
         others.flush()
         files.values.forEach { it.write() }
     }
+
+    override fun holdsUnreadValue(key: String): Boolean = files[key]?.notReadYet() ?: false
 }

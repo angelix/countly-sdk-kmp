@@ -77,6 +77,9 @@ internal class ValueFile(
         value
     }
 
+    /** Whether the file holds a value that was not read yet, so that [get] gives only what was set since. */
+    fun notReadYet(): Boolean = synchronized(valueLock) { fileNotReadYet }
+
     /**
      * Replaces the value, null removing it, and schedules a background write. Removing it removes the value of a file
      * that was not read yet too.

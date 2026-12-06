@@ -21,4 +21,10 @@ internal interface KeyValueStorage {
 
     /** Returns once every change made so far is written to storage, where it outlives the process. */
     fun flush()
+
+    /**
+     * True while storage could not read the value stored under [key] yet: [getString] gives only what was put since,
+     * which storage joins with the stored value once it can read it. False where storage reads its values at once.
+     */
+    fun holdsUnreadValue(key: String): Boolean = false
 }
