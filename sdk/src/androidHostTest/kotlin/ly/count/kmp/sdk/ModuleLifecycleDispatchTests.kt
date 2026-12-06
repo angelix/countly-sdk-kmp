@@ -184,6 +184,32 @@ class ModuleLifecycleDispatchTests {
     }
 
     /**
+     * An init while several activities are started tracks the foreground from then on, and the app goes to the
+     * background with the stop of the last of them: the time in the foreground is sent once, then.
+     */
+    @Test
+    fun initWhileSeveralActivitiesAreStarted_theForegroundEndsWithTheLastStop() = runCountlyTest {
+        runInitProvider()
+        val firstActivity = createdActivity().start()
+        val secondActivity = createdActivity().start()
+        val config = applicationConfig()
+        config.apm.enableForegroundBackgroundTracking()
+        val countly = initInstance(config)
+
+        firstActivity.stop().destroy()
+        val tracesWhileInFront = foregroundTimeTraces(countly)
+        secondActivity.stop().destroy()
+
+        assertEquals(0, tracesWhileInFront)
+        assertEquals(1, foregroundTimeTraces(countly))
+        countly.halt()
+    }
+
+    /** How many traces of the time in the foreground [countly] queued. */
+    private fun foregroundTimeTraces(countly: Countly): Int =
+        TestUtils.getCurrentRQ(countly, "&apm=").count { it.getValue("apm").contains("\"app_in_foreground\"") }
+
+    /**
      * The stop of an activity that started before the lifecycle was registered counts nothing below zero: an instance
      * joining later counts exactly the activities started since.
      */

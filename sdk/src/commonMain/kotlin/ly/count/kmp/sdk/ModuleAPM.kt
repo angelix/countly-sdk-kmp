@@ -5,6 +5,7 @@ package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.synchronized
 import ly.count.kmp.sdk.internal.json.jsonString
+import kotlin.math.max
 
 /** The performance monitoring module of an SDK instance; the app reaches it through [Apm]. */
 public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -448,15 +449,17 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
 
     override fun initFinished(config: CountlyConfig) {
         if (_cly.lifecycleAtLeastStarted()) {
-            L.d("[ModuleAPM] SDK detects that the app is in the foreground. Increasing the activity counter.")
+            L.d("[ModuleAPM] SDK detects that the app is in the foreground. Setting the activity counter to the started activities.")
 
-            activitiesOpen++
+            //the instance counted every started screen when the platform's lifecycle told it how many there are, so
+            //the last of their stops is the one that takes the app to the background
+            activitiesOpen = max(_cly.getActivityCount(), 1)
         }
 
         if (trackForegroundBackground && _cly.lifecycleAtLeastStarted()) {
             L.d("[ModuleAPM] SDK detects that the app is in the foreground. Starting to track foreground time")
 
-            calculateAppRunningTimes(activitiesOpen - 1, activitiesOpen)
+            doForegroundBackgroundCalculations(goingToBackground = false, goingToForeground = true)
         }
 
         if (trackAppStartTime && !useManualAppLoadedTrigger && _cly.lifecycleAtLeastStarted()) {
