@@ -43,5 +43,10 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.multiplatform.settings.test)
         }
+        getByName("desktopTest").dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+            // Ktor logs through SLF4J on the JVM; the tests discard its lines.
+            runtimeOnly(libs.slf4j.nop)
+        }
     }
 }
