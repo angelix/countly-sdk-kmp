@@ -2529,6 +2529,65 @@ class ModuleConfigurationTests {
     }
 
     /**
+     * What the user chose while consent was not required counts once the server requires it: consent removed then is
+     * not given back by the config's consents, so the session ends and the consent state sent holds no feature.
+     */
+    @Test
+    fun consentRequiredByTheServer_afterTheUserRemovedConsent_leavesItRemoved() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        val countly = Countly().init(config().setSDKBehaviorSettings(settings("""{"cr":false}""")).setRequiresConsent(true).giveAllConsents())
+        countly.dispatchScreenStarted(screen)
+        countly.consent().removeConsentAll()
+        assertTrue(countly.moduleSessions!!.sessionIsRunning())
+        assertTrue(ModuleConsent.validFeatureNames.all { countly.consent().getConsent(it) })
+
+        runCurrent()
+
+        assertTrue(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertFalse(countly.moduleSessions!!.sessionIsRunning())
+        assertEquals(emptyList(), ModuleConsent.validFeatureNames.filter { countly.consent().getConsent(it) })
+        val consentStates = (server().received.map { it.params } + TestUtils.getCurrentRQ(countly)).mapNotNull { it["consent"] }
+        assertEquals(1, consentStates.size, consentStates.toString())
+        assertTrue(JSONObject(consentStates.single()).asMap().values.all { it == false }, consentStates.single())
+        countly.dispatchScreenStopped(screen)
+        countly.halt()
+    }
+
+    /** Consent the user gave while it was not required holds once the server requires it. */
+    @Test
+    fun consentRequiredByTheServer_afterTheUserGaveConsent_keepsIt() = runCountlyTest {
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        val countly = Countly().init(config().setSDKBehaviorSettings(settings("""{"cr":false}""")).setRequiresConsent(true))
+        val given = arrayOf(Countly.CountlyFeatureNames.sessions, Countly.CountlyFeatureNames.events)
+        countly.consent().giveConsent(given)
+
+        runCurrent()
+
+        assertTrue(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertEquals(given.toSet(), ModuleConsent.validFeatureNames.filter { countly.consent().getConsent(it) }.toSet())
+        countly.halt()
+    }
+
+    /**
+     * A device ID change without merge while consent was not required leaves the next user without the consents of
+     * the one before, as it does while consent is required.
+     */
+    @Test
+    fun consentRequiredByTheServer_afterADeviceIdChangeWithoutMerge_givesTheNextUserNoConsent() = runCountlyTest {
+        val countly = Countly().init(config().setSDKBehaviorSettings(settings("""{"cr":false}""")).setRequiresConsent(true).giveAllConsents())
+        runCurrent()
+        countly.deviceId().changeWithoutMerge("the next user")
+        runCurrent()
+
+        answerSettings(ServerConfigBuilder().defaults().consentRequired(true).build())
+        fetchSettings(countly, countly.config!!)
+
+        assertTrue(countly.moduleConfiguration!!.currentVRequiresConsent)
+        assertEquals(emptyList(), ModuleConsent.validFeatureNames.filter { countly.consent().getConsent(it) })
+        countly.halt()
+    }
+
+    /**
      * Consent no longer required by the server gives every feature its consent, as giving it does: in the foreground,
      * the automatic session begins.
      */

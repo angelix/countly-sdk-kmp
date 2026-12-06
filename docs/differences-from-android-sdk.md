@@ -87,9 +87,10 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Consent required by the behavior settings while the SDK runs.** When the server's settings turn the consent
   requirement on or off, the features without the user's consent lose or get it as a consent call changes it: a
   running session ends first, and once consent is required the consent state goes to the server. The consents the
-  config gives count from then, also when the settings the SDK started with did not require consent. The Android SDK
-  changes the consent without telling its features, so a running session never ends, and drops the config's consents
-  when it starts without the requirement.
+  config gives count from then, also when the settings the SDK started with did not require consent, and so does what
+  the app gave or removed, or a device ID change without merge removed, while consent was not required. The Android
+  SDK changes the consent without telling its features, so a running session never ends, drops the config's consents
+  when it starts without the requirement, and ignores the consent calls made without it.
 - **Session tracking turned off by the behavior settings.** A session that ends while it is off ends without a
   request, so once it is back on the next session begins anew. The Android SDK keeps that session running: it ignores
   the next begin, and reports a duration that includes the time in between.

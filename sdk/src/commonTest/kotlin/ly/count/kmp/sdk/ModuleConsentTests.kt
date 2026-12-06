@@ -121,7 +121,10 @@ class ModuleConsentTests {
         countly.halt()
     }
 
-    /** Without required consent nothing is sent for consent, every feature has consent and changes are ignored. */
+    /**
+     * Without required consent nothing is sent for consent and every feature has consent, whatever the consent calls
+     * say; they are recorded for when consent is required.
+     */
     @Test
     fun initTimeNoConsentRequiredRQ() = runCountlyTest {
         val log = LogRecorder()
@@ -131,7 +134,7 @@ class ModuleConsentTests {
 
         assertTrue(consentRequests(countly).isEmpty())
         assertTrue(usedFeatureNames.all { countly.consent().getConsent(it) })
-        assertTrue(log.has(ModuleLog.LogLevel.Info, "[ModuleConsent] setConsentInternal, Consent is not required, ignoring the call"))
+        assertTrue(log.has(ModuleLog.LogLevel.Info, "[ModuleConsent] setConsentInternal, Consent is not required, recording the values for when it is"))
         countly.halt()
     }
 

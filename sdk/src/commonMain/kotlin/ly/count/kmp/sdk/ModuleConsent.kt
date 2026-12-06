@@ -143,7 +143,10 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         L.d("[ModuleConsent] setConsentInternal, featureNames: [${featureNames?.contentToString()}] to value: [$isConsentGiven], changeSource: [$changeSource]")
 
         if (!requiresConsent) {
-            L.i("[ModuleConsent] setConsentInternal, Consent is not required, ignoring the call")
+            //every feature has consent while none is required, so nothing changes and nothing is sent; what the
+            //user chose is recorded, as the behavior settings can require consent later
+            L.i("[ModuleConsent] setConsentInternal, Consent is not required, recording the values for when it is")
+            featureNames?.filterNotNull()?.filter { isValidFeatureName(it) }?.forEach { featureConsentValues[it] = isConsentGiven }
             return
         }
 
