@@ -9,6 +9,7 @@
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.synchronized
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONException
 import ly.count.kmp.sdk.internal.json.JSONObject
@@ -565,7 +566,11 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
         val mergesAtRequest = connectionTestMergesSoFar()
 
         immediateRequestGenerator.CreateImmediateRequestMaker().doWork(requestData, "/o/sdk", cp, false, true, { checkResponse ->
-            onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId, fetchStartNs, mergesAtRequest)
+            //the answer arrives on a background thread; under the instance lock it applies as one step against the
+            //app's calls, so the device ID it checks is the one it applies to, and the modules hear it as from a call
+            synchronized(_cly.lock) {
+                onServerConfigAnswer(checkResponse, config, requestedForAppKey, requestedFromServerUrl, requestedForDeviceId, fetchStartNs, mergesAtRequest)
+            }
         }, L)
     }
 
