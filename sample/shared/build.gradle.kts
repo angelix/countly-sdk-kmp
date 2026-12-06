@@ -26,12 +26,15 @@ kotlin {
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // The sample's API carries SDK types, such as CountlyConfig; exporting the SDK puts the classes
+            // that enclose them in the header too, so Swift sees every type the header names.
+            export(libs.countly.sdk)
         }
     }
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.countly.sdk)
+            api(libs.countly.sdk)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
