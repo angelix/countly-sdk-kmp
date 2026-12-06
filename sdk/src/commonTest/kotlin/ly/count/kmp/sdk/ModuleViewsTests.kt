@@ -2064,11 +2064,11 @@ class ModuleViewsTests {
     }
 
     /**
-     * Once the server turns view tracking off, the calls that stop or pause a running view are ignored: nothing is
-     * recorded and the view stays as it was
+     * Once the server turns view tracking off, nothing is recorded for a running view: pausing it is ignored, and
+     * stopping it ends it without an event
      */
     @Test
-    fun viewTrackingTurnedOffByTheServer_stopAndPauseAreIgnored() = runCountlyTest {
+    fun viewTrackingTurnedOffByTheServer_pauseIsIgnoredAndStopEndsWithoutAnEvent() = runCountlyTest {
         val server = TestServer(StandardTestDispatcher(testScheduler))
         server.respond("/o/sdk", body = ServerConfigBuilder().defaults().build())
         val config = TestUtils.createBaseConfig(testScheduler, server)
@@ -2084,10 +2084,11 @@ class ModuleViewsTests {
         assertFalse(countly.moduleConfiguration!!.getViewTrackingEnabled())
 
         countly.views().pauseViewWithID(id)
-        countly.views().stopViewWithID(id)
-
         assertEquals(startTime, view.viewStartTimeSeconds)
         assertEquals(setOf(id), countly.moduleViews!!.viewDataMap.keys)
+
+        countly.views().stopViewWithID(id)
+        assertEquals(emptySet(), countly.moduleViews!!.viewDataMap.keys)
         assertEquals(1, countly.countlyStore!!.getEventList().count { it.key == InternalEvents.viewEventKey })
         countly.halt()
     }

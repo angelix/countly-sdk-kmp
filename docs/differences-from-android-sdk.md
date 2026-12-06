@@ -74,6 +74,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Automatic session tracking turned off by the behavior settings.** A session that began automatically still ends
   when the app leaves the foreground. The Android SDK leaves it running, with the same outcome once automatic session
   tracking is back on.
+- **View tracking turned off by the behavior settings.** A view stopped while it is off ends without an event. The
+  Android SDK keeps that view open, and a later stop, once view tracking is back on, reports a duration that includes
+  the time in between.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every

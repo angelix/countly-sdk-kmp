@@ -322,7 +322,13 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         }
 
         if (!configProvider.getViewTrackingEnabled()) {
-            L.d("[ModuleViews] stopViewWithIDInternal, View tracking is disabled, ignoring call, it will not be stopped view name:[${vd.viewName}]")
+            //nothing goes out while view tracking is off, but the view ends, so that once it is back on no later stop
+            //ends it with the time in between
+            L.d("[ModuleViews] stopViewWithIDInternal, View tracking is disabled, the view ends without an event, view name:[${vd.viewName}]")
+            if (!vd.willStartAgain) {
+                viewDataMap.remove(vd.viewID)
+                forgetRestartedView(vd.viewID)
+            }
             return
         }
 

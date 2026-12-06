@@ -1633,6 +1633,32 @@ class ModuleConfigurationTests {
         countly.halt()
     }
 
+    /**
+     * A view stopped while view tracking is off ends without an event, so once the server turns view tracking back on
+     * no later stop ends it with the time in between.
+     */
+    @Test
+    fun viewStoppedWhileViewTrackingIsOff_endsWithoutAnEvent() = runCountlyTest {
+        val clock = TestClock(1_000_000_000L).also { it.install() }
+        val countly = initWithSettings(ServerConfigBuilder().defaults())
+        countly.views().startView("a")
+
+        answerSettings(ServerConfigBuilder().defaults().viewTracking(false).build())
+        fetchSettings(countly, countly.config!!)
+        clock.advanceBy(20_000)
+        countly.views().stopViewWithName("a")
+
+        clock.advanceBy(3_600_000)
+        answerSettings(ServerConfigBuilder().defaults().build())
+        fetchSettings(countly, countly.config!!)
+        countly.views().stopAllViews(null)
+
+        val viewEvents = store.getEvents().filter { it.contains("[CLY]_view") }
+        assertEquals(1, viewEvents.size, viewEvents.toString())
+        assertTrue(viewEvents.single().contains("\"visit\":\"1\""), viewEvents.single())
+        countly.halt()
+    }
+
     /** With tracking disabled, the store takes no event in, and counts w505. */
     @Test
     fun scenario_trackingDisabled() = runCountlyTest {
