@@ -29,9 +29,10 @@ class SettingsAnswerJvmTest {
             if (change == null && line.contains("[ModuleConfiguration] saveAndStoreDownloadedConfig")) {
                 //the settings the change fetches for the next user stay unanswered, so only this answer decides
                 server.onRequest = { if (it.params["method"] == "sc") neverAnswered.await() }
-                change = thread { countly!!.deviceId().changeWithoutMerge("next_user") }
+                val changing = thread { countly!!.deviceId().changeWithoutMerge("next_user") }
+                change = changing
                 //an answer that let the change in would see it finish here
-                change!!.join(200)
+                changing.join(200)
             }
         }
 
@@ -56,8 +57,9 @@ class SettingsAnswerJvmTest {
         val config = TestUtils.createBaseConfig(testScheduler, server).setLogListener { line, _ ->
             //immediate requests run one at a time, so the first to finish after the settings were answered is theirs
             if (halt == null && settingsAnswered && line.contains("[ImmediateRequestMaker] onPostExecute")) {
-                halt = thread { countly!!.halt() }
-                halt!!.join()
+                val halting = thread { countly!!.halt() }
+                halt = halting
+                halting.join()
             }
         }
 
