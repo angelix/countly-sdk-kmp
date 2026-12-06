@@ -57,9 +57,10 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   and a `w101`: a remote config download or feedback widget callback hears an error, as do the suspend calls, and a
   read goes through. The Android SDK checks this only for `changeServerUrl` and `changeAppKey`, so its other handles
   record into the storage the next `init` sends from, under the consent of the run that ended.
-- **The automatic app start of a later init.** Measured from the process's start, it is recorded only by the instances
-  initialised before the process's app start was recorded. The Android SDK records one at every `init`, so an `init`
-  after a halt sends an app start that runs from the process's start to that instance's first screen.
+- **The app start of a later init.** Measured from the process's start, it is recorded only by the instances
+  initialised before the process's app start was recorded, at their first screen or at `setAppIsLoaded`. The Android
+  SDK records one at every `init`, so an `init` after a halt sends an app start that runs from the process's start to
+  that instance's first screen, or to its `setAppIsLoaded` call.
 - **Where the app start is measured from.** On Android, from when the system started the app's process. The Android
   SDK measures it from when its `Countly` class is loaded, which its `Countly.applicationOnCreate()` asks the app to do
   in `Application.onCreate`, and an app that calls the SDK later loses the time before.

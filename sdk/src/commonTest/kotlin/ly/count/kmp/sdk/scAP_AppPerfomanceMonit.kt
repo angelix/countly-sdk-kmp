@@ -153,6 +153,31 @@ class scAP_AppPerfomanceMonit {
         later.halt()
     }
 
+    /**
+     * Nor does the app's manual trigger record one at such an init: it would measure from the start to that later
+     * call.
+     */
+    @Test
+    fun manualAppStart_initAfterTheProcessRecordedIt_recordsNone() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.setAppStartTimestampOverride(10000L)
+        config.apm.enableAppStartTimeTracking().enableManualAppLoadedTrigger()
+        val first = Countly().init(config)
+        first.apm().setAppIsLoaded()
+        assertEquals(1, apmRequests(first).size)
+        first.halt()
+
+        val laterConfig = createAPMConfig()
+        laterConfig.apm.setAppStartTimestampOverride(10000L)
+        laterConfig.apm.enableAppStartTimeTracking().enableManualAppLoadedTrigger()
+        laterConfig.appStartRecord = config.appStartRecord
+        val later = Countly().init(laterConfig)
+        later.apm().setAppIsLoaded()
+
+        assertEquals(emptyList(), apmRequests(later))
+        later.halt()
+    }
+
     /** A launch not measured from its process start, as a prewarmed launch on iOS, records no app start. */
     @Test
     fun automaticAppStart_launchNotMeasuredFromTheProcessStart_recordsNone() = runCountlyTest {
@@ -449,6 +474,30 @@ class scAP_AppPerfomanceMonit {
 
         assertTrue(apmRequests(countly).isEmpty())
         assertTrue(log.has(ModuleLog.LogLevel.Error, "[ModuleAPM] Encountered negative app start duration:[-10000] dropping app start duration request"))
+        countly.halt()
+    }
+
+    /**
+     * The same when the init finds the app in the foreground and drops the app start there: the next first screen
+     * start does not try it again.
+     */
+    @Test
+    fun appStart_endingBeforeItsStart_droppedAtAnInitInTheForeground_isNotTriedAgain() = runCountlyTest {
+        val config = createAPMConfig()
+        config.apm.enableAppStartTimeTracking().setAppStartTimestampOverride(clock.nowMs + 10_000)
+        val log = LogRecorder()
+        config.setLogListener(log)
+        val countly = Countly()
+        //a screen of the app is already started when the SDK initialises
+        countly.seedActivityCount(1)
+        countly.init(config)
+
+        countly.dispatchScreenStopped(act)
+        clock.advanceBy(20_000)
+        countly.dispatchScreenStarted(act)
+
+        assertTrue(apmRequests(countly).isEmpty())
+        assertEquals(listOf("[ModuleAPM] Encountered negative app start duration:[-10000] dropping app start duration request"), log.messages(ModuleLog.LogLevel.Error))
         countly.halt()
     }
 }

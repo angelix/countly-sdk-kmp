@@ -346,10 +346,19 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         networkTraces.clear()
     }
 
-    /** Sends the app start, from [appStartTimestamp] to [appLoadedTimestamp], once, when app start tracking is enabled. */
+    /**
+     * Sends the app start, from [appStartTimestamp] to [appLoadedTimestamp], once, when app start tracking is enabled,
+     * unless the process's app start was recorded before this instance was initialised: it would end at this
+     * instance's first screen, or where its app says the app is loaded, instead of where the app's start ended.
+     */
     internal fun recordAppStart(appLoadedTimestamp: Long) {
         if (!trackAppStartTime) {
             L.d("[ModuleAPM] Calling 'recordAppStart', call will be ignored due to app start tracking not being enabled")
+            return
+        }
+
+        if (appStartRecordedBeforeInit) {
+            L.d("[ModuleAPM] recordAppStart, the app start of the process was recorded before this instance was initialised, it is not recorded again")
             return
         }
 
@@ -380,11 +389,6 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
      * process started, as when the system started the process in the background and the user opened the app later.
      */
     private fun recordAutomaticAppStart(appLoadedTimestamp: Long) {
-        if (appStartRecordedBeforeInit) {
-            L.d("[ModuleAPM] recordAutomaticAppStart, the app start of the process was recorded before this instance was initialised, it is not recorded again")
-            return
-        }
-
         if (!appStartGiven && !launchMeasured()) {
             L.d("[ModuleAPM] recordAutomaticAppStart, the app's launch did not begin with its process, as when the system prewarmed it, the app start is not recorded")
             return
@@ -504,6 +508,8 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         if (trackAppStartTime && !useManualAppLoadedTrigger && _cly.lifecycleAtLeastStarted()) {
             L.d("[ModuleAPM] SDK detects that the app is in the foreground. Recording automatic app start duration")
             val currentTimestamp = UtilsTime.clock.now().toEpochMilliseconds()
+            //the app's first screen started before the init, so no later screen start ends the app start
+            hasFirstOnResumeHappened = true
             recordAutomaticAppStart(currentTimestamp)
         }
     }
