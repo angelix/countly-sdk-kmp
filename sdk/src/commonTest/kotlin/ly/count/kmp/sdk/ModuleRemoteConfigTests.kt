@@ -868,6 +868,31 @@ class ModuleRemoteConfigTests {
         countly.halt()
     }
 
+    /**
+     * A download given empty key arrays downloads every value, as one given none does: the answer replaces the stored
+     * values, and the callback hears a full update.
+     */
+    @Test
+    fun download_withEmptyKeyArrays_replacesTheStoredValues() = runCountlyTest {
+        val countly = Countly().init(config())
+        rcAnswer = "{\"a\":1}"
+
+        for (download in listOf<(RCDownloadCallback) -> Unit>(
+            { countly.remoteConfig().downloadOmittingKeys(emptyArray(), it) },
+            { countly.remoteConfig().downloadSpecificKeys(emptyArray(), it) },
+        )) {
+            storeValues(rcEStr("a", 123), rcEStr("b", "fg"))
+            var fullValueUpdate: Boolean? = null
+
+            download { _, _, full, _ -> fullValueUpdate = full }
+            runCurrent()
+
+            assertEquals(true, fullValueUpdate)
+            assertEquals(setOf("a"), countly.remoteConfig().getValues().keys)
+        }
+        countly.halt()
+    }
+
     /** The download callbacks hear the values in the public types: kotlinx JSON for objects and arrays. */
     @Test
     fun download_reportsJsonValuesAsKotlinxJson() = runCountlyTest {

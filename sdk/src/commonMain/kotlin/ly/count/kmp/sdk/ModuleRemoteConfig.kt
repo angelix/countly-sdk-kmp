@@ -113,7 +113,8 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             val requestedForAppKey = baseInfoProvider.getAppKey()
             val requestedFromServerUrl = baseInfoProvider.getServerURL()
             val requestedForDeviceId = deviceIdProvider.getDeviceId()
-            val clearOldValues = keysExcept == null && keysOnly == null
+            //a download without keys to include or omit, null or empty, answers with every value, which replace the stored ones
+            val clearOldValues = fullUpdate
 
             val waitingForAnswer = waitingCallbacks.await {
                 NotifyDownloadCallbacks(devProvidedCallback, RequestResult.Error, downloadStoppedError, fullUpdate, null)
