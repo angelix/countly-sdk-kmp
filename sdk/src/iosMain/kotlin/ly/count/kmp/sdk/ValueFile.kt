@@ -2,8 +2,8 @@
 // devices from 4 MB. The value is read once; after a change it is written back on a background thread, several
 // changes in quick succession in a single write, or at once on request. Foundation writes it to a temporary file that
 // then replaces the real one, so the file always holds a complete earlier or later value. A file the app may not read
-// yet, as before the first unlock after the device restarted, keeps its value: nothing is written over it, and once it
-// can be read its value is joined with the one set meanwhile.
+// yet, as before the first unlock after the device restarted, keeps its value: nothing is written over it, and once a
+// read finds that it can be read, its value is joined with the one set meanwhile.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -66,7 +66,10 @@ internal class ValueFile(
         synchronized(valueLock) { load() }
     }
 
-    /** The value, null when there is none. */
+    /**
+     * The value, null when there is none. Only this reads a file that could not be read before, so what a reader sets
+     * from the value it got never takes the place of a value joined behind its back.
+     */
     fun get(): String? = synchronized(valueLock) {
         if (fileNotReadYet) {
             load()
@@ -101,16 +104,16 @@ internal class ValueFile(
 
     /**
      * Writes the value to the file, or removes the file when there is none, unless the file holds every change, or
-     * holds a value that can not be read yet.
+     * holds a value that was not read yet: a write does not read the file, [get] does.
      */
     fun write() {
         synchronized(writeLock) {
             // Read before the value: the file then holds at least this many changes.
             val count = changeCount.value
             if (count == writtenChangeCount) return
-            val current = get()
-            if (synchronized(valueLock) { fileNotReadYet }) {
-                L.d("[ValueFile] The storage file [$path] can not be read yet, its value is kept and nothing is written")
+            val (current, notReadYet) = synchronized(valueLock) { value to fileNotReadYet }
+            if (notReadYet) {
+                L.d("[ValueFile] The storage file [$path] was not read yet, its value is kept and nothing is written")
                 return
             }
             val fileManager = NSFileManager.defaultManager

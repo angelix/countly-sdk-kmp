@@ -1,6 +1,7 @@
 // Tests for the file that keeps the iOS storage's request queue when the file is there but can not be used as it is:
 // one the app may not read yet, as before the first unlock after a restart, keeps its value until it can be read and
-// then holds the value set meanwhile after it, and a damaged one starts empty.
+// then holds the value set meanwhile after it, and a damaged one starts empty. Only a read finds out that the file
+// can be read by now, so a write between a read and the set that follows it loses nothing.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.BetaInteropApi
@@ -98,6 +99,28 @@ class ValueFileIosTest {
         assertNull(file.get())
         file.write()
         assertFalse(NSFileManager.defaultManager.fileExistsAtPath(path))
+    }
+
+    /**
+     * A write, as the one in the background after a change, does not read the file: when the file can be read by the
+     * time of a write that falls between a read and the set of what was made of it, the set value is still the one
+     * set meanwhile, and joins the file's value at the next read.
+     */
+    @Test
+    fun fileReadableByAWriteBetweenAReadAndItsSet_keepsItsValue() {
+        writeFile("stored")
+        refuseReading()
+        val file = valueFile()
+        file.set("first")
+        val read = file.get()
+
+        allowReading()
+        file.write()
+        file.set("$read+second")
+
+        assertEquals("stored,first+second", file.get())
+        file.write()
+        assertEquals("stored,first+second", readFile())
     }
 
     /** A file whose text can not be decoded starts empty, with an error logged, and takes the next value. */
