@@ -442,6 +442,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun flushQueues() {
             synchronized(_cly.lock) {
                 L.v("[RequestQueue] Calling 'flushQueues'")
+                if (!isLiveHandle("[RequestQueue] flushQueues")) {
+                    return
+                }
                 flushQueuesInternal()
             }
         }
@@ -450,6 +453,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun attemptToSendStoredRequests() {
             synchronized(_cly.lock) {
                 L.v("[RequestQueue] Calling 'attemptToSendStoredRequestsInternal'")
+                if (!isLiveHandle("[RequestQueue] attemptToSendStoredRequests")) {
+                    return
+                }
                 attemptToSendStoredRequestsInternal()
             }
         }
@@ -458,6 +464,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun overwriteAppKeys() {
             synchronized(_cly.lock) {
                 L.i("[Countly] Calling overwriteAppKeys")
+                if (!isLiveHandle("[RequestQueue] overwriteAppKeys")) {
+                    return
+                }
                 requestQueueOverwriteAppKeysInternal()
             }
         }
@@ -466,6 +475,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun eraseWrongAppKeyRequests() {
             synchronized(_cly.lock) {
                 L.i("[Countly] Calling eraseWrongAppKeyRequests")
+                if (!isLiveHandle("[RequestQueue] eraseWrongAppKeyRequests")) {
+                    return
+                }
                 requestQueueEraseAppKeysRequestsInternal()
             }
         }
@@ -477,6 +489,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun addDirectRequest(requestMap: Map<String, String>) {
             synchronized(_cly.lock) {
                 L.i("[Countly] Calling addDirectRequest")
+                if (!isLiveHandle("[RequestQueue] addDirectRequest")) {
+                    return
+                }
                 addDirectRequestInternal(requestMap)
             }
         }
@@ -490,6 +505,10 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun esWriteCachesToPersistence(callback: ExplicitStorageCallback?) {
             synchronized(_cly.lock) {
                 L.i("[Countly] Calling esWriteCachesToStorage")
+                if (!isLiveHandle("[RequestQueue] esWriteCachesToPersistence")) {
+                    callback?.WriteToStorageFinished(false)
+                    return
+                }
                 esWriteCachesToPersistenceInternal(callback)
             }
         }
@@ -509,6 +528,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun recordMetrics(metricsOverride: Map<String, String>?) {
             synchronized(_cly.lock) {
                 L.i("[RequestQueue] recordMetrics, Calling recordMetrics")
+                if (!isLiveHandle("[RequestQueue] recordMetrics")) {
+                    return
+                }
                 recordMetricsInternal(metricsOverride ?: emptyMap())
             }
         }
@@ -520,6 +542,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         public fun addCustomNetworkRequestHeaders(customHeaderValues: Map<String, String>?) {
             synchronized(_cly.lock) {
                 L.i("[RequestQueue] addCustomNetworkRequestHeaders, Calling addCustomNetworkRequestHeaders")
+                if (!isLiveHandle("[RequestQueue] addCustomNetworkRequestHeaders")) {
+                    return
+                }
                 _cly.addCustomNetworkRequestHeaders(customHeaderValues)
             }
         }
@@ -531,7 +556,8 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
          */
         public fun changeServerUrl(serverUrl: String?) {
             synchronized(_cly.lock) {
-                if (isLiveHandle("changeServerUrl")) {
+                L.i("[RequestQueue] changeServerUrl, Calling changeServerUrl")
+                if (isLiveHandle("[RequestQueue] changeServerUrl")) {
                     changeServerUrlInternal(serverUrl)
                 }
             }
@@ -544,21 +570,11 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
          */
         public fun changeAppKey(appKey: String?) {
             synchronized(_cly.lock) {
-                if (isLiveHandle("changeAppKey")) {
+                L.i("[RequestQueue] changeAppKey, Calling changeAppKey")
+                if (isLiveHandle("[RequestQueue] changeAppKey")) {
                     changeAppKeyInternal(appKey)
                 }
             }
-        }
-
-        /** Whether this handle belongs to the running instance's request queue; logs a w101 when it does not. */
-        private fun isLiveHandle(call: String): Boolean {
-            L.i("[RequestQueue] $call, Calling $call")
-            if (_cly.isInitialized() && _cly.moduleRequestQueue === this@ModuleRequestQueue) {
-                return true
-            }
-            L.w("[RequestQueue] $call, the SDK is not initialized or this handle belongs to an instance that was stopped since, the call is ignored")
-            L.trackLogCode("w101")
-            return false
         }
     }
 

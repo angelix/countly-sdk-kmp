@@ -52,6 +52,11 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 
 - **Halt and a later init.** Custom request headers added while the SDK runs and forced HTTP POST end with the run that
   set them: the next `init` takes both from its own config.
+- **Handles kept past a stop or a halt.** A feature handle the app took before a stop or a halt, such as `events()`,
+  belongs to a module the instance no longer runs. A call through it that changes something is ignored with a warning
+  and a `w101`: a remote config download or feedback widget callback hears an error, as do the suspend calls, and a
+  read goes through. The Android SDK checks this only for `changeServerUrl` and `changeAppKey`, so its other handles
+  record into the storage the next `init` sends from, under the consent of the run that ended.
 - **The automatic app start of a later init.** Measured from the process's start, it is recorded only by the instances
   initialised before the process's app start was recorded. The Android SDK records one at every `init`, so an `init`
   after a halt sends an app start that runs from the process's start to that instance's first screen.

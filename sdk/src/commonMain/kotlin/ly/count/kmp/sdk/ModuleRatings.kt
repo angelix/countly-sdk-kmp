@@ -89,6 +89,9 @@ public class ModuleRatings internal constructor(cly: Countly, config: CountlyCon
         public fun recordRatingWidgetWithID(widgetId: String?, rating: Int, email: String?, comment: String?, userCanBeContacted: Boolean) {
             synchronized(_cly.lock) {
                 L.i("[Ratings] Calling recordRatingWidgetWithID")
+                if (!isLiveHandle("[Ratings] recordRatingWidgetWithID")) {
+                    return
+                }
 
                 if (widgetId.isNullOrEmpty()) {
                     throw IllegalStateException("A valid widgetID must be provided. The current one is either null or empty")

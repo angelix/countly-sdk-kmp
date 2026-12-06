@@ -2,6 +2,11 @@
 // is built, and the hooks through which the SDK instance tells every module about its life and the app's.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.locks.synchronized
+
+/** The error a call through a handle that is not live ([ModuleBase.isLiveHandle]) gives the callback it answers. */
+internal const val notLiveHandleError = "The SDK is not initialized or this handle belongs to an instance that was stopped since"
+
 /**
  * A feature module of the SDK instance [cly]. The hooks are called by iterating the instance's modules in the order
  * init adds them; a module that reaches a sibling module through [cly] reads it into a local and checks it for null,
@@ -39,6 +44,23 @@ public abstract class ModuleBase internal constructor(cly: Countly, config: Coun
         config.configProvider?.let { configProvider = it }
         config.healthTracker?.let { healthTracker = it }
         config.deviceInfo?.let { deviceInfo = it }
+    }
+
+    /**
+     * Whether this module's handle belongs to the running instance. A handle the app took before a stop or a halt
+     * belongs to a module the instance no longer runs, whose consent and state are not the running instance's while
+     * its storage may be, so a call through it that changes something is ignored, with a warning and a w101 naming
+     * [call].
+     */
+    internal fun isLiveHandle(call: String): Boolean {
+        synchronized(_cly.lock) {
+            if (_cly.isInitialized() && _cly.modules.any { it === this }) {
+                return true
+            }
+        }
+        L.w("$call, the SDK is not initialized or this handle belongs to an instance that was stopped since, the call is ignored")
+        L.trackLogCode("w101")
+        return false
     }
 
     /**

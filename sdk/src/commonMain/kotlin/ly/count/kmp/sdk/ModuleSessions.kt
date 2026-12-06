@@ -303,6 +303,9 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         public fun beginSession() {
             synchronized(_cly.lock) {
                 L.i("[Sessions] Calling 'beginSession', automatic session tracking active:[${automaticSessionTrackingEnabled()}]")
+                if (!isLiveHandle("[Sessions] beginSession")) {
+                    return
+                }
                 healthTracker.recordUsage("sessions", "begin")
 
                 if (automaticSessionTrackingEnabled()) {
@@ -328,6 +331,9 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         public fun updateSession() {
             synchronized(_cly.lock) {
                 L.i("[Sessions] Calling 'updateSession', automatic session tracking active:[${automaticSessionTrackingEnabled()}]")
+                if (!isLiveHandle("[Sessions] updateSession")) {
+                    return
+                }
 
                 healthTracker.recordUsage("sessions", "update")
 
@@ -360,6 +366,9 @@ public class ModuleSessions internal constructor(cly: Countly, config: CountlyCo
         public fun endSession() {
             synchronized(_cly.lock) {
                 L.i("[Sessions] Calling 'endSession', automatic session tracking active:[${automaticSessionTrackingEnabled()}]")
+                if (!isLiveHandle("[Sessions] endSession")) {
+                    return
+                }
 
                 healthTracker.recordUsage("sessions", "end")
 

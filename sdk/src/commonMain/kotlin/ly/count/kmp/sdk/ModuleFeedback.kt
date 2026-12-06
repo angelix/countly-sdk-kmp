@@ -389,6 +389,10 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         public fun getAvailableFeedbackWidgets(callback: RetrieveFeedbackWidgets?) {
             synchronized(_cly.lock) {
                 L.i("[Feedback] Trying to retrieve feedback widget list")
+                if (!isLiveHandle("[Feedback] getAvailableFeedbackWidgets")) {
+                    callback?.let { report(it, null, notLiveHandleError) }
+                    return
+                }
 
                 getAvailableFeedbackWidgetsInternal(callback)
             }
@@ -444,6 +448,10 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         private fun retrieveWidgetData(widgetInfo: CountlyFeedbackWidget?, callback: RetrieveFeedbackWidgetData?): Boolean {
             synchronized(_cly.lock) {
                 L.i("[Feedback] Trying to retrieve feedback widget data")
+                if (!isLiveHandle("[Feedback] getFeedbackWidgetData")) {
+                    callback?.let { report(it, null, notLiveHandleError) }
+                    return callback != null
+                }
 
                 return getFeedbackWidgetDataInternal(widgetInfo, callback)
             }
@@ -460,6 +468,9 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         public fun reportFeedbackWidgetManually(widgetInfo: CountlyFeedbackWidget?, widgetData: JsonObject?, widgetResult: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Feedback] Trying to report feedback widget manually")
+                if (!isLiveHandle("[Feedback] reportFeedbackWidgetManually")) {
+                    return
+                }
 
                 reportFeedbackWidgetManuallyInternal(widgetInfo, widgetData?.toJSONObject(), widgetResult)
             }

@@ -347,7 +347,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         public fun changeWithoutMerge(deviceId: String?) {
             synchronized(_cly.lock) {
                 L.d("[DeviceId] Calling 'changeDeviceIdWithoutMerge'")
-                if (!isLiveHandle("changeWithoutMerge")) {
+                if (!isLiveHandle("[DeviceId] changeWithoutMerge")) {
                     return
                 }
 
@@ -365,7 +365,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         public fun changeWithMerge(deviceId: String?) {
             synchronized(_cly.lock) {
                 L.d("[DeviceId] Calling 'changeDeviceIdWithMerge'")
-                if (!isLiveHandle("changeWithMerge")) {
+                if (!isLiveHandle("[DeviceId] changeWithMerge")) {
                     return
                 }
 
@@ -393,7 +393,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         public fun setID(newDeviceID: String?) {
             synchronized(_cly.lock) {
                 L.d("[DeviceId] Calling 'setID'")
-                if (!isLiveHandle("setID")) {
+                if (!isLiveHandle("[DeviceId] setID")) {
                     return
                 }
 
@@ -412,21 +412,12 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         public fun enableTemporaryIdMode() {
             synchronized(_cly.lock) {
                 L.i("[DeviceId] Calling 'enableTemporaryIdMode'")
-                if (!isLiveHandle("enableTemporaryIdMode")) {
+                if (!isLiveHandle("[DeviceId] enableTemporaryIdMode")) {
                     return
                 }
 
                 changeDeviceIdWithoutMergeInternal(ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId)
             }
-        }
-
-        /** Whether this handle belongs to the instance's device ID module; logs an error when it does not. */
-        private fun isLiveHandle(call: String): Boolean {
-            if (_cly.moduleDeviceId !== this@ModuleDeviceId) {
-                L.e("[DeviceId] $call, this handle belongs to an instance that was stopped or halted since, the call is ignored. Use the instance's deviceId() again.")
-                return false
-            }
-            return true
         }
     }
 }

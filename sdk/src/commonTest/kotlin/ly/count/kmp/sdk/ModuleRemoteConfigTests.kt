@@ -662,7 +662,7 @@ class ModuleRemoteConfigTests {
         runCurrent()
 
         assertEquals(RequestResult.Error, result)
-        assertEquals("The instance was stopped before the remote config response arrived", error)
+        assertEquals(notLiveHandleError, error)
         assertTrue(downloads().isEmpty())
     }
 

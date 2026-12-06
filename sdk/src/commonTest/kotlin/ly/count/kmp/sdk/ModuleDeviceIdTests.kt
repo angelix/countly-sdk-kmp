@@ -157,7 +157,7 @@ class ModuleDeviceIdTests {
         countly.halt()
     }
 
-    /** A handle kept from before a halt is ignored with an error. */
+    /** A handle kept from before a halt is ignored with a warning. */
     @Test
     fun staleHandleIsIgnored() = runCountlyTest {
         val log = LogRecorder()
@@ -169,7 +169,7 @@ class ModuleDeviceIdTests {
         handle.changeWithoutMerge("ignored")
 
         assertEquals(TestUtils.commonDeviceId, countly.deviceId().getID())
-        assertTrue(log.has(ModuleLog.LogLevel.Error, "[DeviceId] changeWithoutMerge, this handle belongs to an instance that was stopped or halted since, the call is ignored. Use the instance's deviceId() again."))
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[DeviceId] changeWithoutMerge, the SDK is not initialized or this handle belongs to an instance that was stopped since, the call is ignored"))
         countly.halt()
     }
 }

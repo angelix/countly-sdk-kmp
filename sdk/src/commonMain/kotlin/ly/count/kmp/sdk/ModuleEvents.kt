@@ -325,6 +325,9 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         public fun recordPastEvent(key: String, segmentation: Map<String, Any?>?, count: Int, sum: Double, dur: Double, timestamp: Long) {
             synchronized(_cly.lock) {
                 L.i("[Events] Calling recordPastEvent: [$key]")
+                if (!isLiveHandle("[Events] recordPastEvent")) {
+                    return
+                }
                 healthTracker.recordUsage("events", "record")
 
                 var eventTimestamp = timestamp
@@ -346,6 +349,9 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
          */
         public fun startEvent(key: String): Boolean = synchronized(_cly.lock) {
             L.i("[Events] Calling startEvent: [$key]")
+            if (!isLiveHandle("[Events] startEvent")) {
+                return@synchronized false
+            }
             healthTracker.recordUsage("events", "start")
 
             startEventInternal(key)
@@ -370,6 +376,9 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
          */
         public fun endEvent(key: String, segmentation: Map<String, Any?>?, count: Int, sum: Double): Boolean = synchronized(_cly.lock) {
             L.i("[Events] Calling endEvent: [$key]")
+            if (!isLiveHandle("[Events] endEvent")) {
+                return@synchronized false
+            }
             healthTracker.recordUsage("events", "end")
 
             endEventInternal(key, segmentation, count, sum)
@@ -382,6 +391,9 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
          */
         public fun cancelEvent(key: String): Boolean = synchronized(_cly.lock) {
             L.i("[Events] Calling cancelEvent: [$key]")
+            if (!isLiveHandle("[Events] cancelEvent")) {
+                return@synchronized false
+            }
             healthTracker.recordUsage("events", "cancel")
 
             cancelEventInternal(key)
@@ -459,6 +471,9 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         public fun recordEvent(key: String, segmentation: Map<String, Any?>?, count: Int, sum: Double, dur: Double) {
             synchronized(_cly.lock) {
                 L.i("[Events] Calling recordEvent: [$key]")
+                if (!isLiveHandle("[Events] recordEvent")) {
+                    return
+                }
                 healthTracker.recordUsage("events", "record")
 
                 //the caller's map stays as it was: the limit is applied to a copy

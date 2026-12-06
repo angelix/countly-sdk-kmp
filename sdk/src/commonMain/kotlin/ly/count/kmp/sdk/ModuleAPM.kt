@@ -512,6 +512,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun startTrace(traceKey: String?) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'startTrace' with key:[$traceKey]")
+                if (!isLiveHandle("[Apm] startTrace")) {
+                    return
+                }
 
                 startTraceInternal(traceKey)
             }
@@ -526,6 +529,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun endTrace(traceKey: String?, customMetrics: Map<String, Int?>?) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'endTrace' with key:[$traceKey]")
+                if (!isLiveHandle("[Apm] endTrace")) {
+                    return
+                }
 
                 if (traceKey.isNullOrEmpty()) {
                     L.w("[Apm] Calling 'endTrace' with invalid traceKey")
@@ -551,6 +557,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun cancelTrace(traceKey: String?) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'cancelTrace' with key:[$traceKey]")
+                if (!isLiveHandle("[Apm] cancelTrace")) {
+                    return
+                }
 
                 cancelTraceInternal(traceKey)
             }
@@ -560,6 +569,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun cancelAllTraces() {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'cancelAllTraces'")
+                if (!isLiveHandle("[Apm] cancelAllTraces")) {
+                    return
+                }
 
                 cancelAllTracesInternal()
                 clearNetworkTraces()
@@ -576,6 +588,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun startNetworkRequest(networkTraceKey: String?, uniqueId: String?) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'startNetworkRequest' with key:[$networkTraceKey], uniqueID:[$uniqueId]")
+                if (!isLiveHandle("[Apm] startNetworkRequest")) {
+                    return
+                }
 
                 startNetworkRequestInternal(networkTraceKey, uniqueId)
             }
@@ -594,6 +609,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun endNetworkRequest(networkTraceKey: String?, uniqueId: String?, responseCode: Int, requestPayloadSize: Int, responsePayloadSize: Int) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'endNetworkRequest' with key:[$networkTraceKey], uniqueID:[$uniqueId]")
+                if (!isLiveHandle("[Apm] endNetworkRequest")) {
+                    return
+                }
 
                 endNetworkRequestInternal(networkTraceKey, uniqueId, responseCode, requestPayloadSize, responsePayloadSize)
             }
@@ -619,6 +637,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         ) {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'recordNetworkTrace' with key:[$networkTraceKey]")
+                if (!isLiveHandle("[Apm] recordNetworkTrace")) {
+                    return
+                }
 
                 recordNetworkRequestInternal(networkTraceKey, responseCode, requestPayloadSize, responsePayloadSize, requestStartTimestampMs, requestEndTimestampMs)
             }
@@ -631,6 +652,9 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         public fun setAppIsLoaded() {
             synchronized(_cly.lock) {
                 L.i("[Apm] Calling 'setAppIsLoaded'")
+                if (!isLiveHandle("[Apm] setAppIsLoaded")) {
+                    return
+                }
 
                 val timestamp = UtilsTime.clock.now().toEpochMilliseconds()
 

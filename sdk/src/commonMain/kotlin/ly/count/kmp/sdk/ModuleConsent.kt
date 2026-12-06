@@ -290,6 +290,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun removeConsentAll() {
             L.i("[Countly] removeConsentAll")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] removeConsentAll")) {
+                    return
+                }
                 removeConsentAllInternal(ConsentChangeSource.ChangeConsentCall)
             }
         }
@@ -298,6 +301,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun removeConsent(featureNames: Array<String>?) {
             L.i("[Countly] removeConsent")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] removeConsent")) {
+                    return
+                }
                 removeConsentInternal(featureNames, ConsentChangeSource.ChangeConsentCall)
             }
         }
@@ -306,6 +312,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun giveConsentAll() {
             synchronized(_cly.lock) {
                 L.i("[Consent] Giving consent for all features")
+                if (!isLiveHandle("[Consent] giveConsentAll")) {
+                    return
+                }
                 setConsentInternal(validFeatureNames, true, ConsentChangeSource.ChangeConsentCall)
             }
         }
@@ -314,6 +323,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun giveConsent(featureNames: Array<String>?) {
             L.i("[Countly] giveConsent")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] giveConsent")) {
+                    return
+                }
                 setConsentInternal(featureNames, true, ConsentChangeSource.ChangeConsentCall)
             }
         }
@@ -322,6 +334,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun setConsent(featureNames: Array<String>?, isConsentGiven: Boolean) {
             L.i("[Countly] setConsent")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] setConsent")) {
+                    return
+                }
                 setConsentInternal(featureNames, isConsentGiven, ConsentChangeSource.ChangeConsentCall)
             }
         }
@@ -330,6 +345,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun setConsentFeatureGroup(groupName: String?, isConsentGiven: Boolean) {
             L.i("[Countly] setConsentFeatureGroup, groupName: [$groupName], isConsentGiven: [$isConsentGiven]")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] setConsentFeatureGroup")) {
+                    return
+                }
                 if (!groupedFeatures.containsKey(groupName)) {
                     L.d("[Countly] setConsentFeatureGroup, Trying to set consent for a unknown feature group: [$groupName]")
                     return
@@ -342,6 +360,9 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
         public fun createFeatureGroup(groupName: String?, features: Array<String>?) {
             L.i("[Countly] createFeatureGroup, groupName: [$groupName], features: [${features?.contentToString()}]")
             synchronized(_cly.lock) {
+                if (!isLiveHandle("[Consent] createFeatureGroup")) {
+                    return
+                }
                 groupedFeatures[groupName] = features
             }
         }

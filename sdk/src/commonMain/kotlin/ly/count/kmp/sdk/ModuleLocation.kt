@@ -148,6 +148,9 @@ public class ModuleLocation internal constructor(cly: Countly, config: CountlyCo
         public fun disableLocation() {
             synchronized(_cly.lock) {
                 L.i("[Location] Calling 'disableLocation'")
+                if (!isLiveHandle("[Location] disableLocation")) {
+                    return
+                }
 
                 disableLocationInternal()
             }
@@ -166,6 +169,9 @@ public class ModuleLocation internal constructor(cly: Countly, config: CountlyCo
         public fun setLocation(countryCode: String?, city: String?, gpsCoordinates: String?, ipAddress: String?) {
             synchronized(_cly.lock) {
                 L.i("[Location] Calling 'setLocation'")
+                if (!isLiveHandle("[Location] setLocation")) {
+                    return
+                }
 
                 setLocationInternal(countryCode, city, gpsCoordinates, ipAddress)
             }

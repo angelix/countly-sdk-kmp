@@ -556,6 +556,10 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun downloadOmittingKeys(keysToOmit: Array<String>?, callback: RCDownloadCallback?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] downloadOmittingKeys")
+                if (!isLiveHandle("[RemoteConfig] downloadOmittingKeys")) {
+                    report(callback, RequestResult.Error, notLiveHandleError, false, null)
+                    return
+                }
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     report(callback, RequestResult.Error, null, false, null)
@@ -586,6 +590,10 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun downloadSpecificKeys(keysToInclude: Array<String>?, callback: RCDownloadCallback?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] downloadSpecificKeys")
+                if (!isLiveHandle("[RemoteConfig] downloadSpecificKeys")) {
+                    report(callback, RequestResult.Error, notLiveHandleError, false, null)
+                    return
+                }
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     report(callback, RequestResult.Error, null, false, null)
                     return
@@ -613,6 +621,10 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun downloadAllKeys(callback: RCDownloadCallback?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] downloadAllKeys")
+                if (!isLiveHandle("[RemoteConfig] downloadAllKeys")) {
+                    report(callback, RequestResult.Error, notLiveHandleError, true, null)
+                    return
+                }
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     report(callback, RequestResult.Error, null, true, null)
@@ -697,6 +709,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun enrollIntoABTestsForKeys(keys: Array<String>?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] enrollIntoABTestsForKeys")
+                if (!isLiveHandle("[RemoteConfig] enrollIntoABTestsForKeys")) {
+                    return
+                }
 
                 if (keys == null || keys.isEmpty()) {
                     L.w("[RemoteConfig] enrollIntoABTestsForKeys, A key should be provided to enroll the user.")
@@ -720,6 +735,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun exitABTestsForKeys(keys: Array<String>?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] exitABTestsForKeys")
+                if (!isLiveHandle("[RemoteConfig] exitABTestsForKeys")) {
+                    return
+                }
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     return
@@ -737,6 +755,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun registerDownloadCallback(callback: RCDownloadCallback?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] registerDownloadCallback")
+                if (!isLiveHandle("[RemoteConfig] registerDownloadCallback")) {
+                    return
+                }
                 if (callback == null) {
                     L.w("[RemoteConfig] registerDownloadCallback, the provided callback is null, it is not registered")
                     return
@@ -753,6 +774,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun removeDownloadCallback(callback: RCDownloadCallback?) {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] removeDownloadCallback")
+                if (!isLiveHandle("[RemoteConfig] removeDownloadCallback")) {
+                    return
+                }
                 val index = downloadCallbacks.indexOf(callback)
                 if (index >= 0) {
                     downloadCallbacks = downloadCallbacks.filterIndexed { i, _ -> i != index }
@@ -766,6 +790,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public fun clearAll() {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] clearAll")
+                if (!isLiveHandle("[RemoteConfig] clearAll")) {
+                    return
+                }
                 clearValueStoreInternal()
             }
         }
@@ -890,6 +917,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         private fun downloadVariantInformation(callback: RCVariantCallback, experimentInformation: Boolean): RCVariantResult? {
             synchronized(_cly.lock) {
                 L.i(if (experimentInformation) "[RemoteConfig] testingDownloadExperimentInformation" else "[RemoteConfig] testingFetchVariantInformation")
+                if (!isLiveHandle(if (experimentInformation) "[RemoteConfig] testingDownloadExperimentInformation" else "[RemoteConfig] testingDownloadVariantInformation")) {
+                    return notLiveHandleResult
+                }
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     return noConsentResult
@@ -907,6 +937,9 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         private fun enrollIntoVariant(keyName: String?, variantName: String?, callback: RCVariantCallback): RCVariantResult? {
             synchronized(_cly.lock) {
                 L.i("[RemoteConfig] testingEnrollIntoVariant")
+                if (!isLiveHandle("[RemoteConfig] testingEnrollIntoVariant")) {
+                    return notLiveHandleResult
+                }
 
                 if (!consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
                     return noConsentResult
@@ -961,5 +994,6 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         private const val answerStoppedError = "The instance was stopped before the server answered"
         private const val invalidVariantError = "Provided key/variant pair is invalid."
         private val noConsentResult = RCVariantResult(RequestResult.Error, "The remote config consent is not given")
+        private val notLiveHandleResult = RCVariantResult(RequestResult.Error, notLiveHandleError)
     }
 }

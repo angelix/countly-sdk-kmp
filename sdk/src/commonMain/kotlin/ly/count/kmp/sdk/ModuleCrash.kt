@@ -342,6 +342,9 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
          */
         public fun addCrashBreadcrumb(record: String?): Countly = synchronized(_cly.lock) {
             L.i("[Crashes] Adding crash breadcrumb")
+            if (!isLiveHandle("[Crashes] addCrashBreadcrumb")) {
+                return@synchronized _cly
+            }
             healthTracker.recordUsage("crashes", "log")
 
             addBreadcrumbInternal(record)
@@ -390,6 +393,9 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         private fun recordException(exception: Throwable?, itIsHandled: Boolean, customSegmentation: Map<String, Any?>?): Countly {
             val exceptionTrace = exception?.let(::crashStackTrace)
             return synchronized(_cly.lock) {
+                if (!isLiveHandle(if (itIsHandled) "[Crashes] recordHandledException" else "[Crashes] recordUnhandledException")) {
+                    return@synchronized _cly
+                }
                 recordExceptionInternal(exceptionTrace, itIsHandled, customSegmentation)
             }
         }

@@ -189,6 +189,9 @@ public class ModuleAttribution internal constructor(cly: Countly, config: Countl
         public fun recordDirectAttribution(campaignType: String?, campaignData: String?) {
             synchronized(_cly.lock) {
                 L.i("[Attribution] calling 'recordCampaign'")
+                if (!isLiveHandle("[Attribution] recordDirectAttribution")) {
+                    return
+                }
 
                 recordDirectAttributionInternal(campaignType, campaignData)
             }
@@ -202,6 +205,9 @@ public class ModuleAttribution internal constructor(cly: Countly, config: Countl
         public fun recordIndirectAttribution(attributionValues: Map<String, String?>?) {
             synchronized(_cly.lock) {
                 L.i("[Attribution] calling 'recordIndirectAttribution'")
+                if (!isLiveHandle("[Attribution] recordIndirectAttribution")) {
+                    return
+                }
 
                 recordIndirectAttributionInternal(attributionValues)
             }

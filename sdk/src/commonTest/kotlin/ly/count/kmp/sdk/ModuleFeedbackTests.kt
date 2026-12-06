@@ -863,7 +863,7 @@ class ModuleFeedbackTests {
         assertEquals(listOf<Pair<List<CountlyFeedbackWidget>?, String?>>(null to "The instance was stopped before the widget list arrived"), heard)
     }
 
-    /** A widget list asked through a feedback handle kept past halt is reported as stopped at once. */
+    /** A widget list asked through a feedback handle kept past halt is answered at once with an error. */
     @Test
     fun getAvailableFeedbackWidgets_afterHalt_answersWithAnError() = runCountlyTest {
         val countly = initCountly()
@@ -873,7 +873,7 @@ class ModuleFeedbackTests {
         val heard = mutableListOf<Pair<List<CountlyFeedbackWidget>?, String?>>()
         feedback.getAvailableFeedbackWidgets { widgets, error -> heard += widgets to error }
 
-        assertEquals(listOf<Pair<List<CountlyFeedbackWidget>?, String?>>(null to "The instance was stopped before the widget list arrived"), heard)
+        assertEquals(listOf<Pair<List<CountlyFeedbackWidget>?, String?>>(null to notLiveHandleError), heard)
     }
 
     /**

@@ -694,6 +694,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
          */
         public fun startAutoStoppedView(viewName: String?, viewSegmentation: Map<String, Any?>?): String? = synchronized(_cly.lock) {
             L.i("[Views] Calling startAutoStoppedView [$viewName]")
+            if (!isLiveHandle("[Views] startAutoStoppedView")) {
+                return@synchronized null
+            }
             healthTracker.recordUsage("views", "startAuto")
 
             if (autoViewTracker) {
@@ -714,6 +717,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun addSegmentationToViewWithID(viewID: String?, viewSegmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling addSegmentationToViewWithID for view ID: [$viewID]")
+                if (!isLiveHandle("[Views] addSegmentationToViewWithID")) {
+                    return
+                }
 
                 if (autoViewTracker) {
                     L.w("[Views] addSegmentationToViewWithID, manual view call will be ignored since automatic tracking is enabled.")
@@ -734,6 +740,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun addSegmentationToViewWithName(viewName: String?, viewSegmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling addSegmentationToViewWithName for Name: [$viewName]")
+                if (!isLiveHandle("[Views] addSegmentationToViewWithName")) {
+                    return
+                }
 
                 if (autoViewTracker) {
                     L.w("[Views] addSegmentationToViewWithName, manual view call will be ignored since automatic tracking is enabled.")
@@ -753,6 +762,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
          */
         public fun startView(viewName: String?): String? = synchronized(_cly.lock) {
             L.i("[Views] Calling startView vn[$viewName]")
+            if (!isLiveHandle("[Views] startView")) {
+                return@synchronized null
+            }
             healthTracker.recordUsage("views", "start")
 
             if (autoViewTracker) {
@@ -773,6 +785,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
          */
         public fun startView(viewName: String?, viewSegmentation: Map<String, Any?>?): String? = synchronized(_cly.lock) {
             L.i("[Views] Calling startView vn[$viewName] sg[${viewSegmentation?.size}]")
+            if (!isLiveHandle("[Views] startView")) {
+                return@synchronized null
+            }
             healthTracker.recordUsage("views", "start")
 
             if (autoViewTracker) {
@@ -792,6 +807,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun stopViewWithName(viewName: String?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling stopViewWithName vn[$viewName]")
+                if (!isLiveHandle("[Views] stopViewWithName")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "stop")
 
                 stopViewWithNameInternal(viewName, null)
@@ -807,6 +825,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun stopViewWithName(viewName: String?, viewSegmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling stopViewWithName vn[$viewName] sg[${viewSegmentation?.size}]")
+                if (!isLiveHandle("[Views] stopViewWithName")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "stop")
 
                 stopViewWithNameInternal(viewName, viewSegmentation)
@@ -821,6 +842,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun stopViewWithID(viewID: String?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling stopViewWithID vi[$viewID]")
+                if (!isLiveHandle("[Views] stopViewWithID")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "stop")
 
                 stopViewWithIDInternal(viewID, null)
@@ -836,6 +860,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun stopViewWithID(viewID: String?, viewSegmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling stopViewWithID vi[$viewID] sg[${viewSegmentation?.size}]")
+                if (!isLiveHandle("[Views] stopViewWithID")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "stop")
 
                 stopViewWithIDInternal(viewID, viewSegmentation)
@@ -850,6 +877,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun pauseViewWithID(viewID: String?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling pauseViewWithID vi[$viewID]")
+                if (!isLiveHandle("[Views] pauseViewWithID")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "pause")
 
                 pauseViewWithIDInternal(viewID)
@@ -864,6 +894,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun resumeViewWithID(viewID: String?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling resumeViewWithID vi[$viewID]")
+                if (!isLiveHandle("[Views] resumeViewWithID")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "resume")
 
                 resumeViewWithIDInternal(viewID)
@@ -878,6 +911,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun setGlobalViewSegmentation(segmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling setGlobalViewSegmentation sg[${segmentation?.size}]")
+                if (!isLiveHandle("[Views] setGlobalViewSegmentation")) {
+                    return
+                }
 
                 setGlobalViewSegmentationInternal(segmentation)
             }
@@ -891,6 +927,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun updateGlobalViewSegmentation(segmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling updateGlobalViewSegmentation sg[${segmentation?.size}]")
+                if (!isLiveHandle("[Views] updateGlobalViewSegmentation")) {
+                    return
+                }
 
                 if (segmentation == null) {
                     L.w("[View] When updating segmentation values, they can't be 'null'.")
@@ -910,6 +949,9 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         public fun stopAllViews(viewSegmentation: Map<String, Any?>?) {
             synchronized(_cly.lock) {
                 L.i("[Views] Calling stopAllViews sg[${viewSegmentation?.size}]")
+                if (!isLiveHandle("[Views] stopAllViews")) {
+                    return
+                }
                 healthTracker.recordUsage("views", "stopAll")
 
                 stopAllViewsInternal(viewSegmentation)

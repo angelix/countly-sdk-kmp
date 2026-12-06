@@ -336,6 +336,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param key String with property name to increment
          */
         public fun increment(key: String?): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] increment")) {
+                return@synchronized
+            }
             modifyCustomData(key, 1, "\$inc")
         }
 
@@ -346,6 +349,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value int value by which to increment
          */
         public fun incrementBy(key: String?, value: Int): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] incrementBy")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$inc")
         }
 
@@ -356,6 +362,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value int value by which to multiply
          */
         public fun multiply(key: String?, value: Int): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] multiply")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$mul")
         }
 
@@ -366,6 +375,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value int value to check for max
          */
         public fun saveMax(key: String?, value: Int): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] saveMax")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$max")
         }
 
@@ -376,6 +388,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value int value to check for min
          */
         public fun saveMin(key: String?, value: Int): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] saveMin")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$min")
         }
 
@@ -386,6 +401,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value String value to set
          */
         public fun setOnce(key: String?, value: String?): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] setOnce")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$setOnce")
         }
 
@@ -397,6 +415,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value String with value to add to array
          */
         public fun push(key: String?, value: String?): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] push")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$push")
         }
 
@@ -408,6 +429,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value String with value to add to array
          */
         public fun pushUnique(key: String?, value: String?): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] pushUnique")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$addToSet")
         }
 
@@ -419,6 +443,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          * @param value String with value to remove from array
          */
         public fun pull(key: String?, value: String?): Unit = synchronized(_cly.lock) {
+            if (!isLiveHandle("[UserProfile] pull")) {
+                return@synchronized
+            }
             modifyCustomData(key, value, "\$pull")
         }
 
@@ -430,6 +457,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          */
         public fun setProperty(key: String?, value: Any?): Unit = synchronized(_cly.lock) {
             L.i("[UserProfile] Calling 'setProperty'")
+            if (!isLiveHandle("[UserProfile] setProperty")) {
+                return@synchronized
+            }
 
             if (key == null) {
                 L.w("[UserProfile] setProperty, provided a null key, omitting call")
@@ -448,6 +478,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          */
         public fun setProperties(data: Map<String, Any?>?): Unit = synchronized(_cly.lock) {
             L.i("[UserProfile] Calling 'setProperties'")
+            if (!isLiveHandle("[UserProfile] setProperties")) {
+                return@synchronized
+            }
 
             if (data == null) {
                 L.i("[UserProfile] Provided data can not be 'null'")
@@ -461,6 +494,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          */
         public fun save(): Unit = synchronized(_cly.lock) {
             L.i("[UserProfile] Calling 'save'")
+            if (!isLiveHandle("[UserProfile] save")) {
+                return@synchronized
+            }
             saveInternal()
         }
 
@@ -469,6 +505,9 @@ public class ModuleUserProfile internal constructor(cly: Countly, config: Countl
          */
         public fun clear(): Unit = synchronized(_cly.lock) {
             L.i("[UserProfile] Calling 'clear'")
+            if (!isLiveHandle("[UserProfile] clear")) {
+                return@synchronized
+            }
             clearInternal()
         }
     }
