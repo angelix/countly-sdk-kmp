@@ -64,4 +64,18 @@ class TemporaryIDTests {
         assertEquals(expected, store.getRequests().toList())
         countly.halt()
     }
+
+    /** A stored ID with characters a URL encodes replaces the temporary ID whole, as the server reads the request. */
+    @Test
+    fun rqWithTempInitWithNoID_storedIdWithCharactersToEncode() = runCountlyTest {
+        val storedId = "a+b&c=d%e #f"
+        store.addRequest("aa=45&device_id=" + DeviceId.temporaryCountlyDeviceId + "&ff=bb", false)
+        store.setDeviceID(storedId)
+        store.setDeviceIDType(DeviceIdType.DEVELOPER_SUPPLIED.toString())
+
+        val countly = Countly().init(config())
+
+        assertEquals(mapOf("aa" to "45", "device_id" to storedId, "ff" to "bb"), TestUtils.requestParams(store.getRequests().single()))
+        countly.halt()
+    }
 }

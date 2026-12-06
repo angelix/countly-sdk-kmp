@@ -84,7 +84,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
     internal fun replaceTempIDWithRealIDinRQ(targetDeviceId: String) {
         val storedRequests = storageProvider.getRequests()
         val temporaryIdTag = "&device_id=" + ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId
-        val newIdTag = "&device_id=$targetDeviceId"
+        val newIdTag = "&device_id=" + UtilsNetworking.urlEncodeString(targetDeviceId)
         var foundOne = false
         for (a in storedRequests.indices) {
             if (storedRequests[a].contains(temporaryIdTag)) {

@@ -57,6 +57,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   checking the pins: every request with certificate pins, and those it waits for an answer to with public key pins.
 - **Request timeouts beyond 24 days.** A `setRequestTimeoutDuration` whose milliseconds do not fit an `Int` is the
   longest timeout that does, where the Android SDK fails every request.
+- **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every
+  other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
+  as another ID, or the request's other parameters wrong.
 
 ## The Android SDK's own API
 
