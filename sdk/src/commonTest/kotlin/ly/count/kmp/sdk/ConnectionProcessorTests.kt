@@ -107,6 +107,18 @@ class ConnectionProcessorTests {
         assertEquals("http://server" + endpoint + "?" + eventData + "&checksum256=" + checksum(eventData), request.builder.url.buildString())
     }
 
+    /**
+     * A GET request carries its data byte for byte, as it was hashed: a repeated name, names differing only in case and
+     * an empty name stay where and as they were, so the checksum the server computes over the query matches.
+     */
+    @Test
+    fun getQuery_isSentAsItWasHashed() {
+        val data = "timestamp=1&k=v&Timestamp=2&timestamp=3&=empty&a="
+        val request = processor().buildServerRequest(data, null)
+        assertEquals("http://server/i?" + data + "&checksum256=" + checksum(data), request.builder.url.buildString())
+        assertEquals(data + "&checksum256=" + checksum(data), request.builder.build().url.encodedQuery, "the engine is given the same query")
+    }
+
     /** The request timeout comes from the SDK behavior settings, which the server can change. */
     @Test
     fun timeoutFollowsTheBehaviorSettings() {

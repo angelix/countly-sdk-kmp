@@ -101,7 +101,7 @@ internal class ConnectionProcessor(
         }
 
         val builder = HttpRequestBuilder()
-        builder.url(urlStr)
+        setUrlWithQueryAsIs(builder, urlStr)
         builder.method = HttpMethod.Get
         applyTimeouts(builder)
         addCustomRequestHeaders(builder)
@@ -128,6 +128,22 @@ internal class ConnectionProcessor(
                 " | Approx data size: [$approximateDataSize B]",
         )
         return ServerRequest(builder, compressedBody.isNotEmpty())
+    }
+
+    /**
+     * Points [builder] at [url], whose query goes out byte for byte, as it was hashed. As parameters, Ktor would group a
+     * repeated name with its first occurrence, merge names that differ only in case and drop an empty name, and the
+     * checksum the server computes over the query would not match.
+     */
+    private fun setUrlWithQueryAsIs(builder: HttpRequestBuilder, url: String) {
+        val queryStart = url.indexOf('?')
+        if (queryStart < 0) {
+            builder.url(url)
+            return
+        }
+        builder.url(url.substring(0, queryStart))
+        //Ktor writes a name without values as it is
+        builder.url.encodedParameters.appendAll(url.substring(queryStart + 1), emptyList())
     }
 
     /**
