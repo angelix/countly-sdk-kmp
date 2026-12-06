@@ -165,7 +165,7 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
      */
     private fun recordUnhandledCrash(e: Throwable) {
         L.d("[ModuleCrash] Uncaught crash handler triggered")
-        if (consentProvider.getConsent(Countly.CountlyFeatureNames.crashes) && configProvider.getAutomaticCrashReportingEnabled()) {
+        if (consentProvider.getConsent(Countly.CountlyFeatureNames.crashes) && configProvider.getCrashReportingEnabled() && configProvider.getAutomaticCrashReportingEnabled()) {
             healthTracker.stopRecordingForCrash()
             val stackTrace = prepareStackTrace(crashStackTrace(e))
             val crashData = prepareCrashData(stackTrace, false, null)

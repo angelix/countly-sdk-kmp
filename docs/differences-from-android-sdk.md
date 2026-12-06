@@ -68,6 +68,8 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   requirement on or off, the features without the user's consent lose or get it as a consent call changes it: a
   running session ends first, and once consent is required the consent state goes to the server. The Android SDK
   changes the consent without telling its features, so a running session never ends.
+- **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
+  recorded ones are not. The Android SDK still reports them while its handler is in place.
 - **Leaving temporary ID mode.** The requests held under the temporary ID get the device ID URL encoded, as every
   other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
   as another ID, or the request's other parameters wrong.

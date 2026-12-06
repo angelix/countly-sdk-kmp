@@ -1,10 +1,10 @@
 // Tests for the handler of uncaught exceptions on the JVM and Android. The handler records an uncaught exception as a
 // fatal crash, written to storage before the handler that was in place before it gets the exception, and no failure of
 // its own stops that hand-over; with no handler before it, the exception gets the JVM's own report. Without the crashes
-// consent or automatic crash reporting, it only hands exceptions on. Halt takes the handler out of the chain where it
-// can. Recording all threads adds the other threads' stack traces. Ported from the uncaught exception cases of the
-// Countly Android SDK's ModuleCrashTests, ModuleConfigurationTests and MultiInstanceTests. Like those, the tests call
-// the handler directly rather than crash the test process.
+// consent, crash reporting or automatic crash reporting, it only hands exceptions on. Halt takes the handler out of
+// the chain where it can. Recording all threads adds the other threads' stack traces. Ported from the uncaught
+// exception cases of the Countly Android SDK's ModuleCrashTests, ModuleConfigurationTests and MultiInstanceTests. Like
+// those, the tests call the handler directly rather than crash the test process.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -117,6 +117,32 @@ class UncaughtExceptionHandlingJvmTest {
             assertTrue(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
             runCurrent()
             assertFalse(countly.moduleConfiguration!!.getAutomaticCrashReportingEnabled())
+
+            val exception = Exception("Fatal message")
+            currentHandler().uncaughtException(Thread.currentThread(), exception)
+
+            assertSame(exception, delegated)
+            assertEquals(emptyList(), TestUtils.getCurrentRQ(countly, "crash="))
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /** Once the server turns crash reporting off, as for recorded exceptions, the handler only hands exceptions on. */
+    @Test
+    fun crashReportingTurnedOffByTheServer_theHandlerOnlyHandsExceptionsOn() = runCountlyTest {
+        var delegated: Throwable? = null
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable -> delegated = throwable }
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/o/sdk", body = ServerConfigBuilder().crashReporting(false).build())
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        config.crashes.enableCrashReporting()
+        val countly = Countly().init(config)
+
+        try {
+            assertTrue(countly.moduleCrash!!.unhandledCrashHandlerInstalled)
+            runCurrent()
+            assertFalse(countly.moduleConfiguration!!.getCrashReportingEnabled())
 
             val exception = Exception("Fatal message")
             currentHandler().uncaughtException(Thread.currentThread(), exception)
