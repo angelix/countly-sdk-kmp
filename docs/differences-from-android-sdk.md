@@ -63,6 +63,10 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **Where the app start is measured from.** On Android, from when the system started the app's process. The Android
   SDK measures it from when its `Countly` class is loaded, which its `Countly.applicationOnCreate()` asks the app to do
   in `Application.onCreate`, and an app that calls the SDK later loses the time before.
+- **The automatic app start of a process started in the background.** A first screen more than a minute after the
+  process started records no automatic app start, unless the app gave the start: the system started the process for a
+  push, a broadcast or a job, and the user opened the app later. The Android SDK records the whole time between, which
+  can be hours.
 - **Stop and a later init.** A request on its way when the instance stops is sent once, in explicit storage mode too:
   the next `init` starts sending after it.
 - **Logging in production builds.** `disableSDKLoggingInProduction` also turns off console logging that the app turned
@@ -187,7 +191,7 @@ the Android SDK.
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
-| App start time | From the process's start | From the process's start; none for a prewarmed launch, or when the SDK starts in the background | From the JVM's start |
+| App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
 

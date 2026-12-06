@@ -1,5 +1,5 @@
 // On iOS the kernel's record of the app's own process holds the time it started, read through sysctl. A launch the
-// system prewarmed the process for, or one the SDK started in the background for, did not begin with the process.
+// system prewarmed the process for did not begin with the process.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.IntVar
@@ -43,11 +43,10 @@ internal actual fun processStartTimestampMs(): Long? = memScoped {
 }
 
 internal actual fun appLaunchMeasuredFromProcessStart(): Boolean =
-    launchMeasuredFromProcessStart(NSProcessInfo.processInfo.environment["ActivePrewarm"] as? String, IosLifecycleBridge.sdkStartedInTheBackground)
+    launchMeasuredFromProcessStart(NSProcessInfo.processInfo.environment["ActivePrewarm"] as? String)
 
 /**
  * Whether a launch began with its process: not when the process's ActivePrewarm [activePrewarm] is 1, as the system
- * sets it for a process it prewarmed, nor when the SDK [sdkStartedInTheBackground].
+ * sets it for a process it prewarmed.
  */
-internal fun launchMeasuredFromProcessStart(activePrewarm: String?, sdkStartedInTheBackground: Boolean): Boolean =
-    activePrewarm != "1" && !sdkStartedInTheBackground
+internal fun launchMeasuredFromProcessStart(activePrewarm: String?): Boolean = activePrewarm != "1"

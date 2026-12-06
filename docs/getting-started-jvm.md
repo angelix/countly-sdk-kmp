@@ -74,7 +74,8 @@ Countly.sharedInstance().init(config)
   place before it, the exception is printed as the JVM prints it. `enableRecordAllThreadsWithCrash()` adds every
   thread's stack trace to a crash report.
 - **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the JVM's start until the app is
-  loaded.
+  loaded. A first screen more than a minute after the JVM started records none; `setAppStartTimestampOverride` gives
+  the start for it.
 - **Views**: the app records its views through `Countly.sharedInstance().views()`; automatic view tracking is not
   available on the JVM.
 - **Networking**: requests go through Ktor with the OkHttp engine. Certificate and public key pinning

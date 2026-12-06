@@ -376,7 +376,8 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
      * Records the app start that ends at [appLoadedTimestamp], the first screen's start, unless the process's app start
      * was recorded before this instance was initialised: measured from the process start, it would end at this
      * instance's first screen instead of the app's. Nor is it recorded from the process start of a launch that did not
-     * begin with its process.
+     * begin with its process, or when the first screen came more than [longestLaunchFromProcessStartMs] after the
+     * process started, as when the system started the process in the background and the user opened the app later.
      */
     private fun recordAutomaticAppStart(appLoadedTimestamp: Long) {
         if (appStartRecordedBeforeInit) {
@@ -385,7 +386,12 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         }
 
         if (!appStartGiven && !launchMeasured()) {
-            L.d("[ModuleAPM] recordAutomaticAppStart, the app's launch did not begin with its process, as when the system prewarmed it or launched it in the background, the app start is not recorded")
+            L.d("[ModuleAPM] recordAutomaticAppStart, the app's launch did not begin with its process, as when the system prewarmed it, the app start is not recorded")
+            return
+        }
+
+        if (!appStartGiven && appLoadedTimestamp - appStartTimestamp > longestLaunchFromProcessStartMs) {
+            L.d("[ModuleAPM] recordAutomaticAppStart, the first screen started [${appLoadedTimestamp - appStartTimestamp}] ms after the process, as after a start in the background, the app start is not recorded")
             return
         }
 
@@ -669,6 +675,12 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
     }
 
     internal companion object {
+        /**
+         * The longest time from the process start to the first screen that counts as the app's launch. A longer one is
+         * a process the system started in the background, for a push or a job, that the user opened later.
+         */
+        internal const val longestLaunchFromProcessStartMs = 60_000L
+
         /** The metric keys the SDK reports itself, which a custom metric cannot use. */
         internal val reservedKeys: Array<String> = arrayOf("response_time", "response_payload_size", "response_code", "request_payload_size", "duration", "slow_rendering_frames", "frozen_frames")
 

@@ -153,7 +153,7 @@ class scAP_AppPerfomanceMonit {
         later.halt()
     }
 
-    /** A launch not measured from its process start, as a prewarmed or background launch on iOS, records no app start. */
+    /** A launch not measured from its process start, as a prewarmed launch on iOS, records no app start. */
     @Test
     fun automaticAppStart_launchNotMeasuredFromTheProcessStart_recordsNone() = runCountlyTest {
         val config = createAPMConfig()
@@ -203,6 +203,40 @@ class scAP_AppPerfomanceMonit {
         assertEquals(1, apmRequests(other).size)
         first.halt()
         other.halt()
+    }
+
+    /**
+     * A first screen more than a minute after the process started, as in a process the system started in the
+     * background for a push or a job and the user opened later, records no automatic app start.
+     */
+    @Test
+    fun automaticAppStart_firstScreenOverAMinuteAfterTheProcessStart_recordsNone() = runCountlyTest {
+        val processStart = processStartTimestampMs() ?: Countly.applicationStart
+        clock.nowMs = processStart + 60_001
+        val config = createAPMConfig()
+        config.apm.enableAppStartTimeTracking()
+        val countly = Countly().init(config)
+
+        countly.dispatchScreenStarted(act)
+
+        assertEquals(emptyList(), apmRequests(countly))
+        assertTrue(config.appStartRecord.isRecorded().not())
+        countly.halt()
+    }
+
+    /** A first screen up to a minute after the process started records the app start from the process start. */
+    @Test
+    fun automaticAppStart_firstScreenWithinAMinuteOfTheProcessStart_isRecorded() = runCountlyTest {
+        val processStart = processStartTimestampMs() ?: Countly.applicationStart
+        clock.nowMs = processStart + 60_000
+        val config = createAPMConfig()
+        config.apm.enableAppStartTimeTracking()
+        val countly = Countly().init(config)
+
+        countly.dispatchScreenStarted(act)
+
+        validateDeviceTrace(apmRequests(countly).single(), "app_start", processStart, processStart + 60_000)
+        countly.halt()
     }
 
     /** With the manual app loaded trigger, no screen records the app start, and without setAppIsLoaded nothing does. */

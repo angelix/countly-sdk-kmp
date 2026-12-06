@@ -64,8 +64,9 @@ pinned certificates it can not read, ends the app.
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,
   where the official iOS SDK reports the size of the app's window, which differs in landscape and in Split View.
 - **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the process's start until the app
-  is loaded. A launch the system prewarmed the process for, or one the SDK starts in the background for, records none,
-  as the process started long before the launch; `setAppStartTimestampOverride` gives the start for it.
+  is loaded. A launch the system prewarmed the process for records none, nor does a first screen more than a minute
+  after the process started, as after a launch in the background, since the process started long before the user
+  opened the app; `setAppStartTimestampOverride` gives the start for them.
 - **Networking**: requests go through Ktor with the Darwin engine. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) answer the server trust challenge: the system's evaluation
   first, then the pins.

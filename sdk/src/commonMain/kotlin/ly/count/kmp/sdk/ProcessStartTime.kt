@@ -7,7 +7,6 @@ internal expect fun processStartTimestampMs(): Long?
 
 /**
  * Whether the app's launch began with its process, so that the app start is measured from the process start. On iOS
- * it did not when the system prewarmed the process ahead of the launch, or when the SDK started while the app was in
- * the background, as in a launch in the background.
+ * it did not when the system prewarmed the process ahead of the launch.
  */
 internal expect fun appLaunchMeasuredFromProcessStart(): Boolean
