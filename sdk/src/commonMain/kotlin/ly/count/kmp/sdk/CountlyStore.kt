@@ -12,6 +12,21 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
 import kotlin.math.min
 
+/**
+ * What the stores over one storage share: the lock of their queues, and in explicit storage mode the cache of what the
+ * storage holds, so that the request a stopped instance's processor sends after the stop is gone for the store of the
+ * next init over the same storage too.
+ */
+internal class SharedStoreState {
+    val lock = SynchronizedObject()
+
+    /** In explicit storage mode, what the stores read from or wrote for the storage, by key. Guarded by [lock]. */
+    val esCache = HashMap<String, String>()
+
+    /** In explicit storage mode, whether [esCache] holds queue changes not yet written to storage. Guarded by [lock]. */
+    var esDirtyFlag = false
+}
+
 /** The version of the stored data's layout that this SDK writes. */
 internal const val DATA_SCHEMA_VERSIONS = 4
 
@@ -20,15 +35,22 @@ internal const val DATA_SCHEMA_VERSIONS = 4
  * except a request added with writeInSync and the explicit storage cache, which are flushed at once.
  *
  * [lock] guards the queues and the explicit storage cache. Reentrant: the locked methods call each other. Stores over
- * the same storage share one lock, so a stopped instance's queue that is still sending and the next instance over
- * the same storage do not overwrite each other's queue changes.
+ * the same storage share one lock and one explicit storage cache ([shared]), so a stopped instance's queue that is
+ * still sending and the next instance over the same storage do not overwrite each other's queue changes.
  */
 internal class CountlyStore(
     private val storage: KeyValueStorage,
     private val L: ModuleLog,
     private val explicitStorageModeEnabled: Boolean = false,
-    private val lock: SynchronizedObject = SynchronizedObject(),
+    private val shared: SharedStoreState = SharedStoreState(),
 ) : StorageProvider, EventQueueProvider {
+    private val lock: SynchronizedObject = shared.lock
+
+    /**
+     * In explicit storage mode, the request queue, event queue and health check state by storage key. A key that is
+     * missing has not been read from storage yet.
+     */
+    private val esCache: HashMap<String, String> = shared.esCache
 
     @Volatile
     override var maxRequestQueueSize: Int = 1000
@@ -52,17 +74,8 @@ internal class CountlyStore(
     @Volatile
     private var configurationProvider: ConfigurationProvider? = null
 
-    /** In explicit storage mode, whether the cache holds queue changes not yet written to storage. */
-    private var esDirtyFlag = false
-
     /** Whether [erase] emptied the storage, after which this store writes nothing. */
     private var erased = false
-
-    /**
-     * In explicit storage mode, the request queue, event queue and health check state by storage
-     * key. A key that is missing has not been read from storage yet.
-     */
-    private val esCache = HashMap<String, String>()
 
     fun setLimits(maxRequestQueueSize: Int) {
         this.maxRequestQueueSize = maxRequestQueueSize
@@ -111,7 +124,7 @@ internal class CountlyStore(
         synchronized(lock) {
             if (explicitStorageModeEnabled) {
                 esCache[REQUEST_PREFERENCE] = requestQueue
-                esDirtyFlag = true
+                shared.esDirtyFlag = true
                 //a synchronous write is a fatal crash report, and nothing persists the cache once the process ends
                 if (writeInSync) {
                     esWriteCacheToStorage(null)
@@ -132,7 +145,7 @@ internal class CountlyStore(
             if (explicitStorageModeEnabled) {
                 L.v("[CountlyStore] Writing EQ to cache")
                 esCache[EVENTS_PREFERENCE] = eventQueue
-                esDirtyFlag = true
+                shared.esDirtyFlag = true
             } else {
                 L.v("[CountlyStore] Writing EQ to preferences")
                 writeStorage { putString(EVENTS_PREFERENCE, eventQueue) }
@@ -142,12 +155,12 @@ internal class CountlyStore(
 
     override fun esWriteCacheToStorage(callback: ExplicitStorageCallback?) {
         synchronized(lock) {
-            L.v("[CountlyStore] Trying to write ES cache to storage[$explicitStorageModeEnabled], is dirty flag:[$esDirtyFlag]")
+            L.v("[CountlyStore] Trying to write ES cache to storage[$explicitStorageModeEnabled], is dirty flag:[$shared.esDirtyFlag]")
             if (!explicitStorageModeEnabled) {
                 return
             }
             var writePerformed = false //flag for indicating if anything will be written
-            if (esDirtyFlag) {
+            if (shared.esDirtyFlag) {
                 for ((key, cachedValue) in esCache) {
                     //write only the values that differ from what is in persistent storage
                     if (cachedValue != (storage.getString(key) ?: "")) {
@@ -158,7 +171,7 @@ internal class CountlyStore(
                 if (writePerformed) {
                     storage.flush()
                 }
-                esDirtyFlag = false
+                shared.esDirtyFlag = false
             }
             //signal the caller about the write that was potentially done
             callback?.WriteToStorageFinished(writePerformed)
@@ -421,7 +434,7 @@ internal class CountlyStore(
     fun clear() {
         synchronized(lock) {
             storage.clear()
-            esDirtyFlag = false
+            shared.esDirtyFlag = false
             esCache.clear()
         }
     }

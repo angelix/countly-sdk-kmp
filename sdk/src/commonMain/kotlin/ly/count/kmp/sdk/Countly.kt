@@ -352,7 +352,7 @@ public class Countly internal constructor() {
             config.storageOverride ?: createKeyValueStorage(context!!, storageNamespace, config.appKey!!, L),
             L,
             config.explicitStorageModeEnabled,
-            storeLock(storageNamespace),
+            sharedStoreState(storageNamespace, config.storageOverride),
         ).also { config.countlyStore = it }
         countlyStore = store
 
@@ -1004,7 +1004,8 @@ public class Countly internal constructor() {
 
     /**
      * Stops the instance and keeps what it stored: the next init sends the requests that are still queued. A
-     * request already on its way is still sent, with the requests queued behind it.
+     * request already on its way is still sent, with the requests queued behind it; in explicit storage mode those
+     * wait for the next init.
      */
     public fun stop() {
         if (isDetachedHandle("stop")) {
@@ -1525,15 +1526,18 @@ public class Countly internal constructor() {
         /** The registered instances by name. */
         private val instances = HashMap<String, Countly>()
 
-        /** The lock of the stores over each storage namespace, shared by every instance that ever used it. */
-        private val storeLocks = HashMap<String, SynchronizedObject>()
+        /**
+         * What the stores over each storage share, by storage namespace and, for a storage a test gave, that storage:
+         * kept for every instance that ever used it.
+         */
+        private val sharedStoreStates = HashMap<Pair<String, KeyValueStorage?>, SharedStoreState>()
 
         private fun registryKey(name: String?): String = if (name.isNullOrEmpty()) DEFAULT_NAME else name
 
         private fun registeredInstance(key: String): Countly? = synchronized(registryLock) { instances[key] }
 
-        private fun storeLock(storageNamespace: String): SynchronizedObject =
-            synchronized(registryLock) { storeLocks.getOrPut(storageNamespace) { SynchronizedObject() } }
+        private fun sharedStoreState(storageNamespace: String, storageOverride: KeyValueStorage?): SharedStoreState =
+            synchronized(registryLock) { sharedStoreStates.getOrPut(storageNamespace to storageOverride) { SharedStoreState() } }
 
         /** The shared instance, registered under [DEFAULT_NAME]. */
         public fun sharedInstance(): Countly = instance(DEFAULT_NAME)

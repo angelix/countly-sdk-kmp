@@ -410,6 +410,32 @@ class CountlyTests {
         assertEquals("", CountlyStore(config.storageOverride!!, ModuleLog()).getHealthCheckCounterState())
     }
 
+    /**
+     * In explicit storage mode, a request on its way at a stop is sent once: the next init over the same storage does
+     * not send it again after the stopped instance's processor sent it.
+     */
+    @Test
+    fun testStop_explicitStorageModeSendsTheRequestOnItsWayOnce() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val gate = CompletableDeferred<Unit>()
+        server.onRequest = { if (it.params["n"] == "on_its_way") gate.await() }
+        val config = TestUtils.createBaseConfig(testScheduler, server).enableExplicitStorageMode()
+        val countly = initCountly(config)
+        countly.requestQueue().addDirectRequest(mapOf("n" to "on_its_way"))
+        runCurrent()
+
+        countly.stop()
+        countly.init(config)
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        advanceTimeBy(countly.timerPeriodMs)
+        runCurrent()
+
+        assertEquals(1, server.received.count { it.params["n"] == "on_its_way" })
+        countly.halt()
+    }
+
     /** In explicit storage mode, stop writes the requests held in memory to storage, so a later init has them. */
     @Test
     fun testStop_explicitStorageModeWritesTheCaches() = runCountlyTest {
