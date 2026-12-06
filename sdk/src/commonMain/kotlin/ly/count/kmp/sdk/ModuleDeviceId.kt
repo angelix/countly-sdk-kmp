@@ -282,6 +282,8 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             } else {
                 L.w("[ModuleDeviceId] changeDeviceIdWithMerge, the remote config module is gone, not clearing remote config")
             }
+            //before the merge request is queued: a gathered log batch queued after it then goes out under the new ID
+            L.onDeviceIdMerge(deviceIdInstance.getCurrentId(), deviceId)
             requestQueueProvider.changeDeviceId(deviceId, deviceIdInstance.getCurrentId())
             deviceIdInstance.changeToCustomId(deviceId)
             publishDeviceIdState()

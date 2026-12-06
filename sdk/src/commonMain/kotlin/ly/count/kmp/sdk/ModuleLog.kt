@@ -132,6 +132,12 @@ public class ModuleLog {
     @Volatile
     private var deviceIdProvider: DeviceIdProvider? = null
 
+    /**
+     * The device IDs the server was asked to merge into another, for a batch taken before a merge and queued after it.
+     * Guarded by [logBufferLock].
+     */
+    private val mergedDeviceIds = MergedDeviceIds()
+
     @Volatile
     private var requestQueueProvider: RequestQueueProvider? = null
 
@@ -341,7 +347,7 @@ public class ModuleLog {
      * Uploads every buffered line on the calling thread, so that each request is queued with the current device ID.
      * Called right before the device ID changes without merge, after which the gather is stopped. A delivery already
      * under way is let finish first, for a second at most; the batch it took is queued under the device ID it was
-     * taken for whenever it finishes.
+     * taken for whenever it finishes, or the one that was merged into since.
      */
     internal fun flushGatheredLogsBeforeDeviceIdChange() {
         val requestQueue = requestQueueProvider
@@ -369,6 +375,18 @@ public class ModuleLog {
             }
         }
     }
+
+    /**
+     * Notes that the server is about to be asked to merge the user of [mergedDeviceId] into [deviceId]: a batch taken
+     * for [mergedDeviceId] that is queued from here on goes out under [deviceId], as the server knows the other no more
+     * once it merged.
+     */
+    internal fun onDeviceIdMerge(mergedDeviceId: String, deviceId: String) {
+        synchronized(logBufferLock) { mergedDeviceIds.merge(mergedDeviceId, deviceId) }
+    }
+
+    /** The device ID to queue [batch] under: the one it was taken for, or the one that was merged into since. */
+    private fun deviceIdToQueueUnder(batch: LogBatch): String? = synchronized(logBufferLock) { mergedDeviceIds.current(batch.deviceId) }
 
     /**
      * Takes [deliveryLock] on the calling thread once the delivery holding it finishes, waiting [limit] at most, as the
@@ -427,6 +445,7 @@ public class ModuleLog {
             logGatherLevels = ModuleConfiguration.logGatheringAllLevels
             logGatherBatchSize = ModuleConfiguration.logGatheringDefaultBatchSize
             pendingTailBatch = null
+            mergedDeviceIds.clear()
             clearBufferLocked()
         }
     }
@@ -665,7 +684,7 @@ public class ModuleLog {
         val batch = takeLogBatch(includePartialBatch) ?: return false
 
         d("[ModuleLog] uploadLogBatch, uploading a gathered log batch, size:[${batch.payload.length}] characters")
-        if (!requestQueue.sendSdkLogs(batch.payload, batch.deviceId)) {
+        if (!requestQueue.sendSdkLogs(batch.payload, deviceIdToQueueUnder(batch))) {
             //the queue refused it (torn down, or tracking flipped off in between), so the lines are still ours
             restoreLogBatch(batch)
             return false
@@ -675,7 +694,7 @@ public class ModuleLog {
 
     /**
      * One batch taken out of the buffer: the payload plus what it was built from, so a refused send can put it back,
-     * and the device ID when it was taken, which its lines were gathered for.
+     * and the device ID when it was taken, which its lines were gathered for ([deviceIdToQueueUnder]).
      */
     private class LogBatch(val gatherId: String, val payload: String, val lines: List<LogLine>, val dropped: Int, val deviceId: String?)
 
@@ -791,7 +810,7 @@ public class ModuleLog {
         setOwnTransportWork(true)
         try {
             d("[ModuleLog] uploadTailBatch, uploading the last [${tail.lines.size}] lines of the stopped gather")
-            if (!requestQueue.sendSdkLogs(tail.payload, tail.deviceId)) {
+            if (!requestQueue.sendSdkLogs(tail.payload, deviceIdToQueueUnder(tail))) {
                 d("[ModuleLog] uploadTailBatch, the request queue refused the last batch, its lines are dropped")
             }
         } catch (ex: Exception) {

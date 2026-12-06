@@ -2,7 +2,8 @@
 // gathered lines while it holds the instance's lock, waits for a delivery under way a bounded time only, as the Android
 // SDK does, so an app's log listener that calls the SDK from the delivery's thread holds neither of them up for good,
 // the batch that delivery took goes out under the device ID its lines were gathered for, and an interrupt of the
-// changing thread ends the wait without ending the change.
+// changing thread ends the wait without ending the change. A batch a delivery holds while the device ID changes with
+// merge goes out under the ID the server merges its user into.
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.mock.respond
@@ -49,6 +50,28 @@ class LogDeliveryJvmTest {
     }
 
     /**
+     * The batch the delivery took before a device ID change with merge is queued after the merge request, so it goes
+     * out under the device ID its user was merged into: the server knows the one before no more.
+     */
+    @Test
+    fun deviceIdMergeWhileADeliveryHoldsItsBatch_theBatchGoesOutUnderTheMergedDeviceId() = runCountlyTest {
+        val scenario = changeDeviceIdWhileTheDeliveryWaitsForTheInstance(interruptTheChange = false, merge = true)
+
+        assertTrue(!scenario.change.isAlive, "the device ID change finishes")
+        assertNull(scenario.changeError.get(), "the device ID change throws nothing")
+        assertTrue(scenario.deliveryQueuedItsBatch.await(5, TimeUnit.SECONDS), "the delivery queues its batch")
+        //read before the sent ones: a request sent meanwhile is then in both lists, not in neither
+        val queued = TestUtils.getCurrentRQ(scenario.countly)
+        val requests = scenario.server.received.map { it.params } + queued
+        val merge = requests.indexOfFirst { "old_device_id" in it }
+        assertTrue(merge >= 0, "the merge request is queued")
+        val logBatchesAfterTheMerge = requests.drop(merge + 1).filter { ModuleLog.keySdkLogs in it }
+        assertTrue(logBatchesAfterTheMerge.isNotEmpty(), "the batch is queued after the merge request")
+        assertEquals(emptyList(), logBatchesAfterTheMerge.filter { it["device_id"] != nextDeviceId }.map { it["device_id"] })
+        scenario.countly.halt()
+    }
+
+    /**
      * An interrupt of the thread that changes the device ID ends its wait for the delivery as the time limit does: the
      * change goes on to set the next device ID, and the thread is still interrupted afterwards.
      */
@@ -80,15 +103,16 @@ class LogDeliveryJvmTest {
 
     /**
      * Has a delivery log its batch, which the app's log listener forwards as a crash breadcrumb, while a thread of its
-     * own changes the device ID without merge and holds the instance's lock the breadcrumb needs; that thread is
-     * interrupted before the change when [interruptTheChange]. Returns once the change ended, or after 10 seconds. The
-     * server arms the gather for the first device ID only, so every batch belongs to it.
+     * own changes the device ID, without merge unless [merge], and holds the instance's lock the breadcrumb needs; that
+     * thread is interrupted before the change when [interruptTheChange]. Returns once the change ended, or after 10
+     * seconds. The server arms the gather for the first device ID, so every batch belongs to it, and for the ID that
+     * one is merged into.
      */
-    private fun TestScope.changeDeviceIdWhileTheDeliveryWaitsForTheInstance(interruptTheChange: Boolean): Scenario {
+    private fun TestScope.changeDeviceIdWhileTheDeliveryWaitsForTheInstance(interruptTheChange: Boolean, merge: Boolean = false): Scenario {
         val server = TestServer()
         val gatherOn = ServerConfigBuilder().defaults().logGatheringOn("gather_id", logGatheringAllLevels, logGatheringMinBatchSize).build()
         server.route = { request ->
-            if (request.params["method"] == "sc" && request.params["device_id"] == TestUtils.commonDeviceId) respond(gatherOn) else null
+            if (request.params["method"] == "sc" && (merge || request.params["device_id"] == TestUtils.commonDeviceId)) respond(gatherOn) else null
         }
         val countly = Countly()
         val scenario = AtomicReference<Scenario?>(null)
@@ -98,7 +122,7 @@ class LogDeliveryJvmTest {
                 Thread.currentThread().interrupt()
             }
             try {
-                countly.deviceId().changeWithoutMerge(nextDeviceId)
+                if (merge) countly.deviceId().changeWithMerge(nextDeviceId) else countly.deviceId().changeWithoutMerge(nextDeviceId)
             } catch (e: Throwable) {
                 running.changeError.set(e)
             }
@@ -113,7 +137,7 @@ class LogDeliveryJvmTest {
         val forwarding = AtomicBoolean(false)
         val listener = ModuleLog.LogCallback { line, _ ->
             val onChanger = changing.get() && Thread.currentThread() === change
-            if (onChanger && line.contains("[DeviceId] Calling 'changeDeviceIdWithoutMerge'")) {
+            if (onChanger && line.contains("[DeviceId] Calling 'changeDeviceIdWith")) {
                 changeHoldsTheInstance.countDown()
             }
             if (line.contains("[ModuleLog] flushGatheredLogsBeforeDeviceIdChange, a log batch delivery is still running")) {
