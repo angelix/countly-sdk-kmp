@@ -172,6 +172,21 @@ class ModuleAttributionTests {
     }
 
     /**
+     * Campaign data is read as standard JSON: single-quoted data, which the Android SDK's org.json reads, can not be
+     * read, and nothing is recorded
+     */
+    @Test
+    fun postInitOnlyDA_singleQuotedData_isNotRecorded() = runCountlyTest {
+        val mCountly = initWithAttribution(null, null, null)
+
+        mCountly.attribution().recordDirectAttribution(daType_Countly, "{'cid':'$cid_1'}")
+
+        assertTrue(TestUtils.getCurrentRQ(mCountly).isEmpty())
+        assertEquals(1, TestUtils.logCode(mCountly, "w700"))
+        mCountly.halt()
+    }
+
+    /**
      * Validate that after init provided direct attribution is recorded correctly
      * "cuid" is empty string, only "cid" is recorded
      */

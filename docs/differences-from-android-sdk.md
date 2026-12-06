@@ -25,6 +25,9 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 
 - **Module accessors before init.** `events()`, `views()` and the other module accessors log the same warning as the
   Android SDK before `init`, then throw `IllegalStateException` where the Android SDK returns null.
+- **JSON the app passes as text**, the campaign data of `recordDirectAttribution` and `setSDKBehaviorSettings`, is
+  read as standard JSON. The Android SDK's org.json also reads single quotes, unquoted names, `=` between a name and its
+  value, comments and text after the end; this SDK logs that it can not read such text and leaves it out.
 - **`MetricProvider`**: none of its methods takes a `Context`, and it has no `getDisplayMetrics`. Every method returns
   null by default, which leaves that metric to the SDK, so a provider overrides only the metrics it replaces.
 - **SDK identity.** Requests carry `sdk_name` `kmp-native-android`, `kmp-native-ios` or `kmp-native-jvm`, and this
