@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sample talks to a local Countly server over plain http: 10.0.2.2 from the emulator, the Mac's
+     LAN address from a phone. Cleartext is allowed to every host because that address differs per
+     network; a real app keeps cleartext off. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

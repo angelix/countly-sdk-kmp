@@ -1,0 +1,28 @@
+# XcodeGen spec of the sample's iOS app: a SwiftUI app showing the shared Compose screen from the Shared
+# framework, which a pre-build step compiles with Gradle. Generate the project with `xcodegen` in this
+# directory; the generated iosApp.xcodeproj stays out of git.
+name: iosApp
+options:
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - iosApp
+    settings:
+      base:
+        PRODUCT_NAME: iosApp
+        PRODUCT_BUNDLE_IDENTIFIER: ly.count.kmp.sample
+        INFOPLIST_FILE: iosApp/Info.plist
+        # The Gradle step reads and writes outside the project directory.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared"]
+    preBuildScripts:
+      - name: Compile the Shared framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/../.."
+          ./gradlew -p sample :shared:embedAndSignAppleFrameworkForXcode
