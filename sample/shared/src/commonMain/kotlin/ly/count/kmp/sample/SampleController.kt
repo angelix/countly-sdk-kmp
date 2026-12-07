@@ -5,6 +5,7 @@ package ly.count.kmp.sample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -244,6 +245,17 @@ class SampleController(
 
     /** A line of the sample's own in the activity panel. */
     internal fun note(text: String) = log.append(LogMessage(ModuleLog.LogLevel.Info, "[Sample] $text"))
+
+    /**
+     * Runs [action] when [waitMs] have passed. The wait belongs to the controller and not to the screen that asked,
+     * which may be gone by then, as when the app is left meanwhile.
+     */
+    internal fun afterAWait(waitMs: Long, action: () -> Unit) {
+        scope.launch {
+            delay(waitMs)
+            action()
+        }
+    }
 
     /** [source]'s values while the SDK is running, [stopped] while it is not. */
     private fun <T> whileRunning(stopped: T, source: Countly.() -> Flow<T>): StateFlow<T> =

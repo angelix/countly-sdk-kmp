@@ -19,19 +19,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import ly.count.kmp.sdk.messaging.CountlyPush
 
 @Composable
 internal actual fun PushSection(controller: SampleController) = Section("Push notifications") {
     val context = LocalContext.current.applicationContext
     val activity = LocalActivity.current
-    val scope = rememberCoroutineScope()
     var permitted by remember { mutableStateOf(notificationsPermitted(context)) }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permitted = notificationsPermitted(context)
@@ -41,12 +37,16 @@ internal actual fun PushSection(controller: SampleController) = Section("Push no
 
     /** Shows the field's message with [display], after the wait when that is on, and notes what came of it. */
     fun show(display: (CountlyPush.Message) -> Boolean?) {
-        scope.launch {
-            if (afterAWait) {
-                delay(WAIT_MS)
-            }
+        val messageData = data
+        val showNow = {
             permitted = notificationsPermitted(context)
-            controller.note(shown(data, display))
+            controller.note(shown(messageData, display))
+        }
+        if (afterAWait) {
+            //the controller waits, as the system may destroy the activity, and this screen with it, once the app is left
+            controller.afterAWait(WAIT_MS, showNow)
+        } else {
+            showNow()
         }
     }
 
