@@ -98,6 +98,14 @@ public final class ly/count/kmp/sdk/Countly$CountlyFeatureNames {
 	public static final field views Ljava/lang/String;
 }
 
+public final class ly/count/kmp/sdk/Countly$CountlyMessagingProvider : java/lang/Enum {
+	public static final field FCM Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static final field HMS Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static fun values ()[Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+}
+
 public class ly/count/kmp/sdk/CountlyConfig {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V

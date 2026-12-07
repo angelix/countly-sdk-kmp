@@ -162,6 +162,17 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
     final fun userProfile(): ly.count.kmp.sdk/ModuleUserProfile.UserProfile // ly.count.kmp.sdk/Countly.userProfile|userProfile(){}[0]
     final fun views(): ly.count.kmp.sdk/ModuleViews.Views // ly.count.kmp.sdk/Countly.views|views(){}[0]
 
+    final enum class CountlyMessagingProvider : kotlin/Enum<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> { // ly.count.kmp.sdk/Countly.CountlyMessagingProvider|null[0]
+        enum entry FCM // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.FCM|null[0]
+        enum entry HMS // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.HMS|null[0]
+
+        final val entries // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): ly.count.kmp.sdk/Countly.CountlyMessagingProvider // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.values|values#static(){}[0]
+    }
+
     final object Companion { // ly.count.kmp.sdk/Countly.Companion|null[0]
         final const val DEFAULT_NAME // ly.count.kmp.sdk/Countly.Companion.DEFAULT_NAME|{}DEFAULT_NAME[0]
             final fun <get-DEFAULT_NAME>(): kotlin/String // ly.count.kmp.sdk/Countly.Companion.DEFAULT_NAME.<get-DEFAULT_NAME>|<get-DEFAULT_NAME>(){}[0]

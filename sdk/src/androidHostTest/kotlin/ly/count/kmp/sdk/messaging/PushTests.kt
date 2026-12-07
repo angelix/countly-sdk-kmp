@@ -1,7 +1,8 @@
 // Tests for the Android push code under Robolectric: decoding the data of a push message into a message with its
 // link, buttons, large icon and collapse key, also when parts of the data are missing or malformed, and recording the
-// action taken on a message, at once when the SDK is initialized and at its next init otherwise. Ported from the
-// Countly Android SDK's PushTests where they have a counterpart there.
+// action taken on a message, at once when the SDK is initialized and at its next init otherwise; and what the push
+// config keeps of what the app sets. Ported from the Countly Android SDK's PushTests where they have a counterpart
+// there.
 package ly.count.kmp.sdk.messaging
 
 import android.os.Parcel
@@ -30,7 +31,7 @@ class PushTests {
 
     @AfterTest
     fun tearDown() {
-        PushTestSupport.haltSharedInstance()
+        PushTestSupport.resetPush()
     }
 
     @Test
@@ -228,6 +229,57 @@ class PushTests {
         assertFalse(message.has("yours"))
         assertEquals("the app's own value", message.data("mine"))
         assertNull(message.data("yours"))
+    }
+
+    @Test
+    fun config_startsWithNothingChosenOrAllowed() {
+        val cfg = CountlyConfigPush(application)
+
+        assertNull(cfg.provider)
+        assertEquals(emptySet(), cfg.allowedIntentClassNames)
+        assertEquals(emptySet(), cfg.allowedIntentPackageNames)
+        assertEquals(emptySet(), cfg.allowedIntentSchemes)
+        assertFalse(cfg.useAdditionalIntentRedirectionChecks)
+        assertNull(cfg.notificationButtonURLHandler)
+    }
+
+    @Test
+    fun config_keepsTheNamesAndTheHandlerItIsGiven() {
+        val handler = CountlyNotificationButtonURLHandler { _, _ -> true }
+
+        val cfg = CountlyConfigPush(application)
+            .setAllowedIntentClassNames(listOf("com.a.A", "com.a.A"))
+            .setAllowedIntentPackageNames(listOf("com.a"))
+            .setNotificationButtonURLHandler(handler)
+
+        assertEquals(setOf("com.a.A"), cfg.allowedIntentClassNames)
+        assertEquals(setOf("com.a"), cfg.allowedIntentPackageNames)
+        assertEquals(handler, cfg.notificationButtonURLHandler)
+        assertFalse(cfg.useAdditionalIntentRedirectionChecks)
+    }
+
+    /** A link's scheme is compared in lower case, so the allowed ones are kept that way. */
+    @Test
+    fun setAllowedIntentSchemes_keepsThemInLowerCase() {
+        val cfg = CountlyConfigPush(application).setAllowedIntentSchemes(listOf("HTTPS", "MyApp"))
+        assertEquals(setOf("https", "myapp"), cfg.allowedIntentSchemes)
+
+        assertEquals(emptySet(), cfg.setAllowedIntentSchemes(null).allowedIntentSchemes)
+    }
+
+    @Test
+    fun enableAdditionalIntentRedirectionChecks_turnsThemOn() {
+        assertTrue(CountlyConfigPush(application).enableAdditionalIntentRedirectionChecks().useAdditionalIntentRedirectionChecks)
+    }
+
+    /** The one-call push convenience enables the checks and allow-lists the given classes. */
+    @Test
+    fun enableRecommendedSecuritySettings_push_appliesBundle() {
+        val cfg = CountlyConfigPush(application).enableRecommendedSecuritySettings(listOf("com.a.A", "com.b.B"))
+
+        assertTrue(cfg.useAdditionalIntentRedirectionChecks)
+        assertTrue(cfg.allowedIntentClassNames.contains("com.a.A"))
+        assertTrue(cfg.allowedIntentClassNames.contains("com.b.B"))
     }
 
     @Test

@@ -220,6 +220,15 @@ public class Countly internal constructor() {
         public const val metrics: String = "metrics"
     }
 
+    /** The push providers of an Android app. A push token is sent to the server with the provider that gave it. */
+    public enum class CountlyMessagingProvider {
+        /** Firebase Cloud Messaging. */
+        FCM,
+
+        /** Huawei's push kit. */
+        HMS,
+    }
+
     /**
      * Initialises the instance with [config]; must be called before the instance is used. A second call while the
      * instance runs changes nothing.

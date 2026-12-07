@@ -1,11 +1,18 @@
-// The Android entry point of push notifications: the message a push carries, its buttons, and the decoding of a
-// message from the data of the push that arrived. Ported from the Countly Android SDK's CountlyPush.
+// The Android entry point of push notifications: its initialization with the app's push configuration, which settles
+// on the push provider; the push token on its way to the server, kept until the SDK is initialized and has push
+// consent; the message a push carries, its buttons, and the decoding of a message from the data of the push that
+// arrived. Ported from the Countly Android SDK's CountlyPush.
 package ly.count.kmp.sdk.messaging
 
 import android.content.Context
 import android.net.Uri
 import android.os.Parcelable
+import ly.count.kmp.sdk.Countly
+import ly.count.kmp.sdk.CountlyStore
+import ly.count.kmp.sdk.ModuleLog
+import ly.count.kmp.sdk.pushStorage
 import java.net.URL
+import java.util.concurrent.Executor
 
 /** Holds the push messaging logic of the SDK on Android. */
 public object CountlyPush {
@@ -26,6 +33,30 @@ public object CountlyPush {
 
     /** The intent extra with the class names of the activities a tapped notification may start. */
     public const val ALLOWED_CLASS_NAMES: String = "allowed_class_names"
+
+    private const val FIREBASE_MESSAGING_CLASS = "com.google.firebase.messaging.FirebaseMessaging"
+
+    private const val HUAWEI_MESSAGING_CLASS = "com.huawei.hms.push.HmsMessageService"
+    private const val HUAWEI_CONFIG_CLASS = "com.huawei.agconnect.config.AGConnectServicesConfig"
+    private const val HUAWEI_INSTANCEID_CLASS = "com.huawei.hms.aaid.HmsInstanceId"
+
+    /** The configuration the app initialized push with; null before that. */
+    @Volatile
+    internal var countlyConfigPush: CountlyConfigPush? = null
+
+    /** Whether [init] found a push provider and finished. */
+    @Volatile
+    internal var initFinished: Boolean = false
+
+    //the token the app handed over last, kept so that giving push consent later can send it without asking the provider
+    @Volatile
+    internal var lastToken: AndroidPushToken? = null
+
+    /** Runs the work that may not be done on the main thread: asking Huawei's push kit for its token. */
+    @Volatile
+    internal var backgroundExecutor: Executor = Executor { Thread(it, "CountlyPush").start() }
+
+    private val L: ModuleLog get() = Countly.sharedInstance().L
 
     /** Message object encapsulating data in `RemoteMessage` sent from Countly server. */
     public interface Message : Parcelable {
@@ -190,6 +221,52 @@ public object CountlyPush {
     }
 
     /**
+     * Does what the push consent of the SDK asks of the push code. With consent, the token the app handed over goes to
+     * the server; when it handed none over, Huawei's push kit is asked for its token, as it gives none by itself on
+     * its later systems. Firebase has no such call the SDK could make: its token comes from the app.
+     */
+    private fun onPushConsent(consent: Boolean) {
+        val config = countlyConfigPush
+        val provider = config?.provider
+        if (config == null || provider == null || !consent) {
+            return
+        }
+
+        val token = lastToken
+        if (token != null) {
+            onTokenRefresh(token.token, token.provider)
+        } else if (provider == Countly.CountlyMessagingProvider.HMS) {
+            backgroundExecutor.execute { onTokenRefresh(huaweiToken(config.application), Countly.CountlyMessagingProvider.HMS) }
+        }
+    }
+
+    /**
+     * The token of Huawei's push kit for this app, asked through the push kit's classes; null when it gives none.
+     * The push kit does not allow the call on the main thread.
+     */
+    private fun huaweiToken(context: Context): String? {
+        val config = UtilsMessaging.reflectiveCallStrict(HUAWEI_CONFIG_CLASS, null, "fromContext", L, context to Context::class.java)
+        if (config == null) {
+            L.e("No Huawei Config")
+            return null
+        }
+
+        val appId = UtilsMessaging.reflectiveCall(HUAWEI_CONFIG_CLASS, config, "getString", L, "client/app_id")
+        if (appId !is String || appId.isEmpty()) {
+            L.e("No Huawei app id in config")
+            return null
+        }
+
+        val instanceId = UtilsMessaging.reflectiveCallStrict(HUAWEI_INSTANCEID_CLASS, null, "getInstance", L, context to Context::class.java)
+        if (instanceId == null) {
+            L.e("No Huawei instance id class")
+            return null
+        }
+
+        return UtilsMessaging.reflectiveCall(HUAWEI_INSTANCEID_CLASS, instanceId, "getToken", L, appId, "HCM") as? String
+    }
+
+    /**
      * Decode message from `RemoteMessage#getData()` map into [Message].
      *
      * @param data map to decode
@@ -201,5 +278,116 @@ public object CountlyPush {
         }
         val message = ModulePush.MessageImpl(data)
         return if (message.id() == null) null else message
+    }
+
+    /**
+     * Token refresh callback to be called from `FirebaseMessagingService#onNewToken`, and with the token the app
+     * asks Firebase for at its start.
+     *
+     * @param token String token to be sent to Countly server
+     */
+    public fun onTokenRefresh(token: String?) {
+        onTokenRefresh(token, Countly.CountlyMessagingProvider.FCM)
+    }
+
+    /**
+     * Token refresh callback to be called from the message service of the push provider. The token goes to the server
+     * once the push code and the SDK are initialized and there is push consent, and is kept until then. A call
+     * without a token or without a provider is ignored.
+     *
+     * @param token String token to be sent to Countly server
+     * @param provider which provider the token belongs to
+     */
+    public fun onTokenRefresh(token: String?, provider: Countly.CountlyMessagingProvider?) {
+        if (token.isNullOrEmpty() || provider == null) {
+            L.w("[CountlyPush, onTokenRefresh] No token or no provider given, ignoring call")
+            return
+        }
+        val pushToken = AndroidPushToken(token, provider)
+        lastToken = pushToken
+
+        if (!initFinished) {
+            L.i("[CountlyPush, onTokenRefresh] CountlyPush is not initialized, keeping the token")
+            return
+        }
+
+        if (!Countly.sharedInstance().isInitialized()) {
+            //is some edge cases this might be called before the SDK is initialized
+            L.i("[CountlyPush, onTokenRefresh] SDK is not initialized, keeping the token")
+            return
+        }
+
+        if (!getPushConsent(null)) {
+            L.i("[CountlyPush, onTokenRefresh] Consent not given, keeping the token")
+            return
+        }
+
+        L.i("[CountlyPush, onTokenRefresh] Refreshing push token, for [$provider]")
+        Countly.sharedInstance().onRegistrationId(pushToken)
+    }
+
+    /**
+     * Initialize Countly messaging functionality
+     *
+     * @param countlyConfigPush push configuration
+     */
+    public fun init(countlyConfigPush: CountlyConfigPush?) {
+        init(countlyConfigPush, UtilsMessaging.reflectiveClassExists(FIREBASE_MESSAGING_CLASS, L), UtilsMessaging.reflectiveClassExists(HUAWEI_MESSAGING_CLASS, L))
+    }
+
+    /** [init] in an app that has Firebase's messaging class when [firebasePresent] and Huawei's when [huaweiPresent]. */
+    internal fun init(countlyConfigPush: CountlyConfigPush?, firebasePresent: Boolean, huaweiPresent: Boolean) {
+        if (countlyConfigPush == null) {
+            L.e("[CountlyPush, init] Can't initialize Countly Push, provided 'CountlyConfigPush' was null")
+            return
+        }
+
+        L.i("[CountlyPush, init] Initializing Countly Push, provider:[${countlyConfigPush.provider}]")
+
+        this.countlyConfigPush = countlyConfigPush
+        // set preferred push provider
+        val provider = resolveProvider(countlyConfigPush.provider, firebasePresent, huaweiPresent)
+        if (provider == null) {
+            // print error in case no push provider is available
+            L.e("Countly push didn't initialize. Neither FirebaseMessaging, nor HmsMessageService class in the class path. Please either add Firebase / Huawei dependencies or don't use CountlyPush.")
+            L.trackLogCode("e130")
+            return
+        }
+        countlyConfigPush.setProvider(provider)
+
+        CountlyStore.storeMessagingProvider(if (provider == Countly.CountlyMessagingProvider.FCM) 1 else 2, pushStorage(countlyConfigPush.application))
+
+        Countly.pushConsentListener = ::onPushConsent
+
+        //mark this so that sanity checks can be performed in the future
+        initFinished = true
+
+        //an SDK that was initialized first told its push consent before this code listened
+        onPushConsent(getPushConsent(countlyConfigPush.application))
+    }
+
+    /** The provider to use: [preferred] when its classes are there, else the other when its are, else null. */
+    internal fun resolveProvider(preferred: Countly.CountlyMessagingProvider?, firebasePresent: Boolean, huaweiPresent: Boolean): Countly.CountlyMessagingProvider? =
+        when {
+            preferred == Countly.CountlyMessagingProvider.HMS && huaweiPresent -> Countly.CountlyMessagingProvider.HMS
+            firebasePresent -> Countly.CountlyMessagingProvider.FCM
+            huaweiPresent -> Countly.CountlyMessagingProvider.HMS
+            else -> null
+        }
+
+    /**
+     * Whether there is push consent: the SDK's own when it is initialized, else the one it stored for the push code,
+     * which is read through [context].
+     */
+    internal fun getPushConsent(context: Context?): Boolean {
+        val countly = Countly.sharedInstance()
+        val consent = countly.moduleConsent
+        return when {
+            //if SDK is initialized, use the stored value
+            countly.isInitialized() && consent != null -> consent.getConsent(Countly.CountlyFeatureNames.push)
+            //if the SDK is not initialized, use the cached value
+            context != null -> CountlyStore.getConsentPushNoInit(pushStorage(context))
+            else -> false
+        }
     }
 }
