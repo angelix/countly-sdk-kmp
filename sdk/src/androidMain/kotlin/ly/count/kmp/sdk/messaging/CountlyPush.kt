@@ -331,11 +331,14 @@ public object CountlyPush {
      * Attaches the push payload extras ([EXTRA_MESSAGE] / [EXTRA_ACTION_INDEX]) to an
      * outgoing ACTION_VIEW intent only when the link resolves to our own app, so the message data is
      * not leaked to an external app that happens to handle the link. Shared by the push-activity link
-     * paths and the dialog button path so the leak-prevention logic lives in one place.
+     * paths and the dialog button path so the leak-prevention logic lives in one place. An intent that gets the
+     * payload is made to name the activity it resolved to: the system does not show this lookup every app that can
+     * open the link, but offers the link to all of them when it is started.
      */
     internal fun forwardPayloadIfOwnApp(context: Context, intent: Intent, messageBundle: Bundle, actionIndex: Int) {
         val linkTarget = intent.resolveActivity(context.packageManager)
         if (linkTarget != null && context.packageName == linkTarget.packageName) {
+            intent.component = linkTarget
             intent.putExtra(EXTRA_MESSAGE, messageBundle)
             intent.putExtra(EXTRA_ACTION_INDEX, actionIndex)
         }

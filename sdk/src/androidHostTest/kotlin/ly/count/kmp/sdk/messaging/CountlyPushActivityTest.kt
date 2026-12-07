@@ -251,6 +251,7 @@ class CountlyPushActivityTest {
         val activity = tap(tapIntent(message("c.l" to "myapp://orders/42")))
 
         assertTrue(activity.isFinishing)
+        assertEquals(listOf("msgIdA", "0"), cachedPushAction())
     }
 
     /** With the additional checks the app names each activity a notification may start; nothing is recorded for another. */
@@ -300,13 +301,15 @@ class CountlyPushActivityTest {
         val base = Intent(application, CountlyPushActivity::class.java).putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
         val aString = "not what belongs here"
         val messageBundleOf = { value: Bundle.() -> Unit -> Intent(base).putExtra(CountlyPush.EXTRA_INTENT, appIntent().putExtra(CountlyPush.EXTRA_MESSAGE, Bundle().apply(value))) }
+        val appIntentWithAMessage = { appIntent().putExtra(CountlyPush.EXTRA_MESSAGE, Bundle().apply { putParcelable(CountlyPush.EXTRA_MESSAGE, message()) }) }
         val intents = mapOf(
             "the intent is a string" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, aString),
             "the intent is a bundle" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, Bundle()),
             "the message bundle is a string" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, appIntent().putExtra(CountlyPush.EXTRA_MESSAGE, aString)),
             "the message is a string" to messageBundleOf { putString(CountlyPush.EXTRA_MESSAGE, aString) },
             "the message is an intent" to messageBundleOf { putParcelable(CountlyPush.EXTRA_MESSAGE, Intent()) },
-            "the allow-lists are strings" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, appIntent())
+            "the action index is a string" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, appIntentWithAMessage().putExtra(CountlyPush.EXTRA_ACTION_INDEX, "1")),
+            "the allow-lists are strings" to Intent(base).putExtra(CountlyPush.EXTRA_INTENT, appIntentWithAMessage())
                 .putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, "true")
                 .putExtra(CountlyPush.ALLOWED_CLASS_NAMES, AppActivity::class.java.name)
                 .putExtra(CountlyPush.ALLOWED_PACKAGE_NAMES, application.packageName),
@@ -344,6 +347,19 @@ class CountlyPushActivityTest {
             assertEquals(emptyList(), startedActivities(), "index $index")
             assertEquals(listOf(null, null), cachedPushAction(), "index $index")
         }
+    }
+
+    /** The SDK's own intents always carry the index; one without it is taken as a tap on the notification itself. */
+    @Test
+    fun intentWithoutAnActionIndex_isATapOnTheBody() {
+        val inner = appIntent().putExtra(CountlyPush.EXTRA_MESSAGE, Bundle().apply { putParcelable(CountlyPush.EXTRA_MESSAGE, message()) })
+        val intent = Intent(application, CountlyPushActivity::class.java).putExtra(CountlyPush.EXTRA_INTENT, inner)
+            .putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
+
+        tap(parceled(intent))
+
+        assertEquals(ComponentName(application, AppActivity::class.java), startedActivities().single().component)
+        assertEquals(listOf("msgIdA", "0"), cachedPushAction())
     }
 
     @Test
@@ -405,16 +421,22 @@ class CountlyPushActivityTest {
         CountlyPush.forwardPayloadIfOwnApp(application, toTheApp, bundle, 2)
         assertEquals(bundle, toTheApp.getBundleExtra(CountlyPush.EXTRA_MESSAGE))
         assertEquals(2, toTheApp.getIntExtra(CountlyPush.EXTRA_ACTION_INDEX, -1))
+        assertEquals(ComponentName(application, AppActivity::class.java), toTheApp.component)
 
         val toABrowser = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/offer"))
         CountlyPush.forwardPayloadIfOwnApp(application, toABrowser, bundle, 2)
         assertNull(toABrowser.extras)
+        assertNull(toABrowser.component)
 
         val toNoApp = Intent(Intent.ACTION_VIEW, Uri.parse("other://x"))
         CountlyPush.forwardPayloadIfOwnApp(application, toNoApp, bundle, 2)
         assertNull(toNoApp.extras)
     }
 
+    /**
+     * The message goes to the activity of the app that was found for the link and to no other: an app the system
+     * does not show to this one can open the same links, and would be offered them when the link is started.
+     */
     @Test
     fun tapOnALinkTheAppOpens_handsItTheMessage() {
         opensLinksOf("myapp", ComponentName(application, AppActivity::class.java))
@@ -422,6 +444,7 @@ class CountlyPushActivityTest {
         tap(tapIntent(message("c.l" to "myapp://orders/42")))
 
         val started = startedActivities().single()
+        assertEquals(ComponentName(application, AppActivity::class.java), started.component)
         assertEquals(Uri.parse("myapp://orders/42"), started.data)
         assertNotNull(started.getBundleExtra(CountlyPush.EXTRA_MESSAGE))
         assertEquals(0, started.getIntExtra(CountlyPush.EXTRA_ACTION_INDEX, -1))

@@ -44,8 +44,14 @@ public class CountlyPushActivity : Activity() {
 
         intent.setExtrasClassLoader(CountlyPush::class.java.classLoader)
 
-        val index = intent.getIntExtra(CountlyPush.EXTRA_ACTION_INDEX, 0)
-        val bundle = intent.extras?.valueOf<Bundle>(CountlyPush.EXTRA_MESSAGE)
+        val extras = intent.extras
+        // An intent without an index is a tap on the body; one whose index is not a number is not the SDK's.
+        val index = if (extras?.containsKey(CountlyPush.EXTRA_ACTION_INDEX) == true) extras.valueOf<Int>(CountlyPush.EXTRA_ACTION_INDEX) else 0
+        if (index == null) {
+            L.e("[CountlyPush, CountlyPushActivity] Received an action index that is not a number, stopping execution")
+            return
+        }
+        val bundle = extras?.valueOf<Bundle>(CountlyPush.EXTRA_MESSAGE)
         if (bundle == null) {
             L.e("[CountlyPush, CountlyPushActivity] Received a null Intent bundle, stopping execution")
             return

@@ -8,6 +8,7 @@ package ly.count.kmp.sdk.messaging
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Parcel
 import ly.count.kmp.sdk.Countly
@@ -18,6 +19,7 @@ import ly.count.kmp.sdk.messaging.PushTestSupport.pushConfig
 import ly.count.kmp.sdk.runCountlyTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -546,6 +548,12 @@ class PushTests {
     /** R4: an inner intent whose target is not our own package is rejected. */
     @Test
     fun validatePushIntent_crossAppTarget_returnsNull() {
+        val browser = ComponentName("com.browser", "com.browser.Main")
+        val opensWebLinks = IntentFilter(Intent.ACTION_VIEW)
+        opensWebLinks.addCategory(Intent.CATEGORY_DEFAULT)
+        opensWebLinks.addDataScheme("https")
+        shadowOf(application.packageManager).addActivityIfNotPresent(browser)
+        shadowOf(application.packageManager).addIntentFilterForActivity(browser, opensWebLinks)
         val act = activityIntentWith(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
         act.putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
         assertNull(CountlyPushActivity.validatePushIntent(application, act, null, application.packageName))
