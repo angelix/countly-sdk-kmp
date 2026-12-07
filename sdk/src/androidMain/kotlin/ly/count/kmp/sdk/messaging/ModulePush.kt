@@ -95,7 +95,7 @@ internal object ModulePush {
                 try {
                     val array = JSONArray(json)
                     for (i in 0 until array.length()) {
-                        val btn = array.getJSONObject(i)
+                        val btn = array.optJSONObject(i) ?: continue
                         if (btn.has(KEY_BUTTONS_TITLE) && btn.has(KEY_BUTTONS_LINK)) {
                             buttons.add(Button(this, i + 1, btn.getString(KEY_BUTTONS_TITLE), Uri.parse(btn.getString(KEY_BUTTONS_LINK))))
                         }

@@ -217,6 +217,16 @@ class PushTests {
         assertEquals("https://www.google222.com", button.link().toString())
     }
 
+    /** What is not a button among the buttons is left out, and the buttons after it are still read. */
+    @Test
+    fun decodeMessage_buttonsEntryThatIsNotAButton_isLeftOutAndTheOnesAfterItAreRead() {
+        val buttons = """[5,{"t":"Button 2","l":"https://www.google222.com"},"three",{"t":"Button 4","l":"https://www.google444.com"}]"""
+
+        val message = CountlyPush.decodeMessage(mapOf("c.i" to "5e56ae8c80171b2dc1154f3d", "c.b" to buttons))!!
+
+        assertEquals(listOf(2 to "Button 2", 4 to "Button 4"), message.buttons().map { it.index() to it.title() })
+    }
+
     @Test
     fun decodeMessage_badgeAndMediaThatAreNotANumberAndAUrl_areLeftOut() {
         val message = CountlyPush.decodeMessage(mapOf("c.i" to "5e56ae8c80171b2dc1154f3d", "title" to "112", "badge" to "three", "c.m" to "not a url"))!!
