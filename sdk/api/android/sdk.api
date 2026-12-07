@@ -662,3 +662,40 @@ public abstract interface class ly/count/kmp/sdk/SafeIDGenerator {
 	public abstract fun GenerateValue ()Ljava/lang/String;
 }
 
+public final class ly/count/kmp/sdk/messaging/CountlyPush {
+	public static final field ALLOWED_CLASS_NAMES Ljava/lang/String;
+	public static final field ALLOWED_PACKAGE_NAMES Ljava/lang/String;
+	public static final field CHANNEL_ID Ljava/lang/String;
+	public static final field EXTRA_ACTION_INDEX Ljava/lang/String;
+	public static final field EXTRA_INTENT Ljava/lang/String;
+	public static final field EXTRA_MESSAGE Ljava/lang/String;
+	public static final field INSTANCE Lly/count/kmp/sdk/messaging/CountlyPush;
+	public final fun decodeMessage (Ljava/util/Map;)Lly/count/kmp/sdk/messaging/CountlyPush$Message;
+}
+
+public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Button {
+	public abstract fun icon ()I
+	public abstract fun index ()I
+	public abstract fun link ()Landroid/net/Uri;
+	public abstract fun recordAction (Landroid/content/Context;)V
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Message : android/os/Parcelable {
+	public abstract fun badge ()Ljava/lang/Integer;
+	public abstract fun buttons ()Ljava/util/List;
+	public fun collapseKey ()Ljava/lang/String;
+	public abstract fun data (Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun dataKeys ()Ljava/util/Set;
+	public abstract fun has (Ljava/lang/String;)Z
+	public abstract fun id ()Ljava/lang/String;
+	public fun largeIcon ()Ljava/lang/String;
+	public abstract fun link ()Landroid/net/Uri;
+	public abstract fun media ()Ljava/net/URL;
+	public abstract fun message ()Ljava/lang/String;
+	public abstract fun recordAction (Landroid/content/Context;)V
+	public abstract fun recordAction (Landroid/content/Context;I)V
+	public abstract fun sound ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+

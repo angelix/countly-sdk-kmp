@@ -2,4 +2,9 @@
 // their state in.
 package ly.count.kmp.sdk
 
-internal actual fun createPushStorage(context: PlatformContext): KeyValueStorage? = sharedPreferencesStorage(context.context, PUSH_STORAGE_NAME)
+import android.content.Context
+
+internal actual fun createPushStorage(context: PlatformContext): KeyValueStorage? = pushStorage(context.context)
+
+/** The push storage of the app [context] belongs to, for the push code that runs where the SDK is not initialized. */
+internal fun pushStorage(context: Context): KeyValueStorage = sharedPreferencesStorage(context, PUSH_STORAGE_NAME)
