@@ -42,6 +42,12 @@ internal interface RequestQueueProvider {
 
     fun sendConsentChanges(formattedConsentChanges: String)
 
+    /**
+     * Registers the push [token] with the server, when push consent is given: the request is queued after a wait that
+     * lets the server take the session's begin first, and only if the consent is still given then.
+     */
+    fun tokenSession(token: PushToken)
+
     fun sendAPMCustomTrace(key: String, durationMs: Long, startMs: Long, endMs: Long, customMetrics: String)
 
     fun sendAPMNetworkTrace(

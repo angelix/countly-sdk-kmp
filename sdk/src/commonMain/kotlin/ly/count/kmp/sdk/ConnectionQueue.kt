@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,6 +61,12 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     @Volatile
     private var backoff = false
+
+    /** Guards [waitingTokenRequests], and decides between a token request that starts its wait and [tearDown]. */
+    private val waitingTokenRequestsLock = SynchronizedObject()
+
+    /** The push token requests that are waiting to be queued, see [tokenSession]. */
+    private val waitingTokenRequests = mutableSetOf<Job>()
 
     /** Set once the owning instance tore this queue down; no processor starts on it after that. */
     @Volatile
@@ -474,6 +481,50 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         tick()
     }
 
+    override fun tokenSession(token: PushToken) {
+        if (!checkInternalState()) {
+            return
+        }
+        L.d("[Connection Queue] tokenSession")
+
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.push)) {
+            L.d("[Connection Queue] request ignored, 'push' consent not given")
+            return
+        }
+
+        L.d("[Connection Queue] Waiting for [$TOKEN_REQUEST_DELAY_MS] ms before adding token request to queue")
+
+        // To ensure begin_session will be fully processed by the server before token_session.
+        // The wait is this queue's own, and tearDown cancels it: a teardown inside the wait would otherwise let it write
+        // a token request carrying the device ID of before the teardown into a store the next instance reads.
+        synchronized(waitingTokenRequestsLock) {
+            if (tornDown) {
+                L.d("[Connection Queue] tokenSession, queue is already torn down, dropping the token request")
+                return
+            }
+            lateinit var request: Job
+            request = scope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    delay(TOKEN_REQUEST_DELAY_MS)
+                    //consent may be removed during the wait
+                    if (!consentProvider.getConsent(Countly.CountlyFeatureNames.push)) {
+                        L.d("[Connection Queue] tokenSession, 'push' consent was removed during the wait, dropping the token request")
+                        return@launch
+                    }
+                    val data = prepareCommonRequestData() + "&token_session=1" + token.requestData(deviceInfo)
+
+                    L.d("[Connection Queue] Finished waiting, adding token request")
+                    addRequestToQueue(data, false, null)
+                    tick()
+                } finally {
+                    synchronized(waitingTokenRequestsLock) { waitingTokenRequests -= request }
+                }
+            }
+            waitingTokenRequests += request
+            request.start()
+        }
+    }
+
     override fun sendAPMCustomTrace(key: String, durationMs: Long, startMs: Long, endMs: Long, customMetrics: String) {
         if (!checkInternalState()) {
             return
@@ -699,7 +750,8 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     /**
      * Tears this queue down when its SDK instance is halted: it takes no more requests, starts no more
-     * processors, and cancels a backoff retry that has not run yet, so none of its work waits on the scope.
+     * processors, and cancels a backoff retry that has not run yet and the push token requests that are waiting to be
+     * queued, so none of its work waits on the scope.
      * A processor already sending is allowed to finish the queue, unless a later queue claims the storage
      * ([claimStorage]) or [stopProcessor] stops it.
      */
@@ -707,6 +759,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         //only new processors stop: a running one sends what the teardown queued until a queue claims the same storage
         tornDown = true
         backoffJob?.cancel()
+        synchronized(waitingTokenRequestsLock) { waitingTokenRequests.toList() }.forEach { it.cancel() }
     }
 
     /**
@@ -929,7 +982,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     /** True when no requests are stored. */
     internal fun isRequestQueueEmpty(): Boolean = storageProvider.getRequestQueueRaw().isEmpty()
 
-    private companion object {
+    companion object {
+        /** How long a push token request waits before it is queued, so that the server has taken the session's begin by then. */
+        const val TOKEN_REQUEST_DELAY_MS: Long = 10_000
+
         private val claimsLock = SynchronizedObject()
 
         /** The processor stop flag of the newest queue per storage. */
