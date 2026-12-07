@@ -365,6 +365,8 @@ public class Countly internal constructor() {
             L,
             config.explicitStorageModeEnabled,
             sharedStoreState(storageIdentity),
+            //push belongs to the default instance, so only its store reads and writes the push storage
+            if (storageNamespace.isEmpty()) config.pushStorageOverride ?: createPushStorage(context!!) else null,
         ).also { config.countlyStore = it }
         countlyStore = store
 
@@ -604,6 +606,11 @@ public class Countly internal constructor() {
             }
         }
 
+        //the push provider hands the token over only at app start, so an instance started again sends the one it had.
+        //Before the modules' initFinished: there the consent module tells the push code, which hands over the token it
+        //holds, and that one is debounced when it is the same
+        resendLastPushToken("init, sending the push token this instance had before it was stopped")
+
         L.i("[Init] About to call module 'initFinished'")
 
         for (module in modules) {
@@ -614,9 +621,6 @@ public class Countly internal constructor() {
         //this, so the SDK's own write-backs are undone while anything the developer changed in between is honoured
         config.derivedFieldSnapshot!!.captureApplied(config)
         L.onSdkInitFinished()
-
-        //the push provider hands the token over only at app start, so an instance started again sends the one it had
-        resendLastPushToken("init, sending the push token this instance had before it was stopped")
 
         L.i("[Init] Finished initialising SDK")
     }
@@ -1232,6 +1236,20 @@ public class Countly internal constructor() {
         }
     }
 
+    /**
+     * Records the action taken on the push message [messageId]: [buttonIndex] is 0 for the notification itself and
+     * counts its buttons from 1, and [platform] names where it was shown. The event needs push consent.
+     *
+     * @return false when the SDK is not initialized, so that the caller can keep the action for the next init
+     */
+    internal fun recordPushAction(messageId: String, buttonIndex: Any, platform: String): Boolean = synchronized(lock) {
+        if (!isInitialized()) {
+            return@synchronized false
+        }
+        moduleEvents!!.recordPushAction(messageId, buttonIndex, platform)
+        true
+    }
+
     /** The push token this instance registered last, with the server or on its way there; null when it has none. */
     internal var lastRegistrationCallToken: PushToken? = null
         private set
@@ -1639,6 +1657,13 @@ public class Countly internal constructor() {
 
         /** How long the same push token for the same user is not registered again. */
         internal const val PUSH_TOKEN_DEBOUNCE_MS = 60_000L
+
+        /**
+         * Hears the push consent of the default instance, at its init and at each change. The platform's push code
+         * sets it, to hand over the token it holds once there is consent.
+         */
+        @Volatile
+        internal var pushConsentListener: ((consent: Boolean) -> Unit)? = null
 
         // see https://support.count.ly/hc/en-us/articles/360037753291-SDK-development-guide#01H821RTQ7AZ6J858BHP4883ZC
         internal const val maxKeyLengthDefault = 128

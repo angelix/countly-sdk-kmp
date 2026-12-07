@@ -146,6 +146,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setMetricOverride (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setPushIntentAddMetadata (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequiresConsent (Z)Lly/count/kmp/sdk/CountlyConfig;

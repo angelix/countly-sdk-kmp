@@ -14,6 +14,14 @@ internal object InternalEvents {
     const val pushActionEventKey = "[CLY]_push_action"
     const val actionEventKey = "[CLY]_action"
 
+    //the segmentation of a push action event: where the notification was shown, the message's ID, and the index of
+    //what was acted on, 0 for the notification itself and from 1 for its buttons
+    const val pushActionPlatformKey = "p"
+    const val pushActionPlatformAndroid = "a"
+    const val pushActionPlatformIos = "i"
+    const val pushActionIdKey = "i"
+    const val pushActionIndexKey = "b"
+
     /** The consents each internal event is recorded under; any one of them is enough. */
     val consents: Map<String, Array<String>> = mapOf(
         npsEventKey to arrayOf(Countly.CountlyFeatureNames.feedback),

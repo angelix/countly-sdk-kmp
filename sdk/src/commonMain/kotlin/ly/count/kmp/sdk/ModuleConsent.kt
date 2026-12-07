@@ -223,6 +223,11 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
     override fun initFinished(config: CountlyConfig) {
         L.d("[ModuleConsent] initFinished, requiresConsent: [$requiresConsent]")
         if (requiresConsent) {
+            //do appropriate action regarding the current consent state
+
+            //remove persistent push flag if no push consent was set
+            doPushConsentSpecialAction(getConsentTrue(Countly.CountlyFeatureNames.push))
+
             //send 'after init' consent state
             val formattedConsentState = formatConsentState(featureConsentValues)
             L.d("[ModuleConsent] initFinished, Sending consent changes after init: [$formattedConsentState]")
@@ -231,7 +236,34 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
             if (L.logEnabled()) {
                 checkAllConsentInternal()
             }
+        } else if (!config.disableStoringDefaultPushConsent) {
+            //if consent is not required, we need to make sure that the push consent is set to true
+            //so that the "getConsentPushNoInit" returns true
+            doPushConsentSpecialAction(true)
+        } else {
+            //the default consent is not stored, but the push code still hands over the token it holds
+            tellPushCode(true)
         }
+    }
+
+    /**
+     * Keeps the push consent where the platform's push code reads it before the SDK is initialized, and tells that
+     * code of it. Push belongs to the default instance: a named one keeps nothing, as its store has no push storage,
+     * and tells nothing.
+     */
+    internal fun doPushConsentSpecialAction(consentValue: Boolean) {
+        L.d("[ModuleConsent] doPushConsentSpecialAction, consentValue: [$consentValue]")
+        _cly.countlyStore?.setConsentPush(consentValue)
+        tellPushCode(consentValue)
+    }
+
+    /** Tells the platform's push code that the default instance's push consent is [consentValue]. */
+    private fun tellPushCode(consentValue: Boolean) {
+        if (_cly.storageNamespace.isNotEmpty()) {
+            L.d("[ModuleConsent] tellPushCode, named instance does not own push, skipping")
+            return
+        }
+        Countly.pushConsentListener?.invoke(consentValue)
     }
 
     /**
@@ -267,6 +299,7 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
                 //the server drops the token with the consent, so giving the consent again has to send the token again
                 _cly.resetPushTokenDebounce()
             }
+            doPushConsentSpecialAction(newConsent)
         }
     }
 

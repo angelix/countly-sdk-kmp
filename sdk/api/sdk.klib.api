@@ -712,6 +712,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setMetricOverride(kotlin.collections/Map<kotlin/String, kotlin/String?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricOverride|setMetricOverride(kotlin.collections.Map<kotlin.String,kotlin.String?>?){}[0]
     final fun setMetricProvider(ly.count.kmp.sdk/MetricProvider?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricProvider|setMetricProvider(ly.count.kmp.sdk.MetricProvider?){}[0]
     final fun setParameterTamperingProtectionSalt(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setParameterTamperingProtectionSalt|setParameterTamperingProtectionSalt(kotlin.String?){}[0]
+    final fun setPushIntentAddMetadata(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setPushIntentAddMetadata|setPushIntentAddMetadata(kotlin.Boolean){}[0]
     final fun setRequestDropAgeHours(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestDropAgeHours|setRequestDropAgeHours(kotlin.Int){}[0]
     final fun setRequestTimeoutDuration(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestTimeoutDuration|setRequestTimeoutDuration(kotlin.Int){}[0]
     final fun setRequiresConsent(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequiresConsent|setRequiresConsent(kotlin.Boolean){}[0]

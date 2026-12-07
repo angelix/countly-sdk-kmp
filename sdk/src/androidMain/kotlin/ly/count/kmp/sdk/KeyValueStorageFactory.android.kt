@@ -7,8 +7,12 @@ import com.russhwolf.settings.SharedPreferencesSettings
 /** The SharedPreferences file of the default instance; other instances add "_<namespace>". */
 internal const val PREFERENCES_FILE = "COUNTLY_KMP_STORE"
 
-internal actual fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage {
-    val preferences = context.context.getSharedPreferences(storageLocation(context, namespace, appKey), Context.MODE_PRIVATE)
+internal actual fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage =
+    sharedPreferencesStorage(context.context, storageLocation(context, namespace, appKey))
+
+/** The storage kept in the SharedPreferences file [name]. */
+internal fun sharedPreferencesStorage(context: Context, name: String): KeyValueStorage {
+    val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     // Changes are applied in the background; an empty commit waits for the writes they queued.
     return PlatformKeyValueStorage(SharedPreferencesSettings(preferences)) { preferences.edit().commit() }
 }

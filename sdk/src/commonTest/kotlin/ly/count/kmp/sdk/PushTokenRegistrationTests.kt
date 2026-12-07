@@ -27,6 +27,7 @@ class PushTokenRegistrationTests {
 
     @AfterTest
     fun tearDown() {
+        Countly.pushConsentListener = null
         restoreSystemTime()
     }
 
@@ -229,6 +230,29 @@ class PushTokenRegistrationTests {
         waitOutTheTokenDelay()
 
         assertEquals(2, tokenRequestCount(server, "deviceMerged"), "both requests are queued under the ID current then")
+        countly.halt()
+    }
+
+    /**
+     * The platform's push code hands its token over when it hears the push consent at init. An instance that had the
+     * same token before it was stopped sends it once at its next init, not once for each of the two.
+     */
+    @Test
+    fun tokenHandedOverAtInit_isSentOncePerInit() = runCountlyTest {
+        val server = testServer()
+        val config = TestUtils.createBaseConfig(testScheduler, server)
+        val countly = Countly()
+        Countly.pushConsentListener = { consent -> if (consent) countly.onRegistrationId(TestPushToken("push-token")) }
+
+        countly.init(config)
+        waitOutTheTokenDelay()
+        assertEquals(1, tokenRequests(server).size)
+
+        countly.stop()
+        clock.advanceBy(Countly.PUSH_TOKEN_DEBOUNCE_MS)
+        countly.init(config)
+        waitOutTheTokenDelay()
+        assertEquals(2, tokenRequests(server).size)
         countly.halt()
     }
 

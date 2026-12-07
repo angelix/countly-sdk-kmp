@@ -80,6 +80,9 @@ public open class CountlyConfig() {
     /** Storage used in place of the platform's own, for tests. */
     internal var storageOverride: KeyValueStorage? = null
 
+    /** Push storage used in place of the platform's own, for tests. */
+    internal var pushStorageOverride: KeyValueStorage? = null
+
     /** Where the instance notes that the app start was recorded: the process's own, or one a test gives. */
     internal var appStartRecord: AppStartRecord = AppStartRecord.process
 
@@ -174,8 +177,11 @@ public open class CountlyConfig() {
     // If set to true, request queue cleaner will remove all overflow at once instead of gradually (loop limited) removing
     internal var disableGradualRequestCleaner: Boolean = false
 
-    // Set by disableStoringDefaultPushConsent; the SDK has no push support and stores no push consent, so nothing reads it
+    // Set by disableStoringDefaultPushConsent; when true and consent is not required, init does not store the push consent
     internal var disableStoringDefaultPushConsent: Boolean = false
+
+    // Set by setPushIntentAddMetadata; nothing reads it, as in the Android SDK
+    internal var pushIntentAddMetadata: Boolean = false
 
     internal var enableAutomaticViewTracking: Boolean = false
     internal var autoTrackingUseShortName: Boolean = false
@@ -763,9 +769,20 @@ public open class CountlyConfig() {
     }
 
     /**
+     * Kept for apps that move from the Android SDK, where the setting has no effect either.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setPushIntentAddMetadata(enable: Boolean): CountlyConfig {
+        pushIntentAddMetadata = enable
+        return this
+    }
+
+    /**
      * Disable storing the default push consent on initialization.
-     * The Android SDK stores push consent on initialization when consent is not required. This SDK has no push support
-     * and stores no push consent, so this setting has no effect.
+     * When consent is not required, the SDK stores at each initialization that push consent is given, so that a push
+     * message which arrives while the SDK is not initialized is shown. With this setting it stores nothing then. When
+     * consent is required, the push consent the user gave or removed is stored either way.
      *
      * @return Returns the same config object for convenient linking
      */
