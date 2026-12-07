@@ -99,19 +99,9 @@ public class CountlyPushActivity : Activity() {
      * allowed. The message goes along only when that activity is the app's own.
      */
     private fun openLink(link: Uri, flags: Int, allowedSchemes: Set<String>?, messageBundle: Bundle, index: Int) {
-        if (linkHandledByCustomHandler(link.toString(), this)) {
-            L.d("[CountlyPush, CountlyPushActivity] Link handled by custom URL handler, skipping default link opening.")
-            return
-        }
-
-        if (!isLinkSchemeAllowed(link, allowedSchemes)) {
-            L.w("[CountlyPush, CountlyPushActivity] Blocked notification link with disallowed scheme: [${link.scheme}]")
-            return
-        }
+        val i = viewIntent(this, link, allowedSchemes, flags) ?: return
 
         L.d("[CountlyPush, CountlyPushActivity] Starting activity with given link. [$index] [$link]")
-        val i = Intent(Intent.ACTION_VIEW, link)
-        i.setFlags(flags)
         CountlyPush.forwardPayloadIfOwnApp(this, i, messageBundle, index)
         startActivity(i)
     }
@@ -185,6 +175,24 @@ public class CountlyPushActivity : Activity() {
          */
         fun linkHandledByCustomHandler(url: String, context: Context): Boolean =
             CountlyPush.countlyConfigPush?.notificationButtonURLHandler?.onClick(url, context) == true
+
+        /**
+         * The intent that opens [link] in the activity that views it, started with [flags]; null when the link is
+         * not the SDK's to open: the app's own handler took it, or its scheme is not allowed by [allowedSchemes].
+         */
+        fun viewIntent(context: Context, link: Uri, allowedSchemes: Set<String>?, flags: Int): Intent? {
+            if (linkHandledByCustomHandler(link.toString(), context)) {
+                L.d("[CountlyPush] Link handled by custom URL handler, skipping default link opening.")
+                return null
+            }
+
+            if (!isLinkSchemeAllowed(link, allowedSchemes)) {
+                L.w("[CountlyPush] Blocked link with disallowed scheme: [${link.scheme}]")
+                return null
+            }
+
+            return Intent(Intent.ACTION_VIEW, link).setFlags(flags)
+        }
 
         /**
          * Validates the push activity intent and returns the inner intent that is safe to act on, or

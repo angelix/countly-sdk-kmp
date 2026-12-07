@@ -20,10 +20,15 @@ internal fun createOkHttpEngine(trustManager: X509TrustManager?): HttpClientEngi
     //the engine shuts the dispatcher's executor down when it closes
     config { dispatcher(Dispatcher(callExecutor())) }
     if (trustManager != null) {
-        val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, arrayOf(trustManager), null)
-        config { sslSocketFactory(sslContext.socketFactory, trustManager) }
+        config { sslSocketFactory(tlsContext(trustManager).socketFactory, trustManager) }
     }
+}
+
+/** A TLS context whose connections check the server's certificates with [trustManager]. */
+internal fun tlsContext(trustManager: X509TrustManager): SSLContext {
+    val sslContext = SSLContext.getInstance("TLS")
+    sslContext.init(null, arrayOf(trustManager), null)
+    return sslContext
 }
 
 /**

@@ -101,8 +101,8 @@ class CountlyPushActivityTest {
     /** Starts the push activity with [intent] and gives it back after its creation. */
     private fun tap(intent: Intent): CountlyPushActivity = Robolectric.buildActivity(CountlyPushActivity::class.java, intent).create().get()
 
-    /** The intents of the activities started since the last call, in their order. */
-    private fun startedActivities(): List<Intent> = generateSequence { shadowOf(application).nextStartedActivity }.toList()
+    /** The intents of the activities started since the last call, in the order they were started. */
+    private fun startedActivities(): List<Intent> = generateSequence { shadowOf(application).nextStartedActivity }.toList().reversed()
 
     /** Makes the activity [component] one the system finds for the intents [filter] matches. */
     private fun install(component: ComponentName, filter: IntentFilter) {

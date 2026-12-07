@@ -1,22 +1,36 @@
 // The Android entry point of push notifications: its initialization with the app's push configuration, which settles
 // on the push provider; the push token on its way to the server, kept until the SDK is initialized and has push
 // consent; the message a push carries, its buttons, and the decoding of a message from the data of the push that
-// arrived; the intent a notification starts the push activity with, and the removal of a message's notification.
-// Ported from the Countly Android SDK's CountlyPush.
+// arrived; the showing of a message, as a notification or, while the app is in the foreground, as a dialog over its
+// current activity; the intent a notification starts the push activity with, and the removal of a message's
+// notification. Ported from the Countly Android SDK's CountlyPush.
 package ly.count.kmp.sdk.messaging
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
 import android.os.Parcelable
+import android.os.SystemClock
 import ly.count.kmp.sdk.Countly
 import ly.count.kmp.sdk.CountlyStore
 import ly.count.kmp.sdk.ModuleLog
 import ly.count.kmp.sdk.pushStorage
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /** Holds the push messaging logic of the SDK on Android. */
 public object CountlyPush {
@@ -68,9 +82,28 @@ public object CountlyPush {
     @Volatile
     internal var lastToken: AndroidPushToken? = null
 
-    /** Runs the work that may not be done on the main thread: asking Huawei's push kit for its token. */
+    /**
+     * Runs the work that may not be done on the main thread: asking Huawei's push kit for its token, and downloading
+     * the pictures of a message.
+     */
     @Volatile
     internal var backgroundExecutor: Executor = Executor { Thread(it, "CountlyPush").start() }
+
+    /** The activity of the app that was started last and has not stopped: the one a message's dialog is shown over. */
+    @Volatile
+    internal var activity: Activity? = null
+
+    /** Keeps [activity] up to date; registered with the app by the first [init] that finds a push provider. */
+    @Volatile
+    internal var activityCallbacks: Application.ActivityLifecycleCallbacks? = null
+
+    /** The accent colour of the notifications; null leaves it to the system. */
+    @Volatile
+    internal var notificationAccentColor: Int? = null
+
+    //arrival order, and the newest arrival per collapse key, so a late older message never replaces a newer one
+    private val arrivalSequence = AtomicLong()
+    private val newestArrivalPerCollapseKey = ConcurrentHashMap<String, Long>()
 
     private val L: ModuleLog get() = Countly.sharedInstance().L
 
@@ -283,6 +316,289 @@ public object CountlyPush {
     }
 
     /**
+     * Standard Countly logic for displaying a [Message].
+     *
+     * This would display the push message in a dialog if the app was in foreground.
+     * If the app was in background, it would display the push message as a notification.
+     *
+     * @param context context to run in (supposed to be called from `FirebaseMessagingService`)
+     * @param data `RemoteMessage#getData()` result
+     * @param notificationSmallIcon drawable resource of the notification's small icon
+     * @param notificationIntent activity-starting intent to send when user taps on the notification or one of its buttons. Pass `null` to go with main activity.
+     * @return `true` if displayed successfully, `false` if cannot display now, `null` if no Countly message is found in [data]
+     */
+    public fun displayMessage(context: Context?, data: Map<String, String>?, notificationSmallIcon: Int, notificationIntent: Intent?): Boolean? =
+        displayMessage(context, decodeMessage(data), notificationSmallIcon, notificationIntent)
+
+    /**
+     * Standard Countly logic for displaying a [Message]
+     *
+     * This would display the push message in a dialog if the app was in foreground.
+     * If the app was in background, it would display the push message as a notification.
+     *
+     * @param context context to run in (supposed to be called from `FirebaseMessagingService`)
+     * @param msg [Message] instance
+     * @param notificationSmallIcon drawable resource of the notification's small icon
+     * @param notificationIntent activity-starting intent to send when user taps on the notification or one of its buttons. Pass `null` to go with main activity.
+     * @return `true` if displayed successfully, `false` if cannot display now, `null` if there is no message or it has no text to display
+     */
+    public fun displayMessage(context: Context?, msg: Message?, notificationSmallIcon: Int, notificationIntent: Intent?): Boolean? {
+        L.d("[CountlyPush, displayMessage] Displaying push message")
+
+        if (context == null) {
+            L.e("[CountlyPush, displayMessage] Provided context was null, execution will stop")
+            return false
+        }
+
+        if (!initFinished) {
+            L.w("[CountlyPush, displayMessage] Push init has not been completed. Some things might not function.")
+        }
+
+        if (msg == null || msg.message() == null) {
+            // nothing to display
+            return null
+        }
+
+        val current = activity
+        return if (current != null && isAppRunningInForeground(context)) {
+            displayDialog(current, msg)
+        } else {
+            displayNotification(context, msg, notificationSmallIcon, notificationIntent)
+        }
+    }
+
+    /**
+     * Standard Countly logic for displaying a [Notification] based on the [Message]. The notification is posted in
+     * the channel [CHANNEL_ID], which the app creates; its sound is the channel's. A large icon and a picture of the
+     * message are downloaded first, for as long as their time budget allows.
+     *
+     * @param context context to run in
+     * @param msg message to get information from
+     * @param notificationSmallIcon smallIcon for notification [Notification.getSmallIcon]
+     * @param notificationIntent activity-starting intent to send when user taps on [Notification] or one of its [Notification.Action]s. Pass `null` to go with main activity.
+     * @return `true` if displayed successfully, `false` if cannot display now, `null` if message is not displayable as [Notification]
+     */
+    public fun displayNotification(context: Context?, msg: Message?, notificationSmallIcon: Int, notificationIntent: Intent?): Boolean? {
+        if (context == null) {
+            L.e("[CountlyPush, displayNotification] Provided context was null, execution will stop")
+            return false
+        }
+
+        if (!getPushConsent(context)) {
+            return null
+        }
+
+        if (msg == null) {
+            L.w("[CountlyPush, displayNotification] Message is 'null', can't display a notification")
+            return null
+        } else if (msg.title() == null && msg.message() == null) {
+            L.w("[CountlyPush, displayNotification] Message title and message body is 'null', can't display a notification")
+            return null
+        }
+
+        L.d("[CountlyPush, displayNotification] Displaying push notification, additional intent provided:[${notificationIntent != null}]")
+
+        if (!initFinished) {
+            L.w("[CountlyPush, displayNotification] Push init has not been completed. Some things might not function.")
+        }
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (manager == null) {
+            L.w("[CountlyPush, displayNotification] Retrieved notification manager is 'null', can't display notification")
+            return false
+        }
+
+        val builder = notificationBuilder(context, msg, notificationSmallIcon, notificationIntent)
+
+        val arrival = recordArrival(msg)
+        val budget = PushMedia.MEDIA_TOTAL_BUDGET_MS.toLong()
+        val deadline = SystemClock.elapsedRealtime() + budget
+        val posted = AtomicBoolean(false)
+        val mainHandler = Handler(context.mainLooper)
+
+        //images that have not arrived within the budget are left out, the notification is not held back any longer
+        val postWithWhatArrived = Runnable {
+            if (posted.compareAndSet(false, true)) {
+                L.w("[CountlyPush, displayNotification] Images did not arrive within [$budget] ms, posting the notification without them")
+                postNotification(manager, msg, arrival, builder.build())
+            }
+        }
+        mainHandler.postDelayed(postWithWhatArrived, budget)
+
+        val postWithEverything = {
+            if (posted.compareAndSet(false, true)) {
+                mainHandler.removeCallbacks(postWithWhatArrived)
+                postNotification(manager, msg, arrival, builder.build())
+            }
+        }
+
+        PushMedia.loadLargeIcon(context, msg.largeIcon(), deadline) { largeIcon ->
+            if (posted.get()) {
+                return@loadLargeIcon
+            }
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon)
+            }
+
+            if (msg.media() == null) {
+                postWithEverything()
+                return@loadLargeIcon
+            }
+
+            PushMedia.loadImage(context, msg, deadline) { bitmap ->
+                if (posted.get()) {
+                    return@loadImage
+                }
+                if (bitmap != null) {
+                    val style = Notification.BigPictureStyle()
+                        .bigPicture(bitmap)
+                        .setBigContentTitle(msg.title())
+                        .setSummaryText(msg.message())
+                    if (largeIcon != null) {
+                        style.bigLargeIcon(null as Bitmap?)
+                    }
+                    builder.setStyle(style)
+                }
+                postWithEverything()
+            }
+        }
+
+        return true
+    }
+
+    /**
+     * The notification of [msg] before its pictures: its texts, badge and accent colour, and the intents that start
+     * the push activity for a tap on the notification and on each of its buttons. A tap is held to what the app's
+     * push configuration allows; without a configuration, to what holds for every app.
+     */
+    private fun notificationBuilder(context: Context, msg: Message, notificationSmallIcon: Int, notificationIntent: Intent?): Notification.Builder {
+        val config = countlyConfigPush
+
+        // Each intent has a request code of its own, or the system would hand out one intent for all of them; an
+        // intent the system still holds for the message is brought up to date.
+        fun tapOn(index: Int): PendingIntent {
+            val pushActivityIntent = createPushActivityIntent(
+                context,
+                msg,
+                notificationIntent,
+                index,
+                config?.allowedIntentClassNames ?: emptySet(),
+                config?.allowedIntentPackageNames ?: emptySet(),
+                config?.useAdditionalIntentRedirectionChecks ?: false,
+                config?.allowedIntentSchemes ?: emptySet(),
+            )
+            return PendingIntent.getActivity(context, msg.hashCode() + index, pushActivityIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+
+        val builder = Notification.Builder(context.applicationContext, CHANNEL_ID)
+            .setAutoCancel(true)
+            .setSmallIcon(notificationSmallIcon)
+            .setTicker(msg.message())
+            .setContentTitle(msg.title())
+            .setContentText(msg.message())
+            .setContentIntent(tapOn(0))
+            .setStyle(Notification.BigTextStyle().bigText(msg.message()).setBigContentTitle(msg.title()))
+
+        msg.badge()?.let { builder.setNumber(it) }
+        notificationAccentColor?.let { builder.setColor(it) }
+
+        for (button in msg.buttons()) {
+            val icon = if (button.icon() == 0) null else Icon.createWithResource(context, button.icon())
+            builder.addAction(Notification.Action.Builder(icon, button.title(), tapOn(button.index())).build())
+        }
+
+        return builder
+    }
+
+    /**
+     * Numbers a message in arrival order and remembers it as the newest message of its collapse key.
+     *
+     * @param msg the message that arrived
+     * @return its place in the arrival order
+     */
+    private fun recordArrival(msg: Message): Long {
+        val arrival = arrivalSequence.incrementAndGet()
+        val collapseKey = msg.collapseKey()
+        if (collapseKey != null) {
+            newestArrivalPerCollapseKey[collapseKey] = arrival
+        }
+        return arrival
+    }
+
+    /**
+     * Posts the notification of a message. A message with a collapse key is posted under a tag
+     * derived from that key, so a later message with the same key replaces it. Any other message
+     * keeps a notification of its own, identified by its message ID.
+     *
+     * @param manager notification manager to post with
+     * @param msg message the notification was built from
+     * @param arrival place of the message in the arrival order, see [recordArrival]
+     * @param notification notification to post
+     */
+    private fun postNotification(manager: NotificationManager, msg: Message, arrival: Long, notification: Notification) {
+        val collapseKey = msg.collapseKey()
+        if (collapseKey != null) {
+            val newestArrival = newestArrivalPerCollapseKey[collapseKey]
+            if (newestArrival != null && newestArrival > arrival) {
+                L.d("[CountlyPush, postNotification] A newer message with collapse key [$collapseKey] arrived meanwhile, not posting this older one")
+                return
+            }
+            L.d("[CountlyPush, postNotification] Posting notification under collapse key [$collapseKey]")
+            manager.notify(COLLAPSE_TAG_PREFIX + collapseKey, COLLAPSE_NOTIFICATION_ID, notification)
+        } else {
+            manager.notify(msg.id().hashCode(), notification)
+        }
+    }
+
+    /**
+     * Standard Countly logic for displaying an `AlertDialog` based on the [Message]
+     *
+     * @param activity context to run in
+     * @param msg message to get information from
+     * @return `true` if displayed successfully, `null` if there is no push consent
+     */
+    public fun displayDialog(activity: Activity, msg: Message): Boolean? = PushDialog.display(activity, msg)
+
+    /**
+     * Sets the accent colour of the notifications, which tints their small icon and the texts of their buttons. Each
+     * value is brought into the range from 0 to 255.
+     */
+    public fun setNotificationAccentColor(alpha: Int, red: Int, green: Int, blue: Int) {
+        val a = alpha.coerceIn(0, 255)
+        val r = red.coerceIn(0, 255)
+        val g = green.coerceIn(0, 255)
+        val b = blue.coerceIn(0, 255)
+
+        L.d("[CountlyPush] Calling [setNotificationAccentColor], [$a][$r][$g][$b]")
+
+        notificationAccentColor = Color.argb(a, r, g, b)
+    }
+
+    /**
+     * Check whether app is running in foreground.
+     *
+     * @param context context to check in
+     * @return `true` if running in foreground, `false` otherwise
+     */
+    private fun isAppRunningInForeground(context: Context): Boolean {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val appProcesses = activityManager?.runningAppProcesses
+        if (appProcesses == null) {
+            L.d("[CountlyPush] Checking if app in foreground, NO")
+            return false
+        }
+        val packageName = context.packageName
+        for (appProcess in appProcesses) {
+            if (appProcess.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND && appProcess.processName == packageName) {
+                L.d("[CountlyPush] Checking if app in foreground, YES")
+                return true
+            }
+        }
+        L.d("[CountlyPush] Checking if app in foreground, NO")
+        return false
+    }
+
+    /**
      * Removes the notification of a message, addressed the way it was posted.
      *
      * @param manager notification manager to cancel with
@@ -449,6 +765,37 @@ public object CountlyPush {
         countlyConfigPush.setProvider(provider)
 
         CountlyStore.storeMessagingProvider(if (provider == Countly.CountlyMessagingProvider.FCM) 1 else 2, pushStorage(countlyConfigPush.application))
+
+        if (activityCallbacks == null) {
+            val callbacks = object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                }
+
+                override fun onActivityStarted(activity: Activity) {
+                    CountlyPush.activity = activity
+                }
+
+                override fun onActivityResumed(activity: Activity) {
+                }
+
+                override fun onActivityPaused(activity: Activity) {
+                }
+
+                override fun onActivityStopped(activity: Activity) {
+                    if (activity == CountlyPush.activity) {
+                        CountlyPush.activity = null
+                    }
+                }
+
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+                }
+
+                override fun onActivityDestroyed(activity: Activity) {
+                }
+            }
+            activityCallbacks = callbacks
+            countlyConfigPush.application.registerActivityLifecycleCallbacks(callbacks)
+        }
 
         Countly.pushConsentListener = ::onPushConsent
 

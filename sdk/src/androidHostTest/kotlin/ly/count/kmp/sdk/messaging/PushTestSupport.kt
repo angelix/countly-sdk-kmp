@@ -31,6 +31,13 @@ internal object PushTestSupport {
     /** The executor the push code starts its background work with when no test has replaced it. */
     private val backgroundExecutor: Executor = CountlyPush.backgroundExecutor
 
+    /** The limits of a picture's download, and the system's trust they start with, when no test has replaced them. */
+    private val mediaDownloadTimeout = PushMedia.MEDIA_DOWNLOAD_TIMEOUT
+    private val mediaDownloadAttempts = PushMedia.MEDIA_DOWNLOAD_ATTEMPTS
+    private val mediaTotalBudgetMs = PushMedia.MEDIA_TOTAL_BUDGET_MS
+    private val mediaMaxBytes = PushMedia.MEDIA_MAX_BYTES
+    private val systemTrust = PushMedia.systemTrust
+
     val application: Application get() = RuntimeEnvironment.getApplication()
 
     /**
@@ -56,6 +63,15 @@ internal object PushTestSupport {
         CountlyPush.initFinished = false
         CountlyPush.lastToken = null
         CountlyPush.backgroundExecutor = backgroundExecutor
+        CountlyPush.activityCallbacks?.let { application.unregisterActivityLifecycleCallbacks(it) }
+        CountlyPush.activityCallbacks = null
+        CountlyPush.activity = null
+        CountlyPush.notificationAccentColor = null
+        PushMedia.MEDIA_DOWNLOAD_TIMEOUT = mediaDownloadTimeout
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = mediaDownloadAttempts
+        PushMedia.MEDIA_TOTAL_BUDGET_MS = mediaTotalBudgetMs
+        PushMedia.MEDIA_MAX_BYTES = mediaMaxBytes
+        PushMedia.systemTrust = systemTrust
         HmsInstanceId.tokenRequests.set(0)
         HmsInstanceId.token = HmsInstanceId.TOKEN
         AGConnectServicesConfig.appId = AGConnectServicesConfig.APP_ID

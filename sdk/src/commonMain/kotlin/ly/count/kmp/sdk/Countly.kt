@@ -42,6 +42,9 @@ public class Countly internal constructor() {
     internal var config: CountlyConfig? = null
     internal var connectionQueue: ConnectionQueue? = null
 
+    /** The certificate pins the requests of this instance's init are checked against, if it has any. */
+    private var certificatePins: CertificatePins? = null
+
     /** The request queue of this instance's init, which its timer ticks; a config shared with a later init names that init's. */
     private var requestQueueProvider: RequestQueueProvider? = null
 
@@ -680,6 +683,7 @@ public class Countly internal constructor() {
 
         val queue = ConnectionQueue(queueScope, httpClient)
         connectionQueue = queue
+        certificatePins = pins
         connectionQueueRelease = {
             httpClient.close()
             //an engine the config gave belongs to the config
@@ -1243,6 +1247,16 @@ public class Countly internal constructor() {
         if (withoutMerge) {
             resendLastPushToken("the device ID changed without merge")
         }
+    }
+
+    /**
+     * The URL of the server this instance sends to, with the certificate pins its requests are checked against, if
+     * it has any: what the platform's code reads from that server is checked against the same pins.
+     *
+     * @return null when the SDK is not initialized
+     */
+    internal fun serverUrlAndPins(): Pair<String, CertificatePins?>? = synchronized(lock) {
+        connectionQueue?.let { queue -> queue.baseInfoProvider.getServerURL() to certificatePins }
     }
 
     /**

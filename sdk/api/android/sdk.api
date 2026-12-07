@@ -694,9 +694,14 @@ public final class ly/count/kmp/sdk/messaging/CountlyPush {
 	public static final field EXTRA_MESSAGE Ljava/lang/String;
 	public static final field INSTANCE Lly/count/kmp/sdk/messaging/CountlyPush;
 	public final fun decodeMessage (Ljava/util/Map;)Lly/count/kmp/sdk/messaging/CountlyPush$Message;
+	public final fun displayDialog (Landroid/app/Activity;Lly/count/kmp/sdk/messaging/CountlyPush$Message;)Ljava/lang/Boolean;
+	public final fun displayMessage (Landroid/content/Context;Ljava/util/Map;ILandroid/content/Intent;)Ljava/lang/Boolean;
+	public final fun displayMessage (Landroid/content/Context;Lly/count/kmp/sdk/messaging/CountlyPush$Message;ILandroid/content/Intent;)Ljava/lang/Boolean;
+	public final fun displayNotification (Landroid/content/Context;Lly/count/kmp/sdk/messaging/CountlyPush$Message;ILandroid/content/Intent;)Ljava/lang/Boolean;
 	public final fun init (Lly/count/kmp/sdk/messaging/CountlyConfigPush;)V
 	public final fun onTokenRefresh (Ljava/lang/String;)V
 	public final fun onTokenRefresh (Ljava/lang/String;Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;)V
+	public final fun setNotificationAccentColor (IIII)V
 }
 
 public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Button {
