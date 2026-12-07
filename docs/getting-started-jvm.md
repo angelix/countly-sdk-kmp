@@ -2,7 +2,7 @@
 
 On the JVM the SDK runs on Java 17 and later, in desktop apps and in other long-running JVM processes. Add it to your
 shared module's `commonMain` as the [README](../README.md#installation) shows, or to a JVM-only project as
-`ly.count.kmp:sdk-jvm:0.1.0`.
+`ly.count.kmp:sdk-jvm:0.1.0-SNAPSHOT`.
 
 ## Initialising
 

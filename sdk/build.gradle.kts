@@ -13,9 +13,21 @@ plugins {
     `maven-publish`
 }
 
-// The coordinates the library is published under: ly.count.kmp:sdk, with a variant per target.
+// The coordinates the library is published under: ly.count.kmp:sdk, with a variant per target. The version of a build
+// that is not a release ends in -SNAPSHOT.
 group = "ly.count.kmp"
-version = "0.1.0"
+version = "0.1.0-SNAPSHOT"
+
+publishing {
+    repositories {
+        // A Maven repository in the directory the snapshot workflow serves as the project's site;
+        // ./gradlew :sdk:publishAllPublicationsToSnapshotsRepository fills it.
+        maven {
+            name = "snapshots"
+            url = uri(rootProject.layout.buildDirectory.dir("site/snapshots"))
+        }
+    }
+}
 
 kotlin {
     jvmToolchain(libs.versions.jvm.toolchain.get().toInt())

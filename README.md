@@ -42,23 +42,34 @@ everything that is not supported yet.
 
 ## Installation
 
-The SDK is not on a public repository yet. Publish it to your local Maven repository from a clone of this repository:
+Every commit to `main` publishes a snapshot of the SDK to a Maven repository on the project's site. Add that
+repository to your project's `settings.gradle.kts`:
 
-```shell
-./gradlew :sdk:publishToMavenLocal
+```kts
+dependencyResolutionManagement {
+    repositories {
+        maven("https://angelix.github.io/countly-sdk-kmp/snapshots")
+    }
+}
 ```
 
-Then add `mavenLocal()` to your project's repositories and the dependency to your shared module's `commonMain`:
+Then add the dependency to your shared module's `commonMain`:
 
 ```kts
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("ly.count.kmp:sdk:0.1.0")
+            implementation("ly.count.kmp:sdk:0.1.0-SNAPSHOT")
         }
     }
 }
 ```
+
+The repository holds the snapshot of the last commit only. Gradle looks for a newer snapshot once a day; run a build
+with `--refresh-dependencies` to make it look at once.
+
+To use a build of your own instead, run `./gradlew :sdk:publishToMavenLocal` in a clone of this repository and add
+`mavenLocal()` to your project's repositories.
 
 Everything the SDK offers is in the package `ly.count.kmp.sdk`.
 

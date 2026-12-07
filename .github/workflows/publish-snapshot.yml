@@ -1,0 +1,46 @@
+# Publishes a snapshot of the SDK on every commit to main: runs the SDK's checks, publishes the artifacts of every
+# target into a Maven repository in build/site/snapshots, and deploys build/site as the project's GitHub Pages site.
+# Apps read the repository from https://angelix.github.io/countly-sdk-kmp/snapshots.
+name: Publish snapshot
+
+on:
+  push:
+    branches: [main]
+
+# One deployment at a time: a run that is deploying finishes before the next one starts.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # The iOS targets build and test on macOS only.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # To deploy to Pages, and to prove that the deployment comes from this workflow.
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Check the SDK and publish it to the site directory
+        run: ./gradlew :sdk:check :sdk:publishAllPublicationsToSnapshotsRepository
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+      - name: Deploy the site
+        id: deployment
+        uses: actions/deploy-pages@v5
