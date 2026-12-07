@@ -32,9 +32,9 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 | Orientation tracking | Yes | Yes | Not applicable |
 | Certificate and public key pinning | Yes | Yes | Yes |
 | Multiple SDK instances | Yes | Yes | Yes |
+| Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
 | Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
 | Content and journeys | Not yet | Not yet | Not yet |
-| Push notifications | Not yet | Not yet | Not applicable |
 | Native (NDK, signal) crashes | Not yet | Not yet | Not applicable |
 
 [Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
@@ -71,7 +71,8 @@ with `--refresh-dependencies` to make it look at once.
 To use a build of your own instead, run `./gradlew :sdk:publishToMavenLocal` in a clone of this repository and add
 `mavenLocal()` to your project's repositories.
 
-Everything the SDK offers is in the package `ly.count.kmp.sdk`.
+Everything the SDK offers is in the package `ly.count.kmp.sdk`; push notifications are in
+`ly.count.kmp.sdk.messaging`.
 
 ## Quick start
 
@@ -280,6 +281,7 @@ this repository.
 
 - Getting started on [Android](docs/getting-started-android.md), [iOS](docs/getting-started-ios.md) and the
   [JVM](docs/getting-started-jvm.md)
+- Push notifications on [Android](docs/push-notifications-android.md) and [iOS](docs/push-notifications-ios.md)
 - [Kotlin additions](docs/kotlin-additions.md): `suspend` functions and flows
 - [Differences from the Android SDK](docs/differences-from-android-sdk.md)
 - The API reference: `./gradlew :sdk:dokkaGenerate` writes it to `sdk/build/dokka/html`

@@ -16,6 +16,11 @@ public enum class CountlyPushTestMode {
     TestFlightOrAdHoc,
 }
 
+/**
+ * The configuration of push notifications, which an app gives to [CountlyPush.init]: the test mode of the build, when
+ * the token is sent, whether notifications are presented in the foreground, and the app's own handler of notification
+ * links.
+ */
 public class CountlyConfigPush {
     internal var testMode: CountlyPushTestMode? = null
     internal var sendTokenAlways: Boolean = false

@@ -30,6 +30,7 @@ import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationResponse
 import kotlin.concurrent.Volatile
 
+/** Holds the push messaging logic of the SDK on iOS. The app's delegates forward the system's calls to it. */
 public object CountlyPush {
     /** What the identifier of a notification button's action starts with; the number of the button, from 1, follows. */
     internal const val ACTION_IDENTIFIER = "CountlyActionIdentifier"

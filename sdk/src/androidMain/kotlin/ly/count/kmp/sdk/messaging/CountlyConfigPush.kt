@@ -6,6 +6,10 @@ package ly.count.kmp.sdk.messaging
 import android.app.Application
 import ly.count.kmp.sdk.Countly
 
+/**
+ * The configuration of push notifications, which an app gives to [CountlyPush.init]: the push provider to use, what a
+ * tapped notification may start and open, and the app's own handler of notification links.
+ */
 public class CountlyConfigPush(internal val application: Application) {
     internal var provider: Countly.CountlyMessagingProvider? = null
     internal var allowedIntentClassNames: Set<String> = HashSet()

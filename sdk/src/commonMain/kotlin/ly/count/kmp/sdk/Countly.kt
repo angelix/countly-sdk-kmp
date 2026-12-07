@@ -207,7 +207,7 @@ public class Countly internal constructor() {
         public const val attribution: String = "attribution"
         /** The user's profile, and the orientation the app is in. */
         public const val users: String = "users"
-        /** Push notifications, which the SDK does not support yet. */
+        /** Push notifications: the push token, the server's messages the SDK shows, and the actions on them. */
         public const val push: String = "push"
         /** Ratings: the results of rating widgets and the rating events. */
         public const val starRating: String = "star-rating"

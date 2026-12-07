@@ -90,4 +90,5 @@ class ExampleActivity : Activity() {
 - **Networking**: requests go through Ktor with the OkHttp engine. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) check the server's certificate after the system's own checks.
 
-Next: [Kotlin additions](kotlin-additions.md), [differences from the Android SDK](differences-from-android-sdk.md).
+Next: [push notifications](push-notifications-android.md), [Kotlin additions](kotlin-additions.md),
+[differences from the Android SDK](differences-from-android-sdk.md).

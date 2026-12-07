@@ -73,4 +73,5 @@ pinned certificates it can not read, ends the app.
   (`enableCertificatePinning`, `enablePublicKeyPinning`) answer the server trust challenge: the system's evaluation
   first, then the pins.
 
-Next: [Kotlin additions](kotlin-additions.md), [differences from the Android SDK](differences-from-android-sdk.md).
+Next: [push notifications](push-notifications-ios.md), [Kotlin additions](kotlin-additions.md),
+[differences from the Android SDK](differences-from-android-sdk.md).

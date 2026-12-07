@@ -4,6 +4,10 @@ package ly.count.kmp.sdk.messaging
 
 import android.content.Context
 
+/**
+ * An app's own handling of the link of a tapped notification or of one of its buttons, set through
+ * [CountlyConfigPush.setNotificationButtonURLHandler].
+ */
 public fun interface CountlyNotificationButtonURLHandler {
     /**
      * Called when a notification button is clicked.
