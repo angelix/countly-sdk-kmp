@@ -54,7 +54,9 @@ internal object UtilsMessaging {
             val cls = instance?.javaClass ?: Class.forName(className)
             val method = cls.getDeclaredMethod(methodName, *types.toTypedArray())
             method.invoke(instance, *args.toTypedArray())
-        } catch (e: ReflectiveOperationException) {
+        } catch (e: Throwable) {
+            //not only what reflection reports: a class that fails to load ends in an Error, and the push code makes
+            //this call on a thread of its own, where whatever got out would end the app
             L.w("Cannot call $methodName of $className", e)
             null
         }

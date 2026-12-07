@@ -31,6 +31,14 @@ class ReflectionTarget {
     }
 }
 
+/** A class that can not be loaded: its initialisation fails, as a push kit's can on a device it was not made for. */
+class ReflectionTargetThatFailsToLoad {
+    companion object {
+        @JvmStatic
+        val value: String = error("this class can not be loaded")
+    }
+}
+
 class UtilsMessagingTest {
     private val log = ModuleLog()
     private val target = "ly.count.kmp.sdk.messaging.ReflectionTarget"
@@ -65,6 +73,17 @@ class UtilsMessagingTest {
     fun reflectiveCall_ofAMethodThatIsPrivateOrThrows_returnsNull() {
         assertNull(UtilsMessaging.reflectiveCall(target, ReflectionTarget(), "hidden", log))
         assertNull(UtilsMessaging.reflectiveCall(target, ReflectionTarget(), "failing", log))
+    }
+
+    /** The call is made on a thread of the push code's own, where an error that got out would end the app. */
+    @Test
+    fun reflectiveCall_ofAnInstanceMethodWithoutAnInstance_returnsNull() {
+        assertNull(UtilsMessaging.reflectiveCall(target, null, "greet", log, "you"))
+    }
+
+    @Test
+    fun reflectiveCall_intoAClassThatFailsToLoad_returnsNull() {
+        assertNull(UtilsMessaging.reflectiveCall(ReflectionTargetThatFailsToLoad::class.java.name, null, "getValue", log))
     }
 
     /** The types of the arguments are not always the method's: here they are a String and an Integer. */
