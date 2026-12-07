@@ -571,21 +571,21 @@ class CountlyPushIosTest {
         assertEquals(listOf("register"), system.calls)
     }
 
-    /** The buttons a notification shows were registered when it arrived; its payload is what the server sent. */
+    /** An action that names no button of the notification is none of its buttons: nothing was tapped that the server knows. */
     @Test
-    fun response_buttonIndexWithoutAButton_recordsTheActionAndOpensNothing() = runCountlyTest {
+    fun response_buttonIndexWithoutAButton_isFalseAndRecordsNothing() = runCountlyTest {
         val countly = Countly.sharedInstance().init(sdkConfig())
         CountlyPush.init(CountlyConfigPush())
         system.calls.clear()
 
-        assertTrue(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier3"))
-        assertTrue(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier0"))
-        assertTrue(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier-1"))
-        assertTrue(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier"))
-        assertTrue(CountlyPush.handleResponse(notification(), "CountlyActionIdentifierTwo"))
-        assertTrue(CountlyPush.handleResponse(notification(buttons = null), "CountlyActionIdentifier1"))
+        assertFalse(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier3"))
+        assertFalse(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier0"))
+        assertFalse(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier-1"))
+        assertFalse(CountlyPush.handleResponse(notification(), "CountlyActionIdentifier"))
+        assertFalse(CountlyPush.handleResponse(notification(), "CountlyActionIdentifierTwo"))
+        assertFalse(CountlyPush.handleResponse(notification(buttons = null), "CountlyActionIdentifier1"))
 
-        assertEquals(listOf(3, 0, -1, 0, 0, 1), pushActions(countly).map { it.getInt("b") })
+        assertEquals(emptyList(), pushActions(countly))
         assertEquals(emptyList(), system.calls)
     }
 
@@ -644,14 +644,15 @@ class CountlyPushIosTest {
         }
         assertEquals(emptyList(), pushActions(countly))
 
-        // the buttons are a text, or one of them is, or its link a number: the button has no link to open
-        assertTrue(CountlyPush.handleResponse(notification(buttons = "text"), "CountlyActionIdentifier1"))
+        // the buttons are a text: the notification has none
+        assertFalse(CountlyPush.handleResponse(notification(buttons = "text"), "CountlyActionIdentifier1"))
+        // one of the buttons is a text, or its link a number: the button has no link to open
         assertTrue(CountlyPush.handleResponse(notification(buttons = listOf("text", mapOf("l" to 7))), "CountlyActionIdentifier1"))
         assertTrue(CountlyPush.handleResponse(notification(buttons = listOf("text", mapOf("l" to 7))), "CountlyActionIdentifier2"))
         // the link is a number: the notification has none
         assertTrue(CountlyPush.handleResponse(notification(link = 7), default))
 
-        assertEquals(listOf(1, 1, 2, 0), pushActions(countly).map { it.getInt("b") })
+        assertEquals(listOf(1, 2, 0), pushActions(countly).map { it.getInt("b") })
         assertEquals(emptyList(), system.calls)
         assertEquals(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList, CountlyPush.presentationOptions(notification(link = 7, buttons = "text")))
     }

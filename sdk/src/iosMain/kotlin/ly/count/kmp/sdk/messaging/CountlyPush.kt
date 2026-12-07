@@ -225,18 +225,17 @@ public object CountlyPush {
 
             val payload = payload(userInfo) ?: return false
 
-            val buttonIndex: Int
-            val link: String?
-            if (actionIdentifier == UNNotificationDefaultActionIdentifier) {
-                buttonIndex = 0
-                link = payload.link
-            } else if (actionIdentifier.startsWith(ACTION_IDENTIFIER)) {
-                buttonIndex = actionIdentifier.removePrefix(ACTION_IDENTIFIER).toIntOrNull() ?: 0
-                link = payload.buttonLinks.getOrNull(buttonIndex - 1)
-            } else {
+            val buttonIndex = when {
+                actionIdentifier == UNNotificationDefaultActionIdentifier -> 0
+                actionIdentifier.startsWith(ACTION_IDENTIFIER) ->
+                    actionIdentifier.removePrefix(ACTION_IDENTIFIER).toIntOrNull()?.takeIf { it in 1..payload.buttonLinks.size }
+                else -> null
+            }
+            if (buttonIndex == null) {
                 L.d("[CountlyPush, didReceive] the action is neither the notification's own nor one of its buttons, the response is not handled")
                 return false
             }
+            val link = if (buttonIndex == 0) payload.link else payload.buttonLinks[buttonIndex - 1]
 
             recordAction(payload.id, buttonIndex)
             openLink(link, config)
