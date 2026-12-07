@@ -1,7 +1,7 @@
 // Tests for the Swift file of the notification service extension: what it reads from a notification's payload, the
-// actions and the category it makes of the buttons, which categories it leaves registered, and the file it attaches.
-// A test process has no notification centre, so the one function that calls the centre is not run here, and neither
-// is the download.
+// actions and the category it makes of the buttons, which categories it leaves registered, the file it attaches, and
+// the way of a notification without buttons through it. A test process has no notification centre, so the one
+// function that calls the centre is not run here, and neither is a download that brings a file.
 import UserNotifications
 import XCTest
 
@@ -144,7 +144,8 @@ final class CountlyNotificationServiceTests: XCTestCase {
         XCTAssertEqual(content.attachments.map(\.identifier), [name])
     }
 
-    /// A file that could not be attached stays where it was moved to, and a later download gets the same name.
+    /// An extension that the system ended before it was done can leave a file behind, and a later download of the same
+    /// notification gets the same name.
     func testAttach_overAFileOfTheSameNameLeftFromBefore_attachesTheDownloadedOne() throws {
         let name = "\(UUID().uuidString)-picture.png"
         let left = FileManager.default.temporaryDirectory.appendingPathComponent(name)
@@ -171,6 +172,19 @@ final class CountlyNotificationServiceTests: XCTestCase {
         CountlyNotificationService.attach(fileAt: location, named: "\(UUID().uuidString)-gone.png", to: content)
 
         XCTAssertEqual(content.attachments, [])
+    }
+
+    /// A file the system did not take is of no use to the notification: it does not stay in the temporary directory.
+    func testAttach_aFileTheSystemDoesNotTake_isRemoved() throws {
+        let location = FileManager.default.temporaryDirectory.appendingPathComponent("CFNetworkDownload-\(UUID().uuidString).tmp")
+        try Data("<html>Not found</html>".utf8).write(to: location)
+        let moved = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)-missing.html")
+        addTeardownBlock { try? FileManager.default.removeItem(at: moved) }
+
+        CountlyNotificationService.attach(fileAt: location, named: moved.lastPathComponent, to: UNMutableNotificationContent())
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: moved.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: location.path))
     }
 
     /// A server that has no such picture answers with a page that says so, which is not the picture.
@@ -209,5 +223,59 @@ final class CountlyNotificationServiceTests: XCTestCase {
         XCTAssertEqual(handedOn.first?.categoryIdentifier, "AppsOwn")
         XCTAssertEqual(handedOn.first?.attachments, [])
         XCTAssertEqual(handedOn.first?.userInfo.count, 2)
+    }
+
+    // A notification of the server's
+
+    /// The request of a notification of the server's with `payload` as its Countly part.
+    private func countlyRequest(_ payload: [String: Any]) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = "From the server"
+        content.body = "A message"
+        content.userInfo = userInfo(payload)
+        return UNNotificationRequest(identifier: "request-1", content: content, trigger: nil)
+    }
+
+    /// Without buttons there is no category to register, and without an attachment nothing to download.
+    func testDidReceive_forACountlyNotificationWithoutButtonsOrAttachment_handsTheContentOnAtOnce() {
+        var handedOn: [UNNotificationContent] = []
+
+        CountlyNotificationService.didReceive(countlyRequest(["i": "id-1", "l": "https://example.com/offer"])) { handedOn.append($0) }
+
+        XCTAssertEqual(handedOn.count, 1)
+        XCTAssertEqual(handedOn.first?.title, "From the server")
+        XCTAssertEqual(handedOn.first?.body, "A message")
+        XCTAssertEqual(handedOn.first?.categoryIdentifier, "")
+        XCTAssertEqual(handedOn.first?.attachments, [])
+    }
+
+    /// Nothing listens at the attachment's address, so the download fails as soon as it starts.
+    func testDidReceive_forACountlyNotificationWhoseAttachmentCanNotBeDownloaded_handsTheContentOnWithoutIt() {
+        let handed = expectation(description: "the content is handed on")
+        let handedOn = HandedOn()
+
+        CountlyNotificationService.didReceive(countlyRequest(["i": "id-1", "a": "http://127.0.0.1:1/picture.png"])) { content in
+            handedOn.add(content)
+            handed.fulfill()
+        }
+
+        wait(for: [handed], timeout: 30)
+        XCTAssertEqual(handedOn.contents.count, 1)
+        XCTAssertEqual(handedOn.contents.first?.title, "From the server")
+        XCTAssertEqual(handedOn.contents.first?.attachments, [])
+    }
+}
+
+/// The contents a test was handed, which come on a queue of the download's.
+private final class HandedOn: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handed: [UNNotificationContent] = []
+
+    var contents: [UNNotificationContent] {
+        lock.withLock { handed }
+    }
+
+    func add(_ content: UNNotificationContent) {
+        lock.withLock { handed.append(content) }
     }
 }

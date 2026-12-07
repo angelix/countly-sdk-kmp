@@ -138,10 +138,10 @@ public enum CountlyNotificationService {
         "\(id)-\(suggested ?? url.lastPathComponent)".replacingOccurrences(of: "/", with: "_")
     }
 
-    /// Moves the downloaded file at `location` into the temporary directory under `name`, in place of a file that an
-    /// attachment the system did not take left there, and makes it the attachment of `content`. When the file can not
-    /// be moved, or the system does not take it for a picture, a sound or a video, `content` stays without an
-    /// attachment.
+    /// Moves the downloaded file at `location` into the temporary directory under `name`, in place of a file left
+    /// there under that name, and makes it the attachment of `content`. When the file can not be moved, or the system
+    /// does not take it for a picture, a sound or a video, `content` stays without an attachment and the file does
+    /// not stay in the directory.
     static func attach(fileAt location: URL, named name: String, to content: UNMutableNotificationContent) {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         do {
@@ -149,6 +149,7 @@ public enum CountlyNotificationService {
             try FileManager.default.moveItem(at: location, to: file)
             content.attachments = [try UNNotificationAttachment(identifier: name, url: file, options: nil)]
         } catch {
+            try? FileManager.default.removeItem(at: file)
             log("The attachment was not added: \(error.localizedDescription)")
         }
     }
