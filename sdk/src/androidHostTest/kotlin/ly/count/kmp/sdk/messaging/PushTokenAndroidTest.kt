@@ -181,6 +181,22 @@ class PushTokenAndroidTest {
         assertEquals(listOf<Pair<String?, String?>>("token-1" to "FCM"), sentTokens(server))
     }
 
+    /** Review focus: the provider can hand a token over while the SDK is halted. */
+    @Test
+    fun onTokenRefresh_afterHalt_isKept_andSentAtTheNextInit() = runCountlyTest {
+        val server = testServer()
+        pushInit()
+        Countly.sharedInstance().init(pushConfig(server)).halt()
+
+        CountlyPush.onTokenRefresh("token-1")
+        waitOutTheTokenDelay()
+        assertEquals(emptyList(), tokenRequests(server))
+
+        Countly.sharedInstance().init(pushConfig(server))
+        waitOutTheTokenDelay()
+        assertEquals(listOf<Pair<String?, String?>>("token-1" to "FCM"), sentTokens(server))
+    }
+
     @Test
     fun onTokenRefresh_withoutPushConsent_isSentOnceConsentIsGiven() = runCountlyTest {
         val server = testServer()

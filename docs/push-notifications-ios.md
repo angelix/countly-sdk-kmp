@@ -134,7 +134,8 @@ fun askForNotificationPermission() {
 }
 ```
 
-The first argument is the `UNAuthorizationOptions` to ask for; 0 asks for the badge, the sound and the alert. Once the
+The completion is called on a queue of the system's, not on the main thread. The first argument is the
+`UNAuthorizationOptions` to ask for; 0 asks for the badge, the sound and the alert. Once the
 user answered, the SDK sends the token.
 
 The token is sent while notifications are allowed, fully or provisionally. The SDK remembers that it was sent, and
@@ -224,7 +225,10 @@ handed on as it came.
 
 - **Your app's own categories stay registered.** The Countly iOS SDK's extension code replaces them all with its one.
   Of the Countly notifications only the latest has its buttons: the category of an earlier one is dropped when the
-  next arrives, so that their number does not grow.
+  next arrives, so that their number does not grow. The other way round your app has to take care: when it calls
+  `setNotificationCategories`, the set it gives replaces every category, the Countly one included, and a Countly
+  notification that is still on the screen loses its buttons. Add your categories to the ones the centre has
+  (`getNotificationCategories`) instead of setting yours alone.
 - **The attachment** is downloaded from `http` and `https` addresses only, and plain `http` needs an App Transport
   Security exception in the extension, as any download does. When the download fails, the server answers with an
   error, or the file is not one the system takes as a picture, a sound or a video, the notification is shown without

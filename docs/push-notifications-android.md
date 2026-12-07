@@ -106,11 +106,16 @@ nothing to show: a message without text, or no push consent. A message is shown 
 `CountlyPush.init` has found a provider; before that every message becomes a notification.
 
 The third argument is the small icon of the notification. The last one is the intent a tap on the notification
-starts when the message has no link: `null` starts your app's launch activity. An app without a launch activity has to
-pass an intent that names one of its activities, or a tap starts nothing.
+starts when the message has no link: `null` starts your app's launch activity. The intent is started in a new task,
+and of the flags you set on it that is the only one it keeps. An app without a launch activity has to pass an intent
+that names one of its activities. Without one a tap on its notifications does nothing at all: no action is recorded,
+and a link is not opened either.
 
 A notification's picture and large icon are downloaded before it is posted, for eight seconds at most; when they do
-not arrive in time, or are not pictures at an `http` or `https` address, the notification is posted without them.
+not arrive in time, or are not pictures, the notification is posted without them. They are read from `http` and
+`https` addresses only, and a plain `http` address needs a network security configuration of your app that permits
+cleartext traffic to its host. A large icon that is not such an address is taken as the name of a drawable or mipmap
+resource of your app.
 `CountlyPush.setNotificationAccentColor` sets the notifications' accent colour; the system shows it opaque whatever
 alpha it is given.
 
@@ -127,13 +132,19 @@ told so and drops the token, and a message that still arrives is not shown.
 A message can arrive while the SDK is not initialised, in an app that initialises it later than `Application.onCreate`.
 The SDK then goes by the push consent it stored. When consent is not required, it stores at each init that the push
 consent is given; `CountlyConfig.disableStoringDefaultPushConsent()` turns that off, and such a message is then not
-shown.
+shown. `halt()` removes the stored consent with everything else the SDK stored, so a message that arrives after it is
+not shown until the next init; a token that arrives after it is kept and sent at that init.
 
 ## Taps, links and what they may open
 
 A tap on a notification, on one of its buttons, or on a button of the dialog records a `[CLY]_push_action` event with
 the message's ID and the index of what was tapped: 0 for the message itself, 1 and up for its buttons. Then the link
 of the message or of the button is opened; a message without a link starts the intent given to `displayMessage`.
+
+The dialog itself can not be tapped, only its buttons, and it shows the first two buttons of a message. A message
+without buttons gets an OK button when it has a link and no picture, which records index 0 and opens the link. One
+with a text only is recorded with index 0 when its dialog is shown. One with a picture and no buttons is shown
+without a button: its link is not opened and nothing is recorded. The Countly Android SDK's dialog is the same.
 
 ```kotlin
 val pushConfig = CountlyConfigPush(application)
@@ -149,7 +160,8 @@ CountlyPush.init(pushConfig)
 - **`enableRecommendedSecuritySettings`** takes the full class names of the activities a tap may start. With it, the
   intent of a notification has to name one of them; a tap on a notification whose intent names anything else is
   dropped: nothing is recorded and nothing is opened, its link included. So list your launch activity when you pass
-  `null` as the intent. Without the setting the intent still has to name an activity of your own app.
+  `null` as the intent, under the name your app's launcher entry has: when that entry is an `activity-alias`, the
+  alias's name. Without the setting the intent still has to name an activity of your own app.
 - **`setAllowedIntentSchemes`** narrows the links that are opened to the schemes you list. Without it every scheme is
   opened but `file`, `content`, `javascript`, `jar`, `zip`, `intent` and `data`.
 - **`setNotificationButtonURLHandler`** lets your app open a link itself, a deep link into one of its screens for

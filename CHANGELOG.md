@@ -20,7 +20,8 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
 - Push notifications. On Android, the Android SDK's push through Firebase Cloud Messaging or Huawei Push Kit: the
   token, notifications and dialogs with pictures and buttons, and the recorded actions. On iOS, after the iOS SDK's
   rules: the APNs token, notifications in the foreground, recorded taps and their links, and a Swift file for the
-  app's notification service extension that adds a notification's buttons and picture.
+  app's notification service extension that adds a notification's buttons and picture. Tried on an emulator and a
+  simulator, not yet with a message sent through a push service: each guide lists what was not verified.
 
 Not supported yet: widget and star-rating presentation, content and journeys, and native crashes.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

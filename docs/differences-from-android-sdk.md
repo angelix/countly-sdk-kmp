@@ -179,6 +179,8 @@ shows how an app uses it. These things differ:
 - **A tapped button is recorded with its own index**, also when the server's message holds a button before it that
   could not be read. The Android SDK records the button's place among the ones it could read, which names another
   button on the server. A tap whose index names no button records nothing.
+- **Buttons after an entry that is not a button** are still read. The Android SDK reads no button after such an
+  entry.
 - **A button of the dialog is recorded** whether or not the app's URL handler takes its link, as a button of a
   notification is. The Android SDK does not record it when the handler takes the link.
 - **A tap that fails** does not end the app: an intent whose extras can not be read, a URL handler that throws and a
@@ -187,8 +189,8 @@ shows how an app uses it. These things differ:
   reading and writing.
 - **The dialog's OK button** hands the message and the index 0 on with the link only to an activity of the app
   itself, as every other tap does. The Android SDK puts the index on the intent for whichever app opens the link.
-- **An app without a launch activity** that passes no intent gets notifications whose tap starts nothing. The Android
-  SDK throws while it builds such a notification.
+- **An app without a launch activity** that passes no intent gets notifications whose tap does nothing: no action is
+  recorded and no link is opened. The Android SDK throws while it builds such a notification.
 - **The limits on what a tap may start** (`enableRecommendedSecuritySettings` and the allow-lists) apply from the
   moment `CountlyPush.init` was given them, also when it found no push provider.
 - **Stored push data** is not counted when the SDK checks at init whether it ran before. The Android SDK counts it,
@@ -207,6 +209,7 @@ it. Where it differs from that SDK:
   consent. The iOS SDK does not call it then.
 - **An action that is not the notification's own or one of its Countly buttons**, such as a dismissal or an action of
   the app's own category, is left to the app and not recorded. The iOS SDK records it as a tap on the notification.
+  An action whose number names no button of the notification is left to the app in the same way.
 - **The link of a tapped notification** can go to the app's `CountlyNotificationButtonURLHandler`, as on Android.
 - **In the notification service extension** the app's own notification categories stay registered, where the iOS SDK
   replaces them with its one; an attachment is downloaded from `http` and `https` addresses only and attached only

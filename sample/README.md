@@ -107,8 +107,9 @@ local network.
 
 ## Push notifications
 
-The **Push notifications** section is on Android and iOS; the SDK has no push on the JVM. If Setup requires consent,
-give the `push` consent in the Consent section first: without it the SDK shows no message and sends no token.
+The **Push notifications** section is on Android and iOS; the SDK has no push on the JVM. Start the SDK from Setup
+first: until its first start on a device the SDK has stored no push consent and shows no message. If Setup requires
+consent, give the `push` consent in the Consent section too: without it the SDK shows no message and sends no token.
 
 ### Android
 
@@ -122,9 +123,9 @@ buttons give it to the SDK.
 - **Notification** and **Dialog** show the message one way, whatever the app's state.
 
 The example message has a link, two buttons, and a picture the local server has, at the emulator's address for it. A
-tap on the notification, on the dialog or on a button records a `[CLY]_push_action` event and opens the link. When
-the tap starts the app's process anew, the link opens and the event is recorded once the SDK is started, unless Setup
-requires consent.
+tap on the notification or on a button, the dialog's included, records a `[CLY]_push_action` event and opens the
+link. When the tap starts the app's process anew, the link opens and the event is recorded once the SDK is started,
+unless Setup requires consent.
 
 To get messages from a Countly server through Firebase Cloud Messaging, add an Android app with the package name
 `ly.count.kmp.sample` to a Firebase project of your own, and put its `google-services.json` into `sample/androidApp`;
@@ -153,7 +154,8 @@ local server. With the app in the foreground the notification is a banner, and a
   on the iOS 18 simulator this was tried on: there the two payloads show their title and text only. Their buttons
   and picture need a notification that comes through Apple's push service.
 - The sample starts the SDK from Setup and not at launch, so a tap on a notification that starts the app is not
-  recorded and its link is not opened. Send the notification while the app is running, in front or behind.
+  recorded and its link is not opened. Send the notification once the SDK is started from Setup, with the app in
+  front or behind.
 
 Notifications from a Countly server need an iPhone, your team under the target's **Signing & Capabilities**, a bundle
 identifier of your own with the Push Notifications capability, and your APNs key in the application's push settings

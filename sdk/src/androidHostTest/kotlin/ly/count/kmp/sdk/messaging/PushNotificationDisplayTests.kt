@@ -745,6 +745,22 @@ class PushNotificationDisplayTests {
         assertEquals(1, waitForNotifications(1).size)
     }
 
+    /** Review focus: a halt forgets the stored consent with the rest of what the SDK kept, until the next init. */
+    @Test
+    fun afterHalt_nothingIsShownUntilTheNextInit() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig()).halt()
+        val message = CountlyPush.decodeMessage(message("id-1", "first"))
+
+        assertNull(CountlyPush.displayNotification(application, message, android.R.drawable.ic_dialog_info, null))
+        assertNull(CountlyPush.displayMessage(application, message, android.R.drawable.ic_dialog_info, null))
+        pass(100)
+        assertEquals(0, activeNotifications().size)
+
+        Countly.sharedInstance().init(pushConfig())
+        display(message("id-1", "first"))
+        assertEquals(1, waitForNotifications(1).size)
+    }
+
     /** Without the app's push configuration a tap is held to nothing the app chose, only to what holds for every app. */
     @Test
     fun beforeCountlyPushInit_itIsShown_withNoneOfTheAppsOwnLimits() = runCountlyTest {

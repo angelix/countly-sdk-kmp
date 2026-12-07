@@ -40,6 +40,10 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 [Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
 everything that is not supported yet.
 
+Push notifications were tried on an emulator and a simulator, not yet with a message sent through Firebase, Huawei's
+push kit or Apple's push service. The guides for [Android](docs/push-notifications-android.md#not-verified-on-a-device)
+and [iOS](docs/push-notifications-ios.md#not-verified-on-a-device) list what was not verified.
+
 ## Installation
 
 Every commit to `main` publishes a snapshot of the SDK to a Maven repository on the project's site. Add that
