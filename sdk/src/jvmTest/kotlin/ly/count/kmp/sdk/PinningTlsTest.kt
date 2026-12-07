@@ -114,7 +114,9 @@ class PinningTlsTest {
         assertEquals(0, server.requestCount)
         assertTrue(TestUtils.getCurrentRQ(countly).any { "unpinned" in it["events"].orEmpty() }, "the event request must stay queued")
         val logged = log.messages(ModuleLog.LogLevel.Debug).first { it.startsWith(failure) }
-        assertTrue(logged.endsWith("[javax.net.ssl.SSLHandshakeException: Public keys didn't pass checks]"), logged)
+        // The JDK words the handshake's failure around the message of the pins' refusal: JDK 21 names the TLS alert,
+        // (certificate_unknown), before it, and JDK 17.0.14 does not.
+        assertTrue("[javax.net.ssl.SSLHandshakeException: " in logged && logged.endsWith("Public keys didn't pass checks]"), logged)
         countly.halt()
         engine.close()
     }
@@ -126,7 +128,9 @@ class PinningTlsTest {
 
         pinnedEngine(pins(publicKeys = listOf(reissued.certificate))).use { assertEquals(200, statusThrough(it)) }
         val refusal = pinnedEngine(pins(certificates = listOf(reissued.certificate))).use { engine -> assertFailsWith<SSLHandshakeException> { statusThrough(engine) } }
-        assertEquals("Public keys didn't pass checks", refusal.message)
+        // The pins' refusal is among the causes of the handshake's failure, whose own message is the JDK's wording.
+        val pinsRefusal = generateSequence<Throwable>(refusal) { it.cause }.filterIsInstance<CertificateException>().single()
+        assertEquals("Public keys didn't pass checks", pinsRefusal.message)
     }
 
     /**
