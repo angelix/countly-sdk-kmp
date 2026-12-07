@@ -155,6 +155,11 @@ CountlyPush.init(pushConfig)
 - **`setNotificationButtonURLHandler`** lets your app open a link itself, a deep link into one of its screens for
   example. The action is recorded whether or not the handler takes the link.
 
+A tap can come while the SDK is not initialised, in a process the tap itself started and in an app that initialises
+the SDK later than `Application.onCreate`. The link is opened all the same, and the action is kept and recorded at
+the next init, with the push consent that init has. An app that requires consent gives the push consent in its
+config (`setConsentEnabled`): a consent given after init comes too late for the kept action, which is dropped.
+
 ## Showing a message yourself
 
 To show a message your own way, decode it and record the taps yourself:
@@ -188,7 +193,10 @@ with both libraries gets Firebase unless it names HMS.
 
 ## Not verified on a device
 
-The SDK's tests run on the JVM with Android's classes simulated. These were not tried:
+The SDK's tests run on the JVM with Android's classes simulated. With the [sample app](../sample/README.md) on an
+emulator, a message's data that the app itself hands to the SDK was tried: the dialog, the notification with its
+picture and buttons, the taps that record the action and open the link, a tap that starts the app's process, a link
+with a refused scheme, and the push consent. These were not tried:
 
 - a message sent by a Countly server through FCM to a device, and a token registered that way;
 - anything on a Huawei device, the push kit's token request on its EMUI versions included;

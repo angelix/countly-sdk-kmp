@@ -104,6 +104,10 @@ A SwiftUI app names the delegate in its `App` with `@UIApplicationDelegateAdapto
 `CountlyPush.init` and the SDK's own init can come in either order. A device token that arrives before both are done
 is kept and sent then.
 
+A tap is not kept. A notification that starts your app is handed to `didReceive` as soon as `didFinishLaunching`
+returns, and a response that comes while the SDK is not initialised is not handled: nothing is recorded, no link is
+opened, and `didReceive` answers `false`. So start the SDK in `didFinishLaunching`, as the delegate above does.
+
 ## The test mode
 
 The server has to know which of Apple's push services reaches a build:
@@ -163,7 +167,7 @@ notification's ID and the index of what was tapped: 0 for the notification itsel
 link of the notification or of the button is opened, as the system opens any link. `didReceive` answers `true` for
 these, and `false` for everything that is your app's to handle: a notification that is not the Countly server's, an
 action that is neither the tap on the notification nor one of the Countly buttons (a dismissal, an action of your own
-category), and any response while there is no push consent.
+category), and any response while there is no push consent or the SDK is not initialised.
 
 To open links in the app itself, give the push config a handler:
 
@@ -230,7 +234,9 @@ handed on as it came.
 - The file writes to the device's log in debug builds only.
 
 To try a notification on a simulator, put a payload like this one in a file and send it with
-`xcrun simctl push booted <your bundle ID> <the file>`:
+`xcrun simctl push booted <your bundle ID> <the file>`. The simulator shows the notification and your app gets the
+taps on it. Where this was tried, on an iOS 18 simulator, the extension was not run for a notification sent this way:
+the buttons and the picture need a notification that comes through Apple's push service.
 
 ```json
 {
@@ -253,8 +259,12 @@ To try a notification on a simulator, put a payload like this one in a file and 
 ## Not verified on a device
 
 The SDK's tests run on a simulator with the system's notification centre replaced by a test's own, and the extension's
-file has unit tests on macOS. These were not tried:
+file has unit tests on macOS. With the [sample app](../sample/README.md) on a simulator and notifications sent by
+`xcrun simctl push`, these were tried: the permission request, the token request to a Countly server, a notification
+with the app in the foreground and in the background, and the taps that record the action and open the link. These
+were not tried:
 
 - a notification sent by a Countly server through APNs to a device;
 - the registration of a device token on an iPhone, in each test mode;
-- the extension on a device, where the system limits its memory and its time.
+- the extension run by the system, which limits its memory and its time: the buttons and the picture on a
+  notification, and a tap on one of the buttons.

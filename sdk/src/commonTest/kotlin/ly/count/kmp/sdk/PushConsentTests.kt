@@ -184,6 +184,33 @@ class PushConsentTests {
         countly.halt()
     }
 
+    /** With consent required, the action is recorded when the config gives the push consent, which init then has. */
+    @Test
+    fun cachedPushAction_withRequiredConsentGivenInTheConfig_isRecorded() = runCountlyTest {
+        val push = InMemoryKeyValueStorage()
+        CountlyStore.cachePushData("msgIdA", "2", push)
+
+        val countly = Countly().init(config(push).setRequiresConsent(true).setConsentEnabled(pushConsent))
+
+        assertEquals("2", pushActions(countly).single().getJSONObject("segmentation").get("b"))
+        assertContentEquals(arrayOf<String?>(null, null), storeOver(push).getCachedPushData())
+        countly.halt()
+    }
+
+    /** With consent required and not given in the config, the action is dropped: a consent given after init is too late. */
+    @Test
+    fun cachedPushAction_withRequiredConsentNotGivenAtInit_isDroppedAndCleared() = runCountlyTest {
+        val push = InMemoryKeyValueStorage()
+        CountlyStore.cachePushData("msgIdA", "0", push)
+
+        val countly = Countly().init(config(push).setRequiresConsent(true))
+        countly.consent().giveConsent(pushConsent)
+
+        assertEquals(emptyList(), pushActions(countly))
+        assertContentEquals(arrayOf<String?>(null, null), storeOver(push).getCachedPushData())
+        countly.halt()
+    }
+
     /**
      * The push code stores its provider, and a tapped notification its action, before the app's first init. That is no
      * sign of an earlier run: the instance starts as on a new install, under the device ID the app gives.

@@ -122,7 +122,9 @@ buttons give it to the SDK.
 - **Notification** and **Dialog** show the message one way, whatever the app's state.
 
 The example message has a link, two buttons, and a picture the local server has, at the emulator's address for it. A
-tap on the notification, on the dialog or on a button records a `[CLY]_push_action` event and opens the link.
+tap on the notification, on the dialog or on a button records a `[CLY]_push_action` event and opens the link. When
+the tap starts the app's process anew, the link opens and the event is recorded once the SDK is started, unless Setup
+requires consent.
 
 To get messages from a Countly server through Firebase Cloud Messaging, add an Android app with the package name
 `ly.count.kmp.sample` to a Firebase project of your own, and put its `google-services.json` into `sample/androidApp`;
@@ -143,9 +145,15 @@ On a simulator, send the running app one of the three payloads of `sample/iosApp
 xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/plain.apns
 ```
 
-`plain.apns` is a notification with a link, `buttons.apns` has two buttons too, and `picture.apns` a picture from the
-local server. With the app in the foreground the notification is a banner. A tap on it or on a button records a
+`plain.apns` is a notification with a link; `buttons.apns` adds two buttons and `picture.apns` a picture from the
+local server. With the app in the foreground the notification is a banner, and a tap on a notification records a
 `[CLY]_push_action` event and opens the link.
+
+- The buttons and the picture are the extension's work, and the simulator's push command did not run the extension
+  on the iOS 18 simulator this was tried on: there the two payloads show their title and text only. Their buttons
+  and picture need a notification that comes through Apple's push service.
+- The sample starts the SDK from Setup and not at launch, so a tap on a notification that starts the app is not
+  recorded and its link is not opened. Send the notification while the app is running, in front or behind.
 
 Notifications from a Countly server need an iPhone, your team under the target's **Signing & Capabilities**, a bundle
 identifier of your own with the Push Notifications capability, and your APNs key in the application's push settings

@@ -1,5 +1,5 @@
 {
-  "about": "A notification as the Countly server sends it, with a link and a picture, which the notification service extension downloads from the sample's local server. Send it to a simulator running the sample with: xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/picture.apns",
+  "about": "A notification as the Countly server sends it, with a link and a picture, which the notification service extension downloads from the sample's local server when the notification comes through Apple's push service; the simulator's push command does not run the extension. Send it to a simulator running the sample with: xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/picture.apns",
   "Simulator Target Bundle": "ly.count.kmp.sample",
   "aps": {
     "alert": {
