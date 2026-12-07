@@ -391,12 +391,14 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
 
     /**
      * Gives the new server or app what it needs from this instance after a server URL or app key change: sends the
-     * consent state again, fetches the SDK behavior settings, and downloads the remote config when its automatic
-     * triggers are enabled.
+     * push token and the consent state again, fetches the SDK behavior settings, and downloads the remote config when
+     * its automatic triggers are enabled.
      *
      * @param clearRemoteConfig true to clear the stored remote config values first, or mark them as cached with value caching
      */
     private fun catchUpAfterChange(clearRemoteConfig: Boolean) {
+        _cly.resendLastPushToken("the server URL or the app key changed")
+
         _cly.moduleConsent?.sendConsentStateInternal()
 
         val config = _cly.config

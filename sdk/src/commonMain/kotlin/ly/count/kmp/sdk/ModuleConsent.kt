@@ -261,6 +261,13 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
 
     override fun onConsentChanged(consentChangeDelta: List<String>, newConsent: Boolean, changeSource: ConsentChangeSource) {
         L.d("[ModuleConsent] onConsentChanged, consentChangeDelta: [$consentChangeDelta], newConsent: [$newConsent], changeSource: [$changeSource]")
+        if (consentChangeDelta.contains(Countly.CountlyFeatureNames.push)) {
+            //handle push consent changes
+            if (!newConsent) {
+                //the server drops the token with the consent, so giving the consent again has to send the token again
+                _cly.resetPushTokenDebounce()
+            }
+        }
     }
 
     override fun halt() {
