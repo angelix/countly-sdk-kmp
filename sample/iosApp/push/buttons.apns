@@ -1,0 +1,19 @@
+{
+  "about": "A notification as the Countly server sends it, with a link and two buttons, which the notification service extension adds. Send it to a simulator running the sample with: xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/buttons.apns",
+  "Simulator Target Bundle": "ly.count.kmp.sample",
+  "aps": {
+    "alert": {
+      "title": "A question from the sample",
+      "body": "Press and hold the notification to see its two buttons."
+    },
+    "mutable-content": 1
+  },
+  "c": {
+    "i": "sample-buttons",
+    "l": "https://countly.com",
+    "b": [
+      { "t": "Yes", "l": "https://countly.com/?answer=yes" },
+      { "t": "No", "l": "https://countly.com/?answer=no" }
+    ]
+  }
+}

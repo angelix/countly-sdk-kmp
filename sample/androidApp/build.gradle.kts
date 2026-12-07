@@ -1,9 +1,17 @@
 // Build script of the sample's Android app: an application showing the shared screen, built with
-// ./gradlew -p sample :androidApp:assembleDebug. AGP compiles its Kotlin itself.
+// ./gradlew -p sample :androidApp:assembleDebug. AGP compiles its Kotlin itself. With a google-services.json beside
+// this file, the app also registers with Firebase Cloud Messaging and takes its messages.
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+}
+
+// Firebase's settings for the app, which a developer downloads from a Firebase project of their own; git ignores
+// the file. Without it the push section still shows the messages of its own field.
+val firebaseIsSetUp = file("google-services.json").exists()
+if (firebaseIsSetUp) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
 }
 
 android {
@@ -26,6 +34,15 @@ android {
     buildFeatures {
         compose = true
     }
+
+    if (firebaseIsSetUp) {
+        sourceSets {
+            getByName("main").kotlin.directories += "src/firebase/kotlin"
+            // A source set has one manifest, so the messaging service's entry comes in as each build type's manifest.
+            getByName("debug").manifest.srcFile("src/firebase/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/firebase/AndroidManifest.xml")
+        }
+    }
 }
 
 kotlin {
@@ -37,4 +54,6 @@ dependencies {
     implementation(libs.countly.sdk)
     implementation(libs.androidx.activity.compose)
     implementation(libs.multiplatform.settings)
+    // Always there: the SDK's push code finds its provider by Firebase's classes, with or without a Firebase project.
+    implementation(libs.firebase.messaging)
 }

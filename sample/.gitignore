@@ -5,3 +5,6 @@ server/.local-credentials
 
 # The Xcode project XcodeGen generates from iosApp/project.yml.
 iosApp/iosApp.xcodeproj/
+
+# The settings of a developer's own Firebase project, with which the Android app gets real push messages.
+androidApp/google-services.json

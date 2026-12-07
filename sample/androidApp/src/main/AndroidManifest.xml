@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The sample's Android app: its application, which owns the SDK controller, and the one activity showing
-     the shared screen. Cleartext traffic is allowed so the app reaches a local Countly server over http. -->
+<!-- The sample's Android app: its application, which owns the SDK controller and sets up push, and the one
+     activity showing the shared screen. Cleartext traffic is allowed so the app reaches a local Countly server
+     over http. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -9,6 +10,8 @@
     <!-- Android 17 blocks an app's connections to local network addresses, such as a Countly server on the
          LAN or the emulator's 10.0.2.2, until the user grants this; the activity asks for it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Android 13 and later ask the user before an app posts notifications; the push section asks. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SampleApplication"

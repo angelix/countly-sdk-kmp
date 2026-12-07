@@ -1,5 +1,5 @@
 // The sample's sections for the SDK's features: sessions, events, views, crashes, the user profile,
-// consent, remote config, the device ID, performance traces, location and the request queue.
+// consent, push notifications, remote config, the device ID, performance traces, location and the request queue.
 package ly.count.kmp.sample
 
 import androidx.compose.foundation.layout.Column
@@ -25,6 +25,7 @@ internal fun FeatureSections(controller: SampleController) {
         CrashesSection(controller)
         UserProfileSection(controller)
         ConsentSection(controller)
+        PushSection(controller)
         RemoteConfigSection(controller)
         DeviceIdSection(controller)
         ApmSection(controller)
@@ -192,6 +193,7 @@ private val CONSENT_FEATURES = listOf(
     Countly.CountlyFeatureNames.crashes,
     Countly.CountlyFeatureNames.users,
     Countly.CountlyFeatureNames.location,
+    Countly.CountlyFeatureNames.push,
     Countly.CountlyFeatureNames.remoteConfig,
     Countly.CountlyFeatureNames.apm,
     Countly.CountlyFeatureNames.metrics,

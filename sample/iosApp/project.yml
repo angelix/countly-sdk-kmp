@@ -1,6 +1,7 @@
 # XcodeGen spec of the sample's iOS app: a SwiftUI app showing the shared Compose screen from the Shared
-# framework, which a pre-build step compiles with Gradle. Generate the project with `xcodegen` in this
-# directory; the generated iosApp.xcodeproj stays out of git.
+# framework, which a pre-build step compiles with Gradle, and its notification service extension, which gives a
+# Countly notification its buttons and picture. Generate the project with `xcodegen` in this directory; the
+# generated iosApp.xcodeproj stays out of git.
 name: iosApp
 options:
   deploymentTarget:
@@ -16,13 +17,28 @@ targets:
         PRODUCT_NAME: iosApp
         PRODUCT_BUNDLE_IDENTIFIER: ly.count.kmp.sample
         INFOPLIST_FILE: iosApp/Info.plist
+        # Push notifications: without the aps-environment entitlement the system gives no device token.
+        CODE_SIGN_ENTITLEMENTS: iosApp/iosApp.entitlements
         # The Gradle step reads and writes outside the project directory.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared"]
+    dependencies:
+      - target: NotificationService
     preBuildScripts:
       - name: Compile the Shared framework
         basedOnDependencyAnalysis: false
         script: |
           cd "$SRCROOT/../.."
           ./gradlew -p sample :shared:embedAndSignAppleFrameworkForXcode
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - NotificationService
+      # The SDK's Swift file for extensions: an extension takes the file itself, not the Shared framework.
+      - ../../notification-service-ios/Sources/CountlyNotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ly.count.kmp.sample.NotificationService
+        INFOPLIST_FILE: NotificationService/Info.plist

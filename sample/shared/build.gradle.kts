@@ -46,6 +46,10 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.multiplatform.settings.test)
         }
+        androidMain.dependencies {
+            // The push section asks for the notification permission and shows a dialog over the activity.
+            implementation(libs.androidx.activity.compose)
+        }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlinx.coroutines.test)
             // Ktor logs through SLF4J on the JVM; the tests discard its lines.

@@ -243,7 +243,7 @@ class SampleController(
     }
 
     /** A line of the sample's own in the activity panel. */
-    private fun note(text: String) = log.append(LogMessage(ModuleLog.LogLevel.Info, "[Sample] $text"))
+    internal fun note(text: String) = log.append(LogMessage(ModuleLog.LogLevel.Info, "[Sample] $text"))
 
     /** [source]'s values while the SDK is running, [stopped] while it is not. */
     private fun <T> whileRunning(stopped: T, source: Countly.() -> Flow<T>): StateFlow<T> =
