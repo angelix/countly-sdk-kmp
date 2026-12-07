@@ -1,11 +1,15 @@
 // The Android entry point of push notifications: its initialization with the app's push configuration, which settles
 // on the push provider; the push token on its way to the server, kept until the SDK is initialized and has push
 // consent; the message a push carries, its buttons, and the decoding of a message from the data of the push that
-// arrived. Ported from the Countly Android SDK's CountlyPush.
+// arrived; the intent a notification starts the push activity with, and the removal of a message's notification.
+// Ported from the Countly Android SDK's CountlyPush.
 package ly.count.kmp.sdk.messaging
 
+import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.Parcelable
 import ly.count.kmp.sdk.Countly
 import ly.count.kmp.sdk.CountlyStore
@@ -33,6 +37,18 @@ public object CountlyPush {
 
     /** The intent extra with the class names of the activities a tapped notification may start. */
     public const val ALLOWED_CLASS_NAMES: String = "allowed_class_names"
+
+    /** The intent extra that says whether the intent to start has to pass the additional redirection checks. */
+    internal const val ADDITIONAL_INTENT_REDIRECTION_CHECKS: String = "additional_intent_redirection_checks"
+
+    /** The intent extra with the schemes a link of the notification may have. */
+    internal const val ALLOWED_INTENT_SCHEMES: String = "allowed_intent_schemes"
+
+    /** Prefix of the notification tag used for messages that carry a collapse key */
+    internal const val COLLAPSE_TAG_PREFIX: String = "ly.count.kmp.sdk.CountlyPush.collapse."
+
+    /** Notification ID used together with the collapse tag, the tag alone tells collapsed notifications apart */
+    internal const val COLLAPSE_NOTIFICATION_ID: Int = 0
 
     private const val FIREBASE_MESSAGING_CLASS = "com.google.firebase.messaging.FirebaseMessaging"
 
@@ -264,6 +280,80 @@ public object CountlyPush {
         }
 
         return UtilsMessaging.reflectiveCall(HUAWEI_INSTANCEID_CLASS, instanceId, "getToken", L, appId, "HCM") as? String
+    }
+
+    /**
+     * Removes the notification of a message, addressed the way it was posted.
+     *
+     * @param manager notification manager to cancel with
+     * @param msg message whose notification to remove
+     */
+    internal fun cancelNotification(manager: NotificationManager, msg: Message) {
+        val collapseKey = msg.collapseKey()
+        val id = msg.id()
+        if (collapseKey != null) {
+            manager.cancel(COLLAPSE_TAG_PREFIX + collapseKey, COLLAPSE_NOTIFICATION_ID)
+        } else if (id != null) {
+            manager.cancel(id.hashCode())
+        }
+    }
+
+    /**
+     * The intent that starts the push activity for the action [index] on [msg]: it carries the intent to start when
+     * the message has no link, [notificationIntent] or else the app's launch intent, and what the app's push
+     * configuration allows a tap to open. An app without a launch intent has to give [notificationIntent]: without
+     * either, a tap starts nothing and records nothing.
+     */
+    internal fun createPushActivityIntent(
+        context: Context,
+        msg: Message,
+        notificationIntent: Intent?,
+        index: Int,
+        allowedIntentClassNames: Set<String>,
+        allowedIntentPackageNames: Set<String>,
+        useAdditionalIntentRedirectionChecks: Boolean,
+        allowedIntentSchemes: Set<String>,
+    ): Intent {
+        val pushActivityIntent = Intent(context.applicationContext, CountlyPushActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        pushActivityIntent.setPackage(context.applicationContext.packageName)
+        pushActivityIntent.putExtra(EXTRA_INTENT, actionIntent(context, notificationIntent, msg, index))
+        pushActivityIntent.putStringArrayListExtra(ALLOWED_CLASS_NAMES, ArrayList(allowedIntentClassNames))
+        pushActivityIntent.putStringArrayListExtra(ALLOWED_PACKAGE_NAMES, ArrayList(allowedIntentPackageNames))
+        pushActivityIntent.putStringArrayListExtra(ALLOWED_INTENT_SCHEMES, ArrayList(allowedIntentSchemes))
+        // Carried on the SDK-built intent so the activity does not read it from static state. The
+        // activity defaults to true (fail-secure) when this extra is absent.
+        pushActivityIntent.putExtra(ADDITIONAL_INTENT_REDIRECTION_CHECKS, useAdditionalIntentRedirectionChecks)
+        return pushActivityIntent
+    }
+
+    /**
+     * Attaches the push payload extras ([EXTRA_MESSAGE] / [EXTRA_ACTION_INDEX]) to an
+     * outgoing ACTION_VIEW intent only when the link resolves to our own app, so the message data is
+     * not leaked to an external app that happens to handle the link. Shared by the push-activity link
+     * paths and the dialog button path so the leak-prevention logic lives in one place.
+     */
+    internal fun forwardPayloadIfOwnApp(context: Context, intent: Intent, messageBundle: Bundle, actionIndex: Int) {
+        val linkTarget = intent.resolveActivity(context.packageManager)
+        if (linkTarget != null && context.packageName == linkTarget.packageName) {
+            intent.putExtra(EXTRA_MESSAGE, messageBundle)
+            intent.putExtra(EXTRA_ACTION_INDEX, actionIndex)
+        }
+    }
+
+    private fun actionIntent(context: Context, notificationIntent: Intent?, message: Message, index: Int): Intent {
+        val intent = if (notificationIntent == null) {
+            context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent().also {
+                L.w("[CountlyPush] The app has no launch intent and the notification was given no intent: a tap on it will do nothing")
+            }
+        } else {
+            notificationIntent.clone() as Intent
+        }
+        val bundle = Bundle()
+        bundle.putParcelable(EXTRA_MESSAGE, message)
+        intent.putExtra(EXTRA_MESSAGE, bundle)
+        intent.putExtra(EXTRA_ACTION_INDEX, index)
+        return intent
     }
 
     /**

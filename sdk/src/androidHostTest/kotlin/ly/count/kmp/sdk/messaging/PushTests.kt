@@ -1,10 +1,14 @@
 // Tests for the Android push code under Robolectric: decoding the data of a push message into a message with its
 // link, buttons, large icon and collapse key, also when parts of the data are missing or malformed, and recording the
-// action taken on a message, at once when the SDK is initialized and at its next init otherwise; and what the push
-// config keeps of what the app sets. Ported from the Countly Android SDK's PushTests where they have a counterpart
-// there.
+// action taken on a message, at once when the SDK is initialized and at its next init otherwise; what the push
+// config keeps of what the app sets; and the guards of the push activity: which component an intent may start, which
+// link may be opened, the app's own link handler, and the validation of the intent the activity is started with.
+// Ported from the Countly Android SDK's PushTests where they have a counterpart there.
 package ly.count.kmp.sdk.messaging
 
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.os.Parcel
 import ly.count.kmp.sdk.Countly
 import ly.count.kmp.sdk.messaging.PushTestSupport.application
@@ -328,5 +332,268 @@ class PushTests {
         assertEquals("msgIdA", action.getString("i"))
         assertEquals("1", action.get("b"))
         assertEquals(listOf(null, null), cachedPushAction())
+    }
+
+    private val ownPkg = "com.example.app"
+    private val ownClass = "com.example.app.MainActivity"
+
+    private fun comp(pkg: String, cls: String): ComponentName = ComponentName(pkg, cls)
+
+    /**
+     * A null component (implicit intent) cannot be validated and must not be trusted.
+     * This also guards against the previous NPE on intent.getComponent().
+     */
+    @Test
+    fun isComponentTrusted_nullComponent_notTrusted() {
+        assertFalse(CountlyPushActivity.isComponentTrusted(null, listOf(ownClass), listOf(ownClass), ownPkg))
+    }
+
+    /** An exact package match plus an exact (fully-qualified) class match is trusted. */
+    @Test
+    fun isComponentTrusted_exactPackageAndClass_trusted() {
+        assertTrue(CountlyPushActivity.isComponentTrusted(comp(ownPkg, ownClass), emptyList(), listOf(ownClass), ownPkg))
+    }
+
+    /**
+     * The own package is always allowed for the package check, but the class must still be listed
+     * exactly: an own-package class that is not in the class allow-list is not trusted (the
+     * integrator must opt each target class in manually).
+     */
+    @Test
+    fun isComponentTrusted_ownPackageButUnlistedClass_notTrusted() {
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp(ownPkg, ownClass), emptyList(), emptyList(), ownPkg))
+    }
+
+    /** A foreign package is never trusted, regardless of the class. */
+    @Test
+    fun isComponentTrusted_foreignPackage_notTrusted() {
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp("com.attacker", ownClass), emptyList(), listOf(ownClass), ownPkg))
+    }
+
+    /**
+     * Matching is exact: neither a sub-package nor a deceptive sibling prefix of an allowed
+     * package is trusted.
+     */
+    @Test
+    fun isComponentTrusted_subOrPrefixPackage_notTrusted() {
+        val pkgs = listOf("com.example.app")
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp("com.example.app.sub", "com.example.app.sub.A"), pkgs, listOf("com.example.app.sub.A"), ownPkg))
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp("com.example.appEvil", "com.example.appEvil.A"), pkgs, listOf("com.example.appEvil.A"), ownPkg))
+    }
+
+    /**
+     * Matching is exact: a short (non-qualified) class name or a deceptive suffix does not match
+     * the fully-qualified target class; only the exact FQN matches.
+     */
+    @Test
+    fun isComponentTrusted_shortOrSuffixClass_notTrusted() {
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp(ownPkg, ownClass), emptyList(), listOf("MainActivity"), ownPkg))
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp(ownPkg, "com.evil.NotMainActivity"), emptyList(), listOf("MainActivity"), ownPkg))
+        assertTrue(CountlyPushActivity.isComponentTrusted(comp(ownPkg, ownClass), emptyList(), listOf(ownClass), ownPkg))
+    }
+
+    /** An allowed package other than the own package, with its class listed exactly, is trusted. */
+    @Test
+    fun isComponentTrusted_allowedForeignPackageExactClass_trusted() {
+        assertTrue(CountlyPushActivity.isComponentTrusted(comp("com.partner", "com.partner.Entry"), listOf("com.partner"), listOf("com.partner.Entry"), ownPkg))
+    }
+
+    /**
+     * Null allow-lists must not crash; with no class list nothing is trusted (a class match is
+     * always required, even for the own package), and a foreign package stays untrusted.
+     */
+    @Test
+    fun isComponentTrusted_nullAllowLists_noCrash() {
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp(ownPkg, ownClass), null, null, ownPkg))
+        assertFalse(CountlyPushActivity.isComponentTrusted(comp("com.attacker", "com.attacker.Evil"), null, null, ownPkg))
+    }
+
+    /** Default (no allow-list): http(s) and legitimate deep-link schemes are allowed. */
+    @Test
+    fun isLinkSchemeAllowed_defaultAllowsWebAndDeepLinks() {
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("https://countly.com/x"), null))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("http://example.com"), null))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("myapp://deep/link"), emptySet()))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("market://details?id=com.x"), null))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("tel:+1234567890"), null))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("mailto:a@b.com"), null))
+    }
+
+    /** Default (no allow-list): local-data and script schemes and a null/missing scheme are blocked. */
+    @Test
+    fun isLinkSchemeAllowed_defaultBlocksLocalAndScriptSchemes() {
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("file:///data/data/app/shared_prefs/secret.xml"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("content://app.provider/secret"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("javascript:alert(1)"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("jar:file:///x.apk!/a.html"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("data:text/html;base64,PHNjcmlwdD4x"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("FILE:///x"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(null, null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("/no/scheme/path"), null))
+    }
+
+    /**
+     * Archive and intent-redirection schemes are blocked too, while "blob:" (a runtime-generated
+     * asset of a page, never a notification link target) stays allowed.
+     */
+    @Test
+    fun isLinkSchemeAllowed_defaultBlocksArchiveAndIntentSchemes() {
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("zip://archive/x"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("intent://x/y#Intent;scheme=https;package=com.evil;end"), null))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("INTENT://x/y"), null))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("blob:https://example.com/uuid"), null))
+    }
+
+    /**
+     * Allow-list mode: only listed schemes pass (others blocked even if normally allowed), and an
+     * explicitly listed otherwise-dangerous scheme is honored.
+     */
+    @Test
+    fun isLinkSchemeAllowed_allowlistRestricts() {
+        val allow = setOf("https", "myapp")
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("https://x.com"), allow))
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("myapp://x"), allow))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("http://x.com"), allow)) // not listed
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("market://x"), allow)) // not listed
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("file:///x"), allow)) // not listed
+        // an explicitly allow-listed scheme is honored even if it is otherwise dangerous
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("content://x"), setOf("content")))
+    }
+
+    // ---- linkHandledByCustomHandler: null-safety against an un-initialized push config ----
+
+    /**
+     * Regression: tapping a push link must not NPE when CountlyPush has not been initialized in this
+     * process (countlyConfigPush == null) — e.g. the notification is tapped after the app process
+     * was killed. The handler check must return false (not crash), so the scheme guard then runs.
+     */
+    @Test
+    fun linkHandledByCustomHandler_nullConfig_noCrashReturnsFalse() {
+        CountlyPush.countlyConfigPush = null
+        assertFalse(CountlyPushActivity.linkHandledByCustomHandler("https://x.com", application))
+        assertFalse(CountlyPushActivity.linkHandledByCustomHandler("file:///etc/hosts", application))
+    }
+
+    /** With a config but no handler set, the link is not consumed (and no crash). */
+    @Test
+    fun linkHandledByCustomHandler_configWithoutHandler_returnsFalse() {
+        CountlyPush.countlyConfigPush = CountlyConfigPush(application)
+        assertFalse(CountlyPushActivity.linkHandledByCustomHandler("https://x.com", application))
+    }
+
+    /** A handler that claims the link returns true; one that declines returns false. */
+    @Test
+    fun linkHandledByCustomHandler_handlerDecision_isHonored() {
+        CountlyPush.countlyConfigPush = CountlyConfigPush(application).setNotificationButtonURLHandler { _, _ -> true }
+        assertTrue(CountlyPushActivity.linkHandledByCustomHandler("https://x.com", application))
+
+        CountlyPush.countlyConfigPush = CountlyConfigPush(application).setNotificationButtonURLHandler { _, _ -> false }
+        assertFalse(CountlyPushActivity.linkHandledByCustomHandler("https://x.com", application))
+    }
+
+    // ---- config -> intent-extra wiring: enableAdditionalIntentRedirectionChecks() / setAllowedIntentSchemes() reach the guards ----
+
+    /**
+     * Pins the customer-facing wiring: the values createPushActivityIntent is given (sourced from
+     * CountlyConfigPush at display time) must land on the built intent under the exact extra keys the
+     * activity reads, and feed the guards. A key rename or value flip here would silently disable a
+     * configured protection while every direct-arg guard test still passed.
+     */
+    @Test
+    fun createPushActivityIntent_writesConfigExtras_consumedByGuards() {
+        val msg = CountlyPush.decodeMessage(mapOf("c.i" to "wiring_test", "message" to "m"))!!
+
+        // Explicit inner intent (the SDK test app has no launcher, so getLaunchIntentForPackage is null).
+        val built = CountlyPush.createPushActivityIntent(
+            application, msg, ownTargetInner(), 0,
+            setOf("com.example.app.MainActivity"),
+            setOf("com.example.app"),
+            true,
+            setOf("https"),
+        )
+
+        // enableAdditionalIntentRedirectionChecks() -> ADDITIONAL_INTENT_REDIRECTION_CHECKS=true on the intent
+        assertTrue(built.getBooleanExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false))
+        assertTrue(built.getStringArrayListExtra(CountlyPush.ALLOWED_CLASS_NAMES)!!.contains("com.example.app.MainActivity"))
+        assertTrue(built.getStringArrayListExtra(CountlyPush.ALLOWED_PACKAGE_NAMES)!!.contains("com.example.app"))
+        assertTrue(built.hasExtra(CountlyPush.EXTRA_INTENT))
+
+        // setAllowedIntentSchemes(["https"]) -> the scheme allow-list reaches isLinkSchemeAllowed as an allow-list
+        val schemes = built.getStringArrayListExtra(CountlyPush.ALLOWED_INTENT_SCHEMES)!!.toSet()
+        assertTrue(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("https://x"), schemes))
+        assertFalse(CountlyPushActivity.isLinkSchemeAllowed(Uri.parse("countly://x"), schemes))
+    }
+
+    // ---- validatePushIntent: the performPushAction guards (R1-R5) ----
+
+    // An explicit intent at a component of our own package -> resolves to own package.
+    private fun ownTargetInner(): Intent = Intent(application, CountlyPushActivity::class.java)
+
+    private fun activityIntentWith(inner: Intent?): Intent {
+        val act = Intent()
+        if (inner != null) {
+            act.putExtra(CountlyPush.EXTRA_INTENT, inner)
+        }
+        return act
+    }
+
+    /** R1: a push activity intent with no inner EXTRA_INTENT is rejected. */
+    @Test
+    fun validatePushIntent_nullInner_returnsNull() {
+        assertNull(CountlyPushActivity.validatePushIntent(application, Intent(), null, application.packageName))
+    }
+
+    /** R4: an inner intent whose target is not our own package is rejected. */
+    @Test
+    fun validatePushIntent_crossAppTarget_returnsNull() {
+        val act = activityIntentWith(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+        act.putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
+        assertNull(CountlyPushActivity.validatePushIntent(application, act, null, application.packageName))
+    }
+
+    /** R2: URI-grant flags on the inner intent are stripped, and the intent is returned (API 26+). */
+    @Test
+    fun validatePushIntent_uriGrantFlags_strippedAndReturned() {
+        val inner = ownTargetInner()
+        inner.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val act = activityIntentWith(inner)
+        act.putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
+        val result = CountlyPushActivity.validatePushIntent(application, act, null, application.packageName)
+        assertNotNull(result)
+        assertEquals(0, result.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertEquals(0, result.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    }
+
+    /** R3: a calling activity from a foreign package is rejected. */
+    @Test
+    fun validatePushIntent_untrustedCaller_returnsNull() {
+        val act = activityIntentWith(ownTargetInner())
+        act.putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
+        val foreignCaller = ComponentName("com.attacker", "com.attacker.Evil")
+        assertNull(CountlyPushActivity.validatePushIntent(application, act, foreignCaller, application.packageName))
+    }
+
+    /** Happy path: own-package target with the additional checks disabled returns the inner intent. */
+    @Test
+    fun validatePushIntent_ownTargetChecksDisabled_returnsIntent() {
+        val act = activityIntentWith(ownTargetInner())
+        act.putExtra(CountlyPush.ADDITIONAL_INTENT_REDIRECTION_CHECKS, false)
+        assertNotNull(CountlyPushActivity.validatePushIntent(application, act, null, application.packageName))
+    }
+
+    /** R5 default-true: missing flag -> checks run -> own-package target with no class allow-list is rejected (the class must be opted in manually). */
+    @Test
+    fun validatePushIntent_defaultChecksNoAllowList_returnsNull() {
+        val act = activityIntentWith(ownTargetInner()) // no ADDITIONAL_INTENT_REDIRECTION_CHECKS extra
+        assertNull(CountlyPushActivity.validatePushIntent(application, act, null, application.packageName))
+    }
+
+    /** R5 pass: own-package target whose class is exactly allow-listed is returned. */
+    @Test
+    fun validatePushIntent_additionalChecksAllowlisted_returnsIntent() {
+        val act = activityIntentWith(ownTargetInner())
+        act.putStringArrayListExtra(CountlyPush.ALLOWED_CLASS_NAMES, arrayListOf(CountlyPushActivity::class.java.name))
+        act.putStringArrayListExtra(CountlyPush.ALLOWED_PACKAGE_NAMES, arrayListOf(application.packageName))
+        assertNotNull(CountlyPushActivity.validatePushIntent(application, act, null, application.packageName))
     }
 }

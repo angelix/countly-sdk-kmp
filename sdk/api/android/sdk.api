@@ -725,3 +725,7 @@ public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Message :
 	public abstract fun title ()Ljava/lang/String;
 }
 
+public final class ly/count/kmp/sdk/messaging/CountlyPushActivity : android/app/Activity {
+	public fun <init> ()V
+}
+
