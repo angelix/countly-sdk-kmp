@@ -98,14 +98,8 @@ time, as the Countly iOS SDK does. It does so the first time automatic view trac
 the config or the server turned it on, and the methods stay replaced for the life of the process. Each runs the
 method it replaced first. While tracking is on for no instance, after a `halt` or when the server turned it off, that
 is all they do, and without automatic view tracking the SDK replaces no method. A controller whose own
-`viewDidAppear` does not call `super` is not seen.
-
-**Controllers are deallocated later.** To name a controller the SDK holds it from Kotlin, and Kotlin lets go of it
-at its next garbage collection. So while tracking is on, a view controller that appeared or disappeared is
-deallocated some seconds after your app let go of it: in the Swift tests on a simulator, a controller's `deinit` ran
-10 seconds later each time, and at once with tracking off. Nothing leaks, but code that counts on `deinit` running
-as a screen goes away, to stop a player or a timer, does that work in `viewDidDisappear` instead. The Countly iOS
-SDK has no such delay.
+`viewDidAppear` does not call `super` is not seen. The SDK reads a controller's names as it appears and keeps
+nothing of the controller, which is deallocated as your app lets go of it.
 
 SwiftUI and Compose screens are not view controllers of their own: the SDK sees the controllers that host them. In
 the [sample app](../sample/README.md), whose one screen is a Compose screen inside a SwiftUI app, Compose's controller
@@ -114,12 +108,26 @@ under the name of its class, a long generated name that starts with `_TtGC7Swift
 appear at once, as after a full-screen controller over them goes away, each starts a view, and the outer one's
 lasts a moment. An app of such screens records its views itself, through `Countly.sharedInstance().views()`.
 
+With SwiftUI's own navigation the hosting controllers are these:
+
+- **A screen of a `NavigationStack`** is recorded by its `navigationTitle`. Without a title it is recorded under the
+  name of its hosting controller's class, which starts with `_TtGC7SwiftUI32NavigationStackHostingController` and is
+  the same for every such screen.
+- **A `sheet` or a `fullScreenCover`** is recorded under a class name that starts with
+  `_TtGC7SwiftUI29PresentationHostingController`, whatever it shows. When it goes away no view starts for the
+  screen below it, whose view starts again when a controller next appears.
+- **Each tab of a `TabView`** is recorded as `SwiftUI.TabHostingController`.
+- SwiftUI's navigation and tab bar controllers are left out, as UIKit's are, of which they are subclasses.
+
 Tried with the sample app's `--view-tour` launch option, as a Release build on an iOS 18.5 simulator against a local
 Countly server: screens that were presented, pushed and shown as a page sheet, the way back, and the app sent to
 the background and brought back. The server counted each view as often as it was shown. A text field that takes
-the focus was tried on iOS 18.5 and iOS 27.0 simulators: the keyboard came up and the screen's view ran on. Not
-tried: an iPhone, an iPad app with more than one window, SwiftUI's own navigation, and the keyboard on other iOS
-versions, where other controllers of the system may appear. Exclude one that shows up among your views by its name.
+the focus was tried on iOS 18.5 and iOS 27.0 simulators: the keyboard came up and the screen's view ran on.
+SwiftUI's `NavigationStack`, `TabView`, `sheet` and `fullScreenCover` were tried on the same two simulators, in a
+build of the sample app with such screens added. A start with screens already in view was tried on iOS 18.5, in a
+build that starts the SDK three seconds into the tour: the first view was that of the tour's screen on top. Not
+tried: an iPhone, an iPad app with more than one window, and the keyboard on other iOS versions, where other
+controllers of the system may appear. Exclude one that shows up among your views by its name.
 
 ## What the SDK does on iOS
 

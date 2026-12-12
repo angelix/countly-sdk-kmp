@@ -244,9 +244,6 @@ class CheckoutViewController: UIViewController {
 }
 ```
 
-While automatic view tracking is on, a view controller is deallocated some seconds after your app let go of it, so
-work that has to happen as a screen goes away belongs in viewDidDisappear, not in deinit: the guide explains why.
-
 ### Push notifications
 
 With the Swift API the app's delegates call the SDK's push code themselves, where an app on the Objective-C framework
