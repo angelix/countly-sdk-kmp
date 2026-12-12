@@ -6,6 +6,17 @@
 // - Show declarations: true
 
 // Library unique name: <ly.count.kmp:sdk>
+final enum class ly.count.kmp.sdk.messaging/CountlyPushTestMode : kotlin/Enum<ly.count.kmp.sdk.messaging/CountlyPushTestMode> { // ly.count.kmp.sdk.messaging/CountlyPushTestMode|null[0]
+    enum entry Development // ly.count.kmp.sdk.messaging/CountlyPushTestMode.Development|null[0]
+    enum entry TestFlightOrAdHoc // ly.count.kmp.sdk.messaging/CountlyPushTestMode.TestFlightOrAdHoc|null[0]
+
+    final val entries // ly.count.kmp.sdk.messaging/CountlyPushTestMode.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk.messaging/CountlyPushTestMode> // ly.count.kmp.sdk.messaging/CountlyPushTestMode.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ly.count.kmp.sdk.messaging/CountlyPushTestMode // ly.count.kmp.sdk.messaging/CountlyPushTestMode.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ly.count.kmp.sdk.messaging/CountlyPushTestMode> // ly.count.kmp.sdk.messaging/CountlyPushTestMode.values|values#static(){}[0]
+}
+
 final enum class ly.count.kmp.sdk/DeviceIdType : kotlin/Enum<ly.count.kmp.sdk/DeviceIdType> { // ly.count.kmp.sdk/DeviceIdType|null[0]
     enum entry DEVELOPER_SUPPLIED // ly.count.kmp.sdk/DeviceIdType.DEVELOPER_SUPPLIED|null[0]
     enum entry OPEN_UDID // ly.count.kmp.sdk/DeviceIdType.OPEN_UDID|null[0]
@@ -28,6 +39,10 @@ final enum class ly.count.kmp.sdk/RequestResult : kotlin/Enum<ly.count.kmp.sdk/R
 
     final fun valueOf(kotlin/String): ly.count.kmp.sdk/RequestResult // ly.count.kmp.sdk/RequestResult.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<ly.count.kmp.sdk/RequestResult> // ly.count.kmp.sdk/RequestResult.values|values#static(){}[0]
+}
+
+abstract fun interface ly.count.kmp.sdk.messaging/CountlyNotificationButtonURLHandler { // ly.count.kmp.sdk.messaging/CountlyNotificationButtonURLHandler|null[0]
+    abstract fun onClick(kotlin/String): kotlin/Boolean // ly.count.kmp.sdk.messaging/CountlyNotificationButtonURLHandler.onClick|onClick(kotlin.String){}[0]
 }
 
 abstract fun interface ly.count.kmp.sdk/CrashFilterCallback { // ly.count.kmp.sdk/CrashFilterCallback|null[0]
@@ -87,6 +102,15 @@ abstract interface ly.count.kmp.sdk/MetricProvider { // ly.count.kmp.sdk/MetricP
 }
 
 abstract class ly.count.kmp.sdk/ModuleBase // ly.count.kmp.sdk/ModuleBase|null[0]
+
+final class ly.count.kmp.sdk.messaging/CountlyConfigPush { // ly.count.kmp.sdk.messaging/CountlyConfigPush|null[0]
+    constructor <init>() // ly.count.kmp.sdk.messaging/CountlyConfigPush.<init>|<init>(){}[0]
+
+    final fun setNotificationButtonURLHandler(ly.count.kmp.sdk.messaging/CountlyNotificationButtonURLHandler?): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setNotificationButtonURLHandler|setNotificationButtonURLHandler(ly.count.kmp.sdk.messaging.CountlyNotificationButtonURLHandler?){}[0]
+    final fun setSendTokenAlways(kotlin/Boolean): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setSendTokenAlways|setSendTokenAlways(kotlin.Boolean){}[0]
+    final fun setShowNotificationsInForeground(kotlin/Boolean): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setShowNotificationsInForeground|setShowNotificationsInForeground(kotlin.Boolean){}[0]
+    final fun setTestMode(ly.count.kmp.sdk.messaging/CountlyPushTestMode): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setTestMode|setTestMode(ly.count.kmp.sdk.messaging.CountlyPushTestMode){}[0]
+}
 
 final class ly.count.kmp.sdk/ConfigApm { // ly.count.kmp.sdk/ConfigApm|null[0]
     constructor <init>() // ly.count.kmp.sdk/ConfigApm.<init>|<init>(){}[0]
@@ -161,6 +185,17 @@ final class ly.count.kmp.sdk/Countly { // ly.count.kmp.sdk/Countly|null[0]
     final fun stop() // ly.count.kmp.sdk/Countly.stop|stop(){}[0]
     final fun userProfile(): ly.count.kmp.sdk/ModuleUserProfile.UserProfile // ly.count.kmp.sdk/Countly.userProfile|userProfile(){}[0]
     final fun views(): ly.count.kmp.sdk/ModuleViews.Views // ly.count.kmp.sdk/Countly.views|views(){}[0]
+
+    final enum class CountlyMessagingProvider : kotlin/Enum<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> { // ly.count.kmp.sdk/Countly.CountlyMessagingProvider|null[0]
+        enum entry FCM // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.FCM|null[0]
+        enum entry HMS // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.HMS|null[0]
+
+        final val entries // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): ly.count.kmp.sdk/Countly.CountlyMessagingProvider // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<ly.count.kmp.sdk/Countly.CountlyMessagingProvider> // ly.count.kmp.sdk/Countly.CountlyMessagingProvider.values|values#static(){}[0]
+    }
 
     final object Companion { // ly.count.kmp.sdk/Countly.Companion|null[0]
         final const val DEFAULT_NAME // ly.count.kmp.sdk/Countly.Companion.DEFAULT_NAME|{}DEFAULT_NAME[0]
@@ -712,6 +747,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setMetricOverride(kotlin.collections/Map<kotlin/String, kotlin/String?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricOverride|setMetricOverride(kotlin.collections.Map<kotlin.String,kotlin.String?>?){}[0]
     final fun setMetricProvider(ly.count.kmp.sdk/MetricProvider?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricProvider|setMetricProvider(ly.count.kmp.sdk.MetricProvider?){}[0]
     final fun setParameterTamperingProtectionSalt(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setParameterTamperingProtectionSalt|setParameterTamperingProtectionSalt(kotlin.String?){}[0]
+    final fun setPushIntentAddMetadata(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setPushIntentAddMetadata|setPushIntentAddMetadata(kotlin.Boolean){}[0]
     final fun setRequestDropAgeHours(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestDropAgeHours|setRequestDropAgeHours(kotlin.Int){}[0]
     final fun setRequestTimeoutDuration(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestTimeoutDuration|setRequestTimeoutDuration(kotlin.Int){}[0]
     final fun setRequiresConsent(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequiresConsent|setRequiresConsent(kotlin.Boolean){}[0]
@@ -722,6 +758,16 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setUpdateSessionTimerDelay(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUpdateSessionTimerDelay|setUpdateSessionTimerDelay(kotlin.Int){}[0]
     final fun setUseSerialExecutor(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUseSerialExecutor|setUseSerialExecutor(kotlin.Boolean){}[0]
     final fun setUserProperties(kotlin.collections/Map<kotlin/String, kotlin/Any?>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUserProperties|setUserProperties(kotlin.collections.Map<kotlin.String,kotlin.Any?>?){}[0]
+}
+
+final object ly.count.kmp.sdk.messaging/CountlyPush { // ly.count.kmp.sdk.messaging/CountlyPush|null[0]
+    final fun askForNotificationPermission(kotlin/ULong, kotlin/Function2<kotlin/Boolean, platform.Foundation/NSError?, kotlin/Unit>?) // ly.count.kmp.sdk.messaging/CountlyPush.askForNotificationPermission|askForNotificationPermission(kotlin.ULong;kotlin.Function2<kotlin.Boolean,platform.Foundation.NSError?,kotlin.Unit>?){}[0]
+    final fun didReceive(platform.UserNotifications/UNNotificationResponse): kotlin/Boolean // ly.count.kmp.sdk.messaging/CountlyPush.didReceive|didReceive(platform.UserNotifications.UNNotificationResponse){}[0]
+    final fun init(ly.count.kmp.sdk.messaging/CountlyConfigPush) // ly.count.kmp.sdk.messaging/CountlyPush.init|init(ly.count.kmp.sdk.messaging.CountlyConfigPush){}[0]
+    final fun onTokenError(platform.Foundation/NSError?) // ly.count.kmp.sdk.messaging/CountlyPush.onTokenError|onTokenError(platform.Foundation.NSError?){}[0]
+    final fun onTokenRefresh(platform.Foundation/NSData) // ly.count.kmp.sdk.messaging/CountlyPush.onTokenRefresh|onTokenRefresh(platform.Foundation.NSData){}[0]
+    final fun recordActionForNotification(kotlin.collections/Map<kotlin/Any?, *>, kotlin/Int) // ly.count.kmp.sdk.messaging/CountlyPush.recordActionForNotification|recordActionForNotification(kotlin.collections.Map<kotlin.Any?,*>;kotlin.Int){}[0]
+    final fun willPresent(platform.UserNotifications/UNNotification): kotlin/ULong? // ly.count.kmp.sdk.messaging/CountlyPush.willPresent|willPresent(platform.UserNotifications.UNNotification){}[0]
 }
 
 final object ly.count.kmp.sdk/AttributionIndirectKey { // ly.count.kmp.sdk/AttributionIndirectKey|null[0]

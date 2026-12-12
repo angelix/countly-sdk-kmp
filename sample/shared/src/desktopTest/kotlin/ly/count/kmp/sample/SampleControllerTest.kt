@@ -6,6 +6,7 @@ package ly.count.kmp.sample
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import ly.count.kmp.sdk.Countly
@@ -248,6 +249,19 @@ class SampleControllerTest {
         val eventLine = messages.indexOfFirst { it.contains(EVENT_LINE) }
         val eventNote = messages.indexOfFirst { it == "[Sample] Recorded the event purchase." }
         assertTrue(eventLine in 0 until eventNote, "event line at $eventLine, note at $eventNote in $messages")
+    }
+
+    @Test
+    fun afterAWait_runsTheActionOnlyWhenTheWaitIsOver() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        var ran = false
+
+        controller.afterAWait(5_000) { ran = true }
+
+        advanceTimeBy(4_999)
+        assertFalse(ran)
+        advanceTimeBy(2)
+        assertTrue(ran)
     }
 
     private companion object {

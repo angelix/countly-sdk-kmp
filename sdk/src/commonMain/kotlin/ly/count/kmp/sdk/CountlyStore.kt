@@ -55,12 +55,16 @@ internal const val DATA_SCHEMA_VERSIONS = 4
  * the same storage share one lock, one explicit storage mode and one explicit storage cache ([shared]), so a stopped
  * instance's queue that is still sending and the next instance over the same storage do not overwrite each other's
  * queue changes. The mode is that of the store built last: [explicitStorageMode] of this one, until another is built.
+ *
+ * [pushStorage] is what the platform's push code shares with the default instance ([createPushStorage]); the store of
+ * any other instance has none, and neither reads nor writes push values.
  */
 internal class CountlyStore(
     private val storage: KeyValueStorage,
     private val L: ModuleLog,
     explicitStorageMode: Boolean = false,
     private val shared: SharedStoreState = SharedStoreState(),
+    private val pushStorage: KeyValueStorage? = null,
 ) : StorageProvider, EventQueueProvider {
     private val lock: SynchronizedObject = shared.lock
 
@@ -547,12 +551,55 @@ internal class CountlyStore(
         Utils.joinCountlyStore(collection.map { it.toJSON(L).toString().replace("::", ":\\u003a") }, DELIMITER)
     }
 
-    /** Removes every stored value and forgets the explicit storage cache. */
+    /**
+     * Keeps the push consent where the platform's push code reads it before the SDK is initialized. A store without
+     * the push storage keeps none: the init of a named instance does not give back the push consent that the default
+     * instance's user took away.
+     */
+    fun setConsentPush(consentValue: Boolean) {
+        if (pushStorage == null) {
+            L.d("[CountlyStore] setConsentPush, this instance does not own the shared push storage, skipping the push consent write")
+            return
+        }
+        pushStorage.putString(CONSENT_PUSH_PREFERENCE, consentValue.toString())
+    }
+
+    /** The stored push consent: false when none is stored, and for a store without the push storage. */
+    fun getConsentPush(): Boolean = pushStorage != null && getConsentPushNoInit(pushStorage)
+
+    /**
+     * The action of a notification that was tapped while the SDK was not initialized: the message's ID and the index
+     * of what was tapped, each null when it is not stored. A store without the push storage has none: the action is
+     * the default instance's to record.
+     */
+    fun getCachedPushData(): Array<String?> {
+        if (pushStorage == null) {
+            return arrayOfNulls(2)
+        }
+        return synchronized(cachedPushActionLock) {
+            arrayOf(pushStorage.getString(CACHED_PUSH_ACTION_ID), pushStorage.getString(CACHED_PUSH_ACTION_INDEX))
+        }
+    }
+
+    /** Forgets the action [getCachedPushData] gives. */
+    fun clearCachedPushData() {
+        if (pushStorage == null) {
+            L.d("[CountlyStore] clearCachedPushData, this instance does not own the shared push storage, skipping")
+            return
+        }
+        synchronized(cachedPushActionLock) {
+            pushStorage.remove(CACHED_PUSH_ACTION_ID)
+            pushStorage.remove(CACHED_PUSH_ACTION_INDEX)
+        }
+    }
+
+    /** Removes every stored value, those of the push storage too when this store has it, and forgets the explicit storage cache. */
     fun clear() {
         synchronized(lock) {
             storage.clear()
             shared.esDirtyFlag = false
             esCache.clear()
+            pushStorage?.clear()
         }
     }
 
@@ -599,14 +646,6 @@ internal class CountlyStore(
 
     override fun setDeviceIDType(type: String?) {
         writeStorage { putOrRemove(PREFERENCE_KEY_ID_TYPE, type) }
-    }
-
-    private fun KeyValueStorage.putOrRemove(key: String, value: String?) {
-        if (value == null) {
-            remove(key)
-        } else {
-            putString(key, value)
-        }
     }
 
     override fun getDataSchemaVersion(): Int = storage.getString(STORAGE_SCHEMA_VERSION)?.toIntOrNull() ?: -1
@@ -671,6 +710,18 @@ internal class CountlyStore(
         private const val PREFERENCE_HEALTH_CHECK_STATE = "HEALTH_CHECK"
         private const val PREFERENCE_HEALTH_CHECK_AUTOMATIC_CRASHES = "HEALTH_CHECK_AUTOMATIC_CRASHES"
 
+        //the keys of the push storage
+        private const val CONSENT_PUSH_PREFERENCE = "ly.count.kmp.sdk.messaging.consent"
+        private const val CACHED_PUSH_ACTION_ID = "PUSH_ACTION_ID"
+        private const val CACHED_PUSH_ACTION_INDEX = "PUSH_ACTION_INDEX"
+        private const val CACHED_PUSH_MESSAGING_PROVIDER = "PUSH_MESSAGING_PROVIDER"
+
+        /**
+         * Guards the two values of the cached push action, which the push code writes while an init on another thread
+         * may read them: read half-written, the action would be forgotten without being recorded.
+         */
+        private val cachedPushActionLock = SynchronizedObject()
+
         /** The keys whose presence shows that the SDK ran before. */
         private val STORED_SINCE_FIRST_RUN_KEYS = listOf(
             REQUEST_PREFERENCE,
@@ -684,6 +735,28 @@ internal class CountlyStore(
             PREFERENCE_SERVER_CONFIG,
             PREFERENCE_HEALTH_CHECK_STATE,
         )
+
+        /** The push consent the default instance stored in [pushStorage]; false when it stored none. */
+        fun getConsentPushNoInit(pushStorage: KeyValueStorage): Boolean = pushStorage.getString(CONSENT_PUSH_PREFERENCE).toBoolean()
+
+        /**
+         * Keeps the action of a tapped notification in [pushStorage] until the default instance's next init records
+         * it: the message's ID as [idKey] and the index of what was tapped as [indexKey].
+         */
+        fun cachePushData(idKey: String?, indexKey: String?, pushStorage: KeyValueStorage) {
+            synchronized(cachedPushActionLock) {
+                pushStorage.putOrRemove(CACHED_PUSH_ACTION_ID, idKey)
+                pushStorage.putOrRemove(CACHED_PUSH_ACTION_INDEX, indexKey)
+            }
+        }
+
+        /** Keeps the number of the push provider in use in [pushStorage]. */
+        fun storeMessagingProvider(provider: Int, pushStorage: KeyValueStorage) {
+            pushStorage.putString(CACHED_PUSH_MESSAGING_PROVIDER, provider.toString())
+        }
+
+        /** The number of the push provider stored in [pushStorage]; 0 when none is stored. */
+        fun getMessagingProvider(pushStorage: KeyValueStorage): Int = pushStorage.getString(CACHED_PUSH_MESSAGING_PROVIDER)?.toIntOrNull() ?: 0
 
         /** One stored request queue of the requests of the stored request queue [earlier], then those of [later]. */
         internal fun joinedRequestQueues(earlier: String, later: String): String =
@@ -724,5 +797,14 @@ internal class CountlyStore(
 
         private const val FNV_OFFSET_BASIS = 0x811C9DC5.toInt()
         private const val FNV_PRIME = 0x01000193
+    }
+}
+
+/** Stores [value] under [key], or removes what is stored there when it is null. */
+private fun KeyValueStorage.putOrRemove(key: String, value: String?) {
+    if (value == null) {
+        remove(key)
+    } else {
+        putString(key, value)
     }
 }

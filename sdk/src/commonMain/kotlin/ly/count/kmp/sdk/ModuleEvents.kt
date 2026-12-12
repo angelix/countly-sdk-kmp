@@ -295,6 +295,42 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         return true
     }
 
+    override fun initFinished(config: CountlyConfig) {
+        checkCachedPushData()
+    }
+
+    /**
+     * Records the action of a notification that was tapped while the SDK was not initialized, and forgets it. Only
+     * Android's push code keeps one: there a tap can start the app's process without its init.
+     */
+    private fun checkCachedPushData() {
+        val store = _cly.countlyStore ?: return
+        L.d("[ModuleEvents] Starting cache call")
+
+        val (messageId, buttonIndex) = store.getCachedPushData()
+
+        if (messageId != null && buttonIndex != null) {
+            //found valid data cached, record it
+            L.d("[ModuleEvents] Found cached push event, recording it")
+            recordPushAction(messageId, buttonIndex, InternalEvents.pushActionPlatformAndroid)
+        }
+
+        if (messageId != null || buttonIndex != null) {
+            //if something was recorded, clear it
+            store.clearCachedPushData()
+        }
+    }
+
+    /** Records that [buttonIndex] of the push message [messageId] was acted on, on [platform]. */
+    internal fun recordPushAction(messageId: String, buttonIndex: Any, platform: String) {
+        val segmentation = mapOf(
+            InternalEvents.pushActionPlatformKey to platform,
+            InternalEvents.pushActionIdKey to messageId,
+            InternalEvents.pushActionIndexKey to buttonIndex,
+        )
+        recordEventInternal(InternalEvents.pushActionEventKey, segmentation, 1, 0.0, 0.0, null, null)
+    }
+
     override fun halt() {
         timedEvents.clear()
     }

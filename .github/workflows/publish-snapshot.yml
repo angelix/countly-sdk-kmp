@@ -1,5 +1,6 @@
-# Publishes a snapshot of the SDK on every commit to main: runs the SDK's checks, publishes the artifacts of every
-# target into a Maven repository in build/site/snapshots, and deploys build/site as the project's GitHub Pages site.
+# Publishes a snapshot of the SDK on every commit to main: runs the tests of the Swift file for iOS notification
+# service extensions and the SDK's checks, publishes the artifacts of every target into a Maven repository in
+# build/site/snapshots, and deploys build/site as the project's GitHub Pages site.
 # Apps read the repository from https://angelix.github.io/countly-sdk-kmp/snapshots.
 name: Publish snapshot
 
@@ -33,6 +34,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+
+      - name: Test the notification service file
+        run: swift test --package-path notification-service-ios
 
       - name: Check the SDK and publish it to the site directory
         run: ./gradlew :sdk:check :sdk:publishAllPublicationsToSnapshotsRepository

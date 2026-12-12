@@ -6,7 +6,7 @@ releases it follows and what each one is used for.
 | SDK     | Tag     | Commit     | Role                                                        |
 |---------|---------|------------|-------------------------------------------------------------|
 | Android | 26.8.1  | `70fbfaf8` | Behavior and public API: the source this SDK is ported from |
-| iOS     | 26.8.1  | `be0d702`  | iOS platform behavior (metrics, lifecycle, storage)         |
+| iOS     | 26.8.1  | `be0d702`  | iOS platform behavior (metrics, lifecycle, storage, push)   |
 | Java    | 26.12.0 | `90c6d598` | JVM platform behavior (metrics, storage, lifecycle)         |
 | C++     | 26.8.1  | `d04e5a14` | Secondary reference                                         |
 
@@ -29,7 +29,7 @@ declarations. A change to an upstream file is ported to the file of the same nam
 
 `AttributionIndirectKey`, `BaseInfoProvider`, `BreadcrumbHelper`, `CertificateTrustManager`, `ConfigApm`,
 `ConfigCrashes`, `ConfigExperimental`, `ConfigSdkInternalLimits`, `ConfigurationValueValidator`, `ConnectionQueue`,
-`ConsentProvider`, `CountlyInitProvider`, `CountlyLifecycleDispatcher`, `CountlyTimer`, `CrashData`,
+`ConsentProvider`, `CountlyInitProvider`, `CountlyLifecycleDispatcher`, `CountlyStore`, `CountlyTimer`, `CrashData`,
 `CrashFilterCallback`, `DeviceId`, `DeviceIdProvider`, `DeviceIdType`, `DeviceInfo`, `DiskMetric`, `Event`,
 `EventProvider`, `EventQueueProvider`, `ExperimentInformation`, `ExplicitStorageCallback`, `GlobalCrashFilterCallback`,
 `HealthCheckCounter`, `HealthTracker`, `ImmediateRequestGenerator`, `ImmediateRequestI`, `ImmediateRequestMaker`,
@@ -43,27 +43,33 @@ declarations. A change to an upstream file is ported to the file of the same nam
 `CertificateTrustManager`'s pin matching is common code, in `CertificatePins.kt`; the trust manager itself serves the
 JVM and Android, and `ServerTrustEvaluator.kt` does its work on iOS.
 
+The `messaging` package is ported to `ly.count.kmp.sdk.messaging` in `androidMain`: `CountlyConfigPush`,
+`CountlyNotificationButtonURLHandler`, `CountlyPushActivity`, `ModulePush` and `UtilsMessaging`, and `CountlyPush`,
+whose picture loading and dialog are in `PushMedia.kt` and `PushDialog.kt`. In `iosMain` the same package holds the
+port of the iOS SDK's `CountlyPushNotifications`, and `notification-service-ios` holds the Swift counterpart of its
+`CountlyNotificationService`.
+
 ### Partially ported
 
 | File | Left out |
 |---|---|
-| `Countly.java` | `contents()` and the content hooks; push: `onRegistrationId`, `CONSENT_BROADCAST` and the push token resend; the native crash dump checks |
-| `CountlyConfig.java` | The content, push, web view and star-rating settings; `setCustomSSLSocketFactory` |
-| `CountlyStore.java` | The push data: the cached push action, the messaging provider and the push consent |
+| `Countly.java` | `contents()` and the content hooks; push: `CONSENT_BROADCAST` and `CountlyMessagingMode`; the native crash dump checks |
+| `CountlyConfig.java` | The content, web view and star-rating settings; `setCustomSSLSocketFactory` |
 | `ConfigurationProvider.java` | The content and journey members |
 | `ModuleConfiguration.java` | Applying the content settings, which are read and ignored |
-| `RequestQueueProvider.java` | `tokenSession` (push) and `prepareFetchContents` (content) |
+| `RequestQueueProvider.java` | `prepareFetchContents` (content) |
 | `ConnectionProcessor.java` | `TrafficStats` socket tagging |
 | `MetricProvider.java` | The `Context` parameters and `getDisplayMetrics` |
-| `ModuleConsent.java` | The push consent broadcast and the content trigger on consent changes |
+| `ModuleConsent.java` | The push consent broadcast, in whose place the push code is told inside the SDK, and the content trigger on consent changes |
 | `ModuleCrash.java` | Native crash dumps and the content trigger on a crash |
 | `ModuleDeviceId.java` | Resuming the content zone after temporary ID mode |
-| `ModuleEvents.java` | Recording the cached push action event and the content triggers of events |
+| `ModuleEvents.java` | The content triggers of events |
 | `ModuleFeedback.java` | Presenting widgets (`presentFeedbackWidget`, `presentNPS`, `presentSurvey`, `presentRating`, `FeedbackCallback`) and the global content segmentation of widget events |
 | `ModuleRatings.java` | The star-rating dialog and its session counting, and `presentRatingWidgetWithID` |
 | `ModuleSessions.java` | The content trigger on a session's begin |
 | `ModuleUserProfile.java` | The content trigger on save |
 | `Utils.java` | The helpers nothing in this SDK calls: stream reading, `runInBackground`, the web view helpers |
+| `messaging/CountlyPush.java` | The consent broadcast receiver and the permission of the SDK's broadcasts, the Firebase token request, and the branches for Android versions before 8.0 |
 
 ### Not ported
 
@@ -71,7 +77,6 @@ JVM and Android, and `ServerTrustEvaluator.kt` does its work on iOS.
 |---|---|
 | `ConfigContent`, `ContentCallback`, `ContentOverlayView`, `ContentStatus`, `ContentTriggers`, `ContentUrlHandler`, `ModuleContent`, `CountlyWebView`, `CountlyWebViewClient`, `WebViewDisplayOption`, `WebViewPageLoadedListener`, `WebViewUrlListener`, `SafeAreaCalculator`, `SafeAreaDimensions`, `TransparentActivityConfig`, `CountlyActivityHolder` | Content, journeys and web views come with the web view features |
 | `StarRatingCallback`, `FeedbackRatingCallback` | They serve the star-rating dialog and widget presentation, which come with the web view features |
-| `messaging/CountlyConfigPush`, `messaging/CountlyNotificationButtonURLHandler`, `messaging/CountlyPush`, `messaging/CountlyPushActivity`, `messaging/ModulePush`, `messaging/UtilsMessaging` | Push notifications come later |
 | `MigrationHelper` | The SDK reads no data the official SDKs stored, so nothing needs migrating; `CountlyStore` records the storage schema version as `MigrationHelper` does, for a later version's migrations |
 
 The Android SDK's tests are ported into `sdk/src/commonTest` under the same names, as far as they test what this SDK

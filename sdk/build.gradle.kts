@@ -120,6 +120,8 @@ kotlin {
             implementation(libs.robolectric)
             implementation(libs.junit)
             runtimeOnly(libs.slf4j.nop)
+            implementation(libs.okhttp.mockwebserver3)
+            implementation(libs.okhttp.tls)
         }
     }
 }

@@ -98,6 +98,14 @@ public final class ly/count/kmp/sdk/Countly$CountlyFeatureNames {
 	public static final field views Ljava/lang/String;
 }
 
+public final class ly/count/kmp/sdk/Countly$CountlyMessagingProvider : java/lang/Enum {
+	public static final field FCM Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static final field HMS Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+	public static fun values ()[Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;
+}
+
 public class ly/count/kmp/sdk/CountlyConfig {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -146,6 +154,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setMetricOverride (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setPushIntentAddMetadata (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequiresConsent (Z)Lly/count/kmp/sdk/CountlyConfig;
@@ -659,5 +668,69 @@ public final class ly/count/kmp/sdk/RequestResult : java/lang/Enum {
 
 public abstract interface class ly/count/kmp/sdk/SafeIDGenerator {
 	public abstract fun GenerateValue ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/messaging/CountlyConfigPush {
+	public fun <init> (Landroid/app/Application;)V
+	public final fun enableAdditionalIntentRedirectionChecks ()Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun enableRecommendedSecuritySettings (Ljava/util/List;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun setAllowedIntentClassNames (Ljava/util/List;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun setAllowedIntentPackageNames (Ljava/util/List;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun setAllowedIntentSchemes (Ljava/util/List;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun setNotificationButtonURLHandler (Lly/count/kmp/sdk/messaging/CountlyNotificationButtonURLHandler;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+	public final fun setProvider (Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;)Lly/count/kmp/sdk/messaging/CountlyConfigPush;
+}
+
+public abstract interface class ly/count/kmp/sdk/messaging/CountlyNotificationButtonURLHandler {
+	public abstract fun onClick (Ljava/lang/String;Landroid/content/Context;)Z
+}
+
+public final class ly/count/kmp/sdk/messaging/CountlyPush {
+	public static final field ALLOWED_CLASS_NAMES Ljava/lang/String;
+	public static final field ALLOWED_PACKAGE_NAMES Ljava/lang/String;
+	public static final field CHANNEL_ID Ljava/lang/String;
+	public static final field EXTRA_ACTION_INDEX Ljava/lang/String;
+	public static final field EXTRA_INTENT Ljava/lang/String;
+	public static final field EXTRA_MESSAGE Ljava/lang/String;
+	public static final field INSTANCE Lly/count/kmp/sdk/messaging/CountlyPush;
+	public final fun decodeMessage (Ljava/util/Map;)Lly/count/kmp/sdk/messaging/CountlyPush$Message;
+	public final fun displayDialog (Landroid/app/Activity;Lly/count/kmp/sdk/messaging/CountlyPush$Message;)Ljava/lang/Boolean;
+	public final fun displayMessage (Landroid/content/Context;Ljava/util/Map;ILandroid/content/Intent;)Ljava/lang/Boolean;
+	public final fun displayMessage (Landroid/content/Context;Lly/count/kmp/sdk/messaging/CountlyPush$Message;ILandroid/content/Intent;)Ljava/lang/Boolean;
+	public final fun displayNotification (Landroid/content/Context;Lly/count/kmp/sdk/messaging/CountlyPush$Message;ILandroid/content/Intent;)Ljava/lang/Boolean;
+	public final fun init (Lly/count/kmp/sdk/messaging/CountlyConfigPush;)V
+	public final fun onTokenRefresh (Ljava/lang/String;)V
+	public final fun onTokenRefresh (Ljava/lang/String;Lly/count/kmp/sdk/Countly$CountlyMessagingProvider;)V
+	public final fun setNotificationAccentColor (IIII)V
+}
+
+public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Button {
+	public abstract fun icon ()I
+	public abstract fun index ()I
+	public abstract fun link ()Landroid/net/Uri;
+	public abstract fun recordAction (Landroid/content/Context;)V
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface class ly/count/kmp/sdk/messaging/CountlyPush$Message : android/os/Parcelable {
+	public abstract fun badge ()Ljava/lang/Integer;
+	public abstract fun buttons ()Ljava/util/List;
+	public fun collapseKey ()Ljava/lang/String;
+	public abstract fun data (Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun dataKeys ()Ljava/util/Set;
+	public abstract fun has (Ljava/lang/String;)Z
+	public abstract fun id ()Ljava/lang/String;
+	public fun largeIcon ()Ljava/lang/String;
+	public abstract fun link ()Landroid/net/Uri;
+	public abstract fun media ()Ljava/net/URL;
+	public abstract fun message ()Ljava/lang/String;
+	public abstract fun recordAction (Landroid/content/Context;)V
+	public abstract fun recordAction (Landroid/content/Context;I)V
+	public abstract fun sound ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public final class ly/count/kmp/sdk/messaging/CountlyPushActivity : android/app/Activity {
+	public fun <init> ()V
 }
 

@@ -42,6 +42,9 @@ public class Countly internal constructor() {
     internal var config: CountlyConfig? = null
     internal var connectionQueue: ConnectionQueue? = null
 
+    /** The certificate pins the requests of this instance's init are checked against, if it has any. */
+    private var certificatePins: CertificatePins? = null
+
     /** The request queue of this instance's init, which its timer ticks; a config shared with a later init names that init's. */
     private var requestQueueProvider: RequestQueueProvider? = null
 
@@ -204,7 +207,7 @@ public class Countly internal constructor() {
         public const val attribution: String = "attribution"
         /** The user's profile, and the orientation the app is in. */
         public const val users: String = "users"
-        /** Push notifications, which the SDK does not support yet. */
+        /** Push notifications: the push token, the server's messages the SDK shows, and the actions on them. */
         public const val push: String = "push"
         /** Ratings: the results of rating widgets and the rating events. */
         public const val starRating: String = "star-rating"
@@ -218,6 +221,15 @@ public class Countly internal constructor() {
         public const val content: String = "content"
         /** The device metrics sent on their own, through `requestQueue().recordMetrics`, and with the health check. */
         public const val metrics: String = "metrics"
+    }
+
+    /** The push providers of an Android app. A push token is sent to the server with the provider that gave it. */
+    public enum class CountlyMessagingProvider {
+        /** Firebase Cloud Messaging. */
+        FCM,
+
+        /** Huawei's push kit. */
+        HMS,
     }
 
     /**
@@ -365,6 +377,8 @@ public class Countly internal constructor() {
             L,
             config.explicitStorageModeEnabled,
             sharedStoreState(storageIdentity),
+            //push belongs to the default instance, so only its store reads and writes the push storage
+            if (storageNamespace.isEmpty()) config.pushStorageOverride ?: createPushStorage(context!!) else null,
         ).also { config.countlyStore = it }
         countlyStore = store
 
@@ -604,6 +618,11 @@ public class Countly internal constructor() {
             }
         }
 
+        //the push provider hands the token over only at app start, so an instance started again sends the one it had.
+        //Before the modules' initFinished: there the consent module tells the push code, which hands over the token it
+        //holds, and that one is debounced when it is the same
+        resendLastPushToken("init, sending the push token this instance had before it was stopped")
+
         L.i("[Init] About to call module 'initFinished'")
 
         for (module in modules) {
@@ -664,6 +683,7 @@ public class Countly internal constructor() {
 
         val queue = ConnectionQueue(queueScope, httpClient)
         connectionQueue = queue
+        certificatePins = pins
         connectionQueueRelease = {
             httpClient.close()
             //an engine the config gave belongs to the config
@@ -1119,6 +1139,13 @@ public class Countly internal constructor() {
 
         L.i("Halting Countly!" + if (clearStoredData) " Stored data will be cleared." else " Stored data is kept.")
 
+        if (clearStoredData) {
+            //nothing of the previous run is kept, the token included; the push provider hands it over again
+            lastRegistrationCallToken = null
+            lastRegistrationCallDeviceId = null
+            lastRegistrationCallTimeMs = null
+        }
+
         if (!clearStoredData) {
             flushInFlightStateBeforeTeardown()
         }
@@ -1215,6 +1242,107 @@ public class Countly internal constructor() {
         for (module in modules) {
             module.deviceIdChanged(withoutMerge)
         }
+
+        //a merge moves the token on the server; without one the new user has none until it is sent again
+        if (withoutMerge) {
+            resendLastPushToken("the device ID changed without merge")
+        }
+    }
+
+    /**
+     * The URL of the server this instance sends to, with the certificate pins its requests are checked against, if
+     * it has any: what the platform's code reads from that server is checked against the same pins.
+     *
+     * @return null when the SDK is not initialized
+     */
+    internal fun serverUrlAndPins(): Pair<String, CertificatePins?>? = synchronized(lock) {
+        connectionQueue?.let { queue -> queue.baseInfoProvider.getServerURL() to certificatePins }
+    }
+
+    /**
+     * Records the action taken on the push message [messageId]: [buttonIndex] is 0 for the notification itself and
+     * counts its buttons from 1, and [platform] names where it was shown. The event needs push consent.
+     *
+     * @return false when the SDK is not initialized, so that the caller can keep the action for the next init
+     */
+    internal fun recordPushAction(messageId: String, buttonIndex: Any, platform: String): Boolean = synchronized(lock) {
+        if (!isInitialized()) {
+            return@synchronized false
+        }
+        moduleEvents!!.recordPushAction(messageId, buttonIndex, platform)
+        true
+    }
+
+    /** The push token this instance registered last, with the server or on its way there; null when it has none. */
+    internal var lastRegistrationCallToken: PushToken? = null
+        private set
+
+    /** The device ID [lastRegistrationCallToken] was registered for: the same token for another user is a registration of its own. */
+    private var lastRegistrationCallDeviceId: String? = null
+
+    /**
+     * When [lastRegistrationCallToken] was registered, as [UtilsTime.monotonicTimeMs] read then; null when the next
+     * registration of the same token goes through whenever it comes.
+     */
+    private var lastRegistrationCallTimeMs: Long? = null
+
+    /**
+     * Registers the push [token] with the server for the current user. The platform's push code calls it when the push
+     * provider hands a token over, which can be before init or after a halt: the token is ignored then, and without
+     * push consent. The same token for the same user is registered once in [PUSH_TOKEN_DEBOUNCE_MS].
+     */
+    internal fun onRegistrationId(token: PushToken): Unit = synchronized(lock) {
+        val consent = moduleConsent
+        val queue = connectionQueue
+        if (!isInitialized() || consent == null || queue == null) {
+            L.w("[onRegistrationId] Calling this before the SDK is initialized.")
+            L.trackLogCode("w101")
+            return@synchronized
+        }
+
+        if (!consent.getConsent(CountlyFeatureNames.push)) {
+            return@synchronized
+        }
+
+        //debouncing the call, per device ID: the same token sent for a new user is a new registration
+        val deviceId = moduleDeviceId?.getDeviceId()
+        val currentTimeMs = UtilsTime.monotonicTimeMs()
+        val timeDelta = lastRegistrationCallTimeMs?.let { currentTimeMs - it }
+
+        if (token == lastRegistrationCallToken && deviceId == lastRegistrationCallDeviceId && timeDelta != null && timeDelta < PUSH_TOKEN_DEBOUNCE_MS) {
+            // if the values match and we are trying to resend them withing the debounce duration, ignore them
+            L.w("[onRegistrationId] Calling this with the same values within the debounce interval. elapsedT:[$timeDelta] ms")
+            return@synchronized
+        }
+
+        lastRegistrationCallTimeMs = currentTimeMs
+        lastRegistrationCallToken = token
+        lastRegistrationCallDeviceId = deviceId
+
+        queue.tokenSession(token)
+    }
+
+    /**
+     * Lets the next registration of the token through the debounce. Removing the push consent makes the server drop
+     * the token, so giving it again has to send the token even when that happens within the debounce interval.
+     */
+    internal fun resetPushTokenDebounce() = synchronized(lock) {
+        lastRegistrationCallTimeMs = null
+    }
+
+    /**
+     * Sends the push token this instance last sent once more, under the device ID it has now. The server keeps a
+     * token on the user that sent it last, so this moves the token to a new user after a device ID change without
+     * merge, and replaces a token request that a teardown dropped before it reached the queue.
+     *
+     * @param reason why the token is sent again, for the log
+     */
+    internal fun resendLastPushToken(reason: String): Unit = synchronized(lock) {
+        val token = lastRegistrationCallToken ?: return@synchronized
+
+        L.d("[Countly] resendLastPushToken, $reason")
+        lastRegistrationCallTimeMs = null
+        onRegistrationId(token)
     }
 
     /** Starts the global timer again with a period of [timerDelaySeconds], at least one second. */
@@ -1549,6 +1677,16 @@ public class Countly internal constructor() {
 
         internal const val EVENT_QUEUE_SIZE_THRESHOLD_DEFAULT = 100
         internal const val TIMER_DELAY_IN_SECONDS = 60L
+
+        /** How long the same push token for the same user is not registered again. */
+        internal const val PUSH_TOKEN_DEBOUNCE_MS = 60_000L
+
+        /**
+         * Hears the push consent of the default instance, at its init and at each change. The platform's push code
+         * sets it, to hand over the token it holds once there is consent.
+         */
+        @Volatile
+        internal var pushConsentListener: ((consent: Boolean) -> Unit)? = null
 
         // see https://support.count.ly/hc/en-us/articles/360037753291-SDK-development-guide#01H821RTQ7AZ6J858BHP4883ZC
         internal const val maxKeyLengthDefault = 128

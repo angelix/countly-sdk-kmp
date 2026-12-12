@@ -22,13 +22,18 @@ private val openValueFiles = HashMap<String, ValueFile>()
 
 internal actual fun createKeyValueStorage(context: PlatformContext, namespace: String, appKey: String, L: ModuleLog): KeyValueStorage {
     val suiteName = storageLocation(context, namespace, appKey)
-    val defaults = NSUserDefaults(suiteName = suiteName)
     val requestQueuePath = applicationSupportDirectory() + "/" + suiteName + "/request_queue"
     val requestQueue = synchronized(openValueFilesLock) { openValueFiles.getOrPut(requestQueuePath) { ValueFile(requestQueuePath, L, CountlyStore::joinedRequestQueues) } }
     return StorageWithValueFiles(
-        PlatformKeyValueStorage(NSUserDefaultsSettings(defaults)) { defaults.synchronize() },
+        userDefaultsStorage(suiteName),
         mapOf(CountlyStore.REQUEST_PREFERENCE to requestQueue),
     )
+}
+
+/** The storage kept in the NSUserDefaults suite [suiteName]. */
+internal fun userDefaultsStorage(suiteName: String): KeyValueStorage {
+    val defaults = NSUserDefaults(suiteName = suiteName)
+    return PlatformKeyValueStorage(NSUserDefaultsSettings(defaults)) { defaults.synchronize() }
 }
 
 /** The name of the storage's NSUserDefaults suite. */

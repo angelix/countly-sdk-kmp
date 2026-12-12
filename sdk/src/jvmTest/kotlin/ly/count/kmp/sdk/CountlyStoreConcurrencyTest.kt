@@ -1,9 +1,11 @@
 // Checks that requests and events added from several threads at once are all kept: each add reads
 // the stored queue, changes it and writes it back, so unguarded adds would lose each other's entries.
 // An update of the stored requests, read and written the same way, does not undo a removal made meanwhile.
+// The action of a tapped notification, two stored values, is read whole or not at all.
 package ly.count.kmp.sdk
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,5 +61,34 @@ class CountlyStoreConcurrencyTest {
         removal.join()
 
         assertEquals(listOf("kept"), store.getRequests().toList())
+    }
+
+    /**
+     * The push code keeps the action of a tapped notification as two values, while an init on another thread may read
+     * them: half an action read there would be forgotten without being recorded.
+     */
+    @Test
+    fun cachedPushAction_isNeverReadHalfWritten() {
+        val push = InMemoryKeyValueStorage()
+        val store = CountlyStore(InMemoryKeyValueStorage(), ModuleLog(), pushStorage = push)
+        val written = AtomicBoolean(false)
+        var halvesRead = 0
+        val reader = thread {
+            while (!written.get()) {
+                val (messageId, buttonIndex) = store.getCachedPushData()
+                if ((messageId == null) != (buttonIndex == null)) {
+                    halvesRead++
+                }
+            }
+        }
+
+        repeat(50_000) {
+            CountlyStore.cachePushData("msgIdA", "0", push)
+            store.clearCachedPushData()
+        }
+        written.set(true)
+        reader.join()
+
+        assertEquals(0, halvesRead)
     }
 }

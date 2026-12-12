@@ -1,0 +1,15 @@
+{
+  "about": "A notification as the Countly server sends it, with a link. Send it to a simulator running the sample with: xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/plain.apns",
+  "Simulator Target Bundle": "ly.count.kmp.sample",
+  "aps": {
+    "alert": {
+      "title": "A message from the sample",
+      "body": "Tap it to open its link."
+    },
+    "mutable-content": 1
+  },
+  "c": {
+    "i": "sample-plain",
+    "l": "https://countly.com"
+  }
+}

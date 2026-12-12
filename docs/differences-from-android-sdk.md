@@ -150,6 +150,77 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   other request has it. The Android SDK writes it unencoded, so the server reads an ID with `&`, `+`, `%` or a space
   as another ID, or the request's other parameters wrong.
 
+## Push notifications
+
+On Android, push is the Android SDK's, in the package `ly.count.kmp.sdk.messaging`: `CountlyPush`, `CountlyConfigPush`,
+`CountlyPushActivity` and `CountlyNotificationButtonURLHandler`. The [Android guide](push-notifications-android.md)
+shows how an app uses it. These things differ:
+
+- **Names.** The values of `CountlyPush.CHANNEL_ID` and of the intent extras begin with `ly.count.kmp.sdk`, so an app
+  moving from the Android SDK creates its notification channel under the new ID.
+- **`Countly.onRegistrationId`** is internal: an app hands its token to `CountlyPush.onTokenRefresh`.
+  `Countly.CountlyMessagingMode`, which the Android SDK only declares, is not there, and neither is the field
+  `CountlyPush.useAdditionalIntentRedirectionChecks`, which has no effect there. `setPushIntentAddMetadata` is kept
+  and has no effect, as in the Android SDK.
+- **No consent broadcast.** The push code hears of the push consent inside the SDK. `Countly.CONSENT_BROADCAST`, the
+  broadcast's receiver and the permission the Android SDK adds to the app's manifest for its broadcasts are not there.
+- **The Firebase token** is the app's to hand over. The Android SDK also asks Firebase for it, through
+  `FirebaseInstanceId`, a class that current versions of Firebase's library do not have.
+- **A call of `onTokenRefresh` without a token** is ignored. The Android SDK sends the empty token, which takes the
+  user's token away on the server.
+- **Huawei's token** is asked for on a background thread on every version of EMUI, whenever push consent is given and
+  the SDK has no token. The Android SDK asks on the main thread, where the push kit refuses the call, except at init
+  on EMUI 10.
+- **The minute in which the same token is not sent again** for the same user is measured by a clock that setting the
+  device's time does not move.
+- **A notification's sound** is its channel's. A sound named in the message is not applied: from Android 8.0 on the
+  system ignores it.
+- **Pictures and large icons** are read from `http` and `https` addresses only.
+- **A tapped button is recorded with its own index**, also when the server's message holds a button before it that
+  could not be read. The Android SDK records the button's place among the ones it could read, which names another
+  button on the server. A tap whose index names no button records nothing.
+- **Buttons after an entry that is not a button** are still read. The Android SDK reads no button after such an
+  entry.
+- **A button of the dialog is recorded** whether or not the app's URL handler takes its link, as a button of a
+  notification is. The Android SDK does not record it when the handler takes the link.
+- **A tap that fails** does not end the app: an intent whose extras can not be read, a URL handler that throws and a
+  link no app opens are logged. A message without an ID records no action.
+- **The intent a tap starts** loses all four flags that grant access to a URI; the Android SDK removes the two for
+  reading and writing.
+- **The dialog's OK button** hands the message and the index 0 on with the link only to an activity of the app
+  itself, as every other tap does. The Android SDK puts the index on the intent for whichever app opens the link.
+- **An app without a launch activity** that passes no intent gets notifications whose tap does nothing: no action is
+  recorded and no link is opened. The Android SDK throws while it builds such a notification.
+- **The limits on what a tap may start** (`enableRecommendedSecuritySettings` and the allow-lists) apply from the
+  moment `CountlyPush.init` was given them, also when it found no push provider.
+- **Stored push data** is not counted when the SDK checks at init whether it ran before. The Android SDK counts it,
+  to find installs from before its storage versions; this SDK has no such installs.
+- **Android versions before 8.0** are not supported, so their branches of the push code are not there.
+
+On iOS, push follows the Countly iOS SDK's rules; the [iOS guide](push-notifications-ios.md) shows how an app uses
+it. Where it differs from that SDK:
+
+- **The app's delegates forward the calls.** The iOS SDK makes itself the notification centre's delegate and replaces
+  methods of the app delegate; here an app's own notification handling stays in place.
+- **Giving the push consent** registers the app for remote notifications and sends a token the app handed over
+  before. Removing it unregisters the app only when the SDK registered it; the iOS SDK unregisters whenever the
+  consent is taken away, also an app it did not register.
+- **`askForNotificationPermission`** always calls its completion: with `false` when nothing was asked, without push
+  consent. The iOS SDK does not call it then.
+- **An action that is not the notification's own or one of its Countly buttons**, such as a dismissal or an action of
+  the app's own category, is left to the app and not recorded. The iOS SDK records it as a tap on the notification.
+  An action whose number names no button of the notification is left to the app in the same way.
+- **The link of a tapped notification** can go to the app's `CountlyNotificationButtonURLHandler`, as on Android.
+- **In the notification service extension** the app's own notification categories stay registered, where the iOS SDK
+  replaces them with its one; an attachment is downloaded from `http` and `https` addresses only and attached only
+  when the server answered without an error.
+- **`recordPushNotificationToken` and `clearPushNotificationToken`** are not there: the app forwards the token and a
+  failed registration.
+
+The limits Android's push configuration puts on what a tap may open (`enableRecommendedSecuritySettings`, the
+allow-lists and `setAllowedIntentSchemes`) have no counterpart on iOS, where a tap opens a link and never an intent:
+any link the system can open is opened, as with the iOS SDK.
+
 ## The Android SDK's own API
 
 The Android SDK leaves public, for its own code, much that apps have no use for. Here all of it is internal: apps reach
@@ -200,6 +271,7 @@ the Android SDK.
 | App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
+| Push notifications | FCM or HMS; the app's messaging service hands the token and the messages to the SDK | APNs; the app's delegates forward to the SDK | Not applicable |
 
 The guides for [Android](getting-started-android.md), [iOS](getting-started-ios.md) and the [JVM](getting-started-jvm.md)
 describe each platform.
@@ -221,10 +293,6 @@ compile.
 - **Content and journeys**: `contents()`, its `ModuleContent.Content` and `ModuleContent`, the config's `content` settings (`ConfigContent`),
   `ContentCallback`, `ContentStatus`, `ContentUrlHandler`, `setWebviewDisplayOption` with `WebViewDisplayOption`,
   `WebViewPageLoadedListener` and `disableWebView`. The server's content settings are read and ignored.
-- **Push notifications**: the `messaging` package (`CountlyPush`, `CountlyConfigPush`, `CountlyPushActivity`,
-  `CountlyNotificationButtonURLHandler`, `ModulePush`, `UtilsMessaging`), `Countly.CountlyMessagingMode`,
-  `Countly.CountlyMessagingProvider`, `onRegistrationId`, `setPushIntentAddMetadata` and `Countly.CONSENT_BROADCAST`. The `push` consent can be given and removed, but nothing uses it yet.
-  The SDK stores no push consent, so `CountlyConfig.disableStoringDefaultPushConsent()` has no effect.
 - **Native crashes**: NDK crashes on Android and signal crashes on iOS. Kotlin, Java and Objective-C exceptions are
   reported.
 - **Automatic view tracking on iOS.**

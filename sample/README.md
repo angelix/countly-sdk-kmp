@@ -20,8 +20,8 @@ Docker. The sample builds the SDK from this repository, so a change to the SDK s
   erase** stops it and erases what it stored, the device ID included. **Run every action** begins a session if none
   runs, then records an example of each feature below and sends what is queued.
 - One section per feature: sessions, events and timed events, views, crashes (breadcrumbs, a handled exception, and
-  **Crash the app**), the user profile, consent, remote config, the device ID, performance traces, location, and the
-  request queue. Each field starts with an example value.
+  **Crash the app**), the user profile, consent, push notifications (on Android and iOS), remote config, the device
+  ID, performance traces, location, and the request queue. Each field starts with an example value.
 - **Activity**: the SDK's log, newest first, with the sample's own notes marked `[Sample]`.
 
 The sample sends each event as soon as it is recorded, so it reaches the server without waiting for a queue to fill.
@@ -104,6 +104,62 @@ framework. The server URL starts as `http://localhost:8080`, which the simulator
 To run on an iPhone, open the server to your network and set the server URL to your computer's address on it, as on
 an Android phone, and choose your team under the target's **Signing & Capabilities**. iOS asks once for access to the
 local network.
+
+## Push notifications
+
+The **Push notifications** section is on Android and iOS; the SDK has no push on the JVM. Start the SDK from Setup
+first: until its first start on a device the SDK has stored no push consent and shows no message. If Setup requires
+consent, give the `push` consent in the Consent section too: without it the SDK shows no message and sends no token.
+
+### Android
+
+The section shows the push provider, the device's token, the push consent and whether the app may post notifications;
+**Ask for permission** asks the user for that on Android 13 and later. The app needs no Firebase project to show a
+message: the field holds a message's data as Firebase would hand it to the app, one `key=value` per line, and three
+buttons give it to the SDK.
+
+- **Show as the SDK would** shows a dialog while the app is in the foreground and a notification otherwise. To see the
+  notification, switch on **Wait 5 seconds first** and leave the app.
+- **Notification** and **Dialog** show the message one way, whatever the app's state.
+
+The example message has a link, two buttons, and a picture the local server has, at the emulator's address for it. A
+tap on the notification or on a button, the dialog's included, records a `[CLY]_push_action` event and opens the
+link. When the tap starts the app's process anew, the link opens and the event is recorded once the SDK is started,
+unless Setup requires consent.
+
+To get messages from a Countly server through Firebase Cloud Messaging, add an Android app with the package name
+`ly.count.kmp.sample` to a Firebase project of your own, and put its `google-services.json` into `sample/androidApp`;
+git ignores the file. The build then applies the Google services plugin and adds the sample's messaging service, and
+the app hands Firebase's token to the SDK at each start. The server needs the Firebase project's credentials, which
+its dashboard takes in the application's push settings.
+
+### iOS
+
+The section shows what became of the device token and the push consent, and **Ask for permission** asks the user
+whether the app may show notifications. The app delegate, in `iosApp/iosApp/AppDelegate.swift`, forwards the token
+and the notification centre's calls to the SDK. The `NotificationService` extension gives a notification its buttons
+and its picture, with the SDK's Swift file from `notification-service-ios`.
+
+On a simulator, send the running app one of the three payloads of `sample/iosApp/push`:
+
+```shell
+xcrun simctl push booted ly.count.kmp.sample sample/iosApp/push/plain.apns
+```
+
+`plain.apns` is a notification with a link; `buttons.apns` adds two buttons and `picture.apns` a picture from the
+local server. With the app in the foreground the notification is a banner, and a tap on a notification records a
+`[CLY]_push_action` event and opens the link.
+
+- The buttons and the picture are the extension's work, and the simulator's push command did not run the extension
+  on the iOS 18 simulator this was tried on: there the two payloads show their title and text only. Their buttons
+  and picture need a notification that comes through Apple's push service.
+- The sample starts the SDK from Setup and not at launch, so a tap on a notification that starts the app is not
+  recorded and its link is not opened. Send the notification once the SDK is started from Setup, with the app in
+  front or behind.
+
+Notifications from a Countly server need an iPhone, your team under the target's **Signing & Capabilities**, a bundle
+identifier of your own with the Push Notifications capability, and your APNs key in the application's push settings
+on the dashboard. The sample registers as a development build (`CountlyPushTestMode.Development`).
 
 ## Launch options
 

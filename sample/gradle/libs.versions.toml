@@ -14,6 +14,8 @@ androidx-activity = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 multiplatform-settings = "1.3.0"
 slf4j = "2.0.20"
+firebase-messaging = "26.0.2"
+google-services = "4.6.0"
 
 [libraries]
 countly-sdk = { module = "ly.count.kmp:sdk", version.ref = "countly-sdk" }
@@ -28,6 +30,7 @@ kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatform-settings" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
@@ -36,3 +39,4 @@ androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.lib
 androidApplication = { id = "com.android.application", version.ref = "android-gradle-plugin" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+googleServices = { id = "com.google.gms.google-services", version.ref = "google-services" }
