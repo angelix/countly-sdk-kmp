@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.internal.json.JSONArray
 import ly.count.kmp.sdk.internal.json.JSONObject
+import kotlin.math.roundToLong
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -2214,6 +2215,27 @@ class ModuleViewsTests {
             validateView(countly, "manual", 0.0, 1, 2, true, true, null, ModuleEventsTests.anyGeneratedId, ModuleEventsTests.anyGeneratedId)
             assertEquals(0, TestUtils.logCode(countly, "w740"))
             countly.halt()
+        }
+
+        /**
+         * The view and custom events in [countly]'s request queue, in order: "+name" for a view start, "-name=N" for a
+         * view end with its duration in seconds, and "key@name" for a custom event with the view it was recorded in.
+         */
+        fun viewTimeline(countly: Countly): List<String> {
+            val viewNamesByID = HashMap<String, String>()
+            val timeline = ArrayList<String>()
+            for (event in ModuleEventsTests.eventsInRQ(countly)) {
+                val key = event.getString(Event.KEY_KEY)
+                val segmentation: JSONObject? = event.optJSONObject(Event.SEGMENTATION_KEY)
+                if (key == InternalEvents.viewEventKey && segmentation != null) {
+                    val name = segmentation.getString("name")
+                    viewNamesByID[event.optString(Event.ID_KEY)] = name
+                    timeline += if (segmentation.has("visit")) "+$name" else "-$name=${event.optDouble(Event.DUR_KEY, 0.0).roundToLong()}"
+                } else if (!key.startsWith("[CLY]_")) {
+                    timeline += "$key@${viewNamesByID[event.optString(Event.CV_ID_KEY)]}"
+                }
+            }
+            return timeline
         }
 
         /** Checks that request [idx] of [countly]'s queue is a consent request giving only the features in [given]. */

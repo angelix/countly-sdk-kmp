@@ -44,6 +44,11 @@ internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? {
 
 internal actual val platformNamesScreens: Boolean = true
 
+//the lifecycle the Application reports names every activity
+internal actual fun startNamingScreens() {}
+
+internal actual val appStartsBeforeItsScreens: Boolean = false
+
 internal actual val manualSessionsByDefault: Boolean = false
 
 internal actual val backgroundWorkIsRestricted: Boolean = true

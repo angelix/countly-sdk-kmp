@@ -17,6 +17,11 @@ internal actual fun takeInitialScreen(config: CountlyConfig): AppScreen? = null
 
 internal actual val platformNamesScreens: Boolean = false
 
+//there are no screens to name
+internal actual fun startNamingScreens() {}
+
+internal actual val appStartsBeforeItsScreens: Boolean = false
+
 internal actual val manualSessionsByDefault: Boolean = true
 
 internal actual val backgroundWorkIsRestricted: Boolean = false

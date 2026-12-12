@@ -1,8 +1,9 @@
 // Feeds the lifecycle dispatcher from iOS: the system's notifications that the app became active, entered the
-// background or will terminate, and that the device turned. The SDK can name no screens on iOS, so the app in the
-// foreground is one started screen and the app in the background none. The app's orientation is the interface
-// orientation of its window scene, read as the app becomes active and half a second after the device turns, as the
-// Countly iOS SDK reads it.
+// background or will terminate, and that the device turned. The app in the foreground is one started screen and the
+// app in the background none. The started screen is the view controller that appeared last, when automatic view
+// tracking reports the controllers, and a controller that appears while the app is in the foreground is a screen
+// that resumed. The app's orientation is the interface orientation of its window scene, read as the app becomes
+// active and half a second after the device turns, as the Countly iOS SDK reads it.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -35,6 +36,13 @@ internal object IosLifecycleBridge {
 
     /** Whether the bridge reported the app in the foreground. */
     private val inForeground = atomic(false)
+
+    /**
+     * The view controller that appeared last, as a screen; null before automatic view tracking reported one. The app
+     * starts from it when it becomes active.
+     */
+    @Volatile
+    internal var screenInFront: IosScreen? = null
 
     /** The interface orientation last read, as Android names it; null before a read, or when none could be read. */
     @Volatile
@@ -79,7 +87,19 @@ internal object IosLifecycleBridge {
     private fun appBecameActive() {
         if (inForeground.compareAndSet(expect = false, update = true)) {
             interfaceOrientation = interfaceOrientationReader()
-            CountlyLifecycleDispatcher.screenStarted(null)
+            CountlyLifecycleDispatcher.screenStarted(screenInFront)
+        }
+    }
+
+    /**
+     * A view controller appeared: [screen] is the screen in front from here on, and a screen that resumed while the
+     * app is in the foreground. One that appears before the app is active, as at launch, or in the background starts
+     * with the app.
+     */
+    fun screenAppeared(screen: IosScreen) {
+        screenInFront = screen
+        if (inForeground.value) {
+            CountlyLifecycleDispatcher.screenResumed(screen)
         }
     }
 

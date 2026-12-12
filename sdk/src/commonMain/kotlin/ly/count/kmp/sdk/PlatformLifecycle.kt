@@ -1,6 +1,6 @@
 // What init asks of the platform's lifecycle: to start reporting it to the lifecycle dispatcher, whether the app is
 // in the foreground when the dispatcher can not tell, and which screen the modules start from; and what the views
-// ask of it: whether it names the app's screens, and the orientation the app is shown in.
+// ask of it: whether it names the app's screens, to start naming them, and the orientation the app is shown in.
 package ly.count.kmp.sdk
 
 /**
@@ -25,8 +25,25 @@ internal expect class InitialScreen
  */
 internal expect fun takeInitialScreen(config: CountlyConfig): AppScreen?
 
-/** Whether the platform's lifecycle names the app's screens, as Android's activities; automatic view tracking needs it. */
+/**
+ * Whether the platform's lifecycle names the app's screens, as Android's activities and iOS's view controllers;
+ * automatic view tracking needs it.
+ */
 internal expect val platformNamesScreens: Boolean
+
+/**
+ * Has the platform name the app's screens from here on. The views module asks for it when it records views of them;
+ * later calls change nothing. Android names its activities with the lifecycle it reports anyway, and iOS starts
+ * hearing of the view controllers that appear.
+ */
+internal expect fun startNamingScreens()
+
+/**
+ * Whether the platform reports the app as started before it knows the screen in front, as iOS does when the app
+ * becomes active before a view controller appeared. A start without a screen is then no screen of the app, and the
+ * screen is reported when it appears.
+ */
+internal expect val appStartsBeforeItsScreens: Boolean
 
 /** Whether sessions are manual unless the app chooses otherwise: on the JVM, where nothing reports the app's foreground. */
 internal expect val manualSessionsByDefault: Boolean
