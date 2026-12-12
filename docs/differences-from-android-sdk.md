@@ -12,7 +12,7 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 | Android SDK | This SDK |
 |---|---|
 | `Map<String, Object>` segmentation and properties | `Map<String, Any?>` |
-| `String[]` | `Array<String>`, and beside each function that takes one a form that takes a `List<String>` |
+| `String[]` | `Array<String>`, and beside each function that takes one a form that takes a `List<String>`, which Kotlin and Swift see and Java does not |
 | `Exception` parameters, as in `recordHandledException` | `Throwable` |
 | `org.json.JSONObject` and `JSONArray` in feedback widget data (`getFeedbackWidgetData`, `RetrieveFeedbackWidgetData`, `reportFeedbackWidgetManually`) | kotlinx.serialization `JsonObject` and `JsonArray` |
 | Remote config values holding JSON: `JSONObject`, `JSONArray`, `JSONObject.NULL` | `JsonObject`, `JsonArray`, `JsonNull` |

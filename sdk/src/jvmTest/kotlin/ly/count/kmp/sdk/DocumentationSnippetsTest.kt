@@ -10,9 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DocumentationSnippetsTest {
-    /** The repository's root: the first directory up from the working directory that holds the Gradle settings. */
-    private val root: File = generateSequence(File("").absoluteFile) { it.parentFile }
-        .first { File(it, "settings.gradle.kts").isFile }
+    /** The repository's root. */
+    private val root: File = repositoryRoot
 
     /** README.md and the guides in docs/; the directories under docs/ hold no guides. */
     private val documents: List<File> = listOf(File(root, "README.md")) +

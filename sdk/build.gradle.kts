@@ -146,6 +146,8 @@ tasks.named<Test>("jvmTest") {
         fileTree("src") { include("*Test/**/ReadmeSamples*.kt") },
         rootProject.file("swift-package/SwiftTests/Sources/GuideSamples/GuideSamples.swift"),
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documentation")
+    // JavaVisibilityTest reads the JVM API dump, so a change to it runs the JVM tests again.
+    inputs.file("api/jvm/sdk.api").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("jvmApiDump")
 }
 
 tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {

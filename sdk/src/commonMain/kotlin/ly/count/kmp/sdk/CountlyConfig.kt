@@ -7,6 +7,7 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlin.jvm.JvmSynthetic
 
 /**
  * The settings a Countly instance is initialised with. Create one, set what the app needs through
@@ -356,6 +357,7 @@ public open class CountlyConfig() {
      * @param featureNames the names of the features consent is given to at init
      * @return Returns the same config object for convenient linking
      */
+    @JvmSynthetic
     public fun setConsentEnabled(featureNames: List<String>): CountlyConfig = setConsentEnabled(featureNames.toTypedArray())
 
     /**
@@ -455,6 +457,7 @@ public open class CountlyConfig() {
      * @param certificates List of SSL public keys
      * @return Returns the same config object for convenient linking
      */
+    @JvmSynthetic
     public fun enablePublicKeyPinning(certificates: List<String>): CountlyConfig = enablePublicKeyPinning(certificates.toTypedArray())
 
     /**
@@ -479,6 +482,7 @@ public open class CountlyConfig() {
      * @param certificates List of SSL certificates
      * @return Returns the same config object for convenient linking
      */
+    @JvmSynthetic
     public fun enableCertificatePinning(certificates: List<String>): CountlyConfig = enableCertificatePinning(certificates.toTypedArray())
 
     /**
@@ -509,6 +513,7 @@ public open class CountlyConfig() {
      * @param appCrawlerNames the names to be ignored
      * @return Returns the same config object for convenient linking
      */
+    @JvmSynthetic
     public fun setAppCrawlerNames(appCrawlerNames: List<String>): CountlyConfig = setAppCrawlerNames(appCrawlerNames.toTypedArray())
 
     /**

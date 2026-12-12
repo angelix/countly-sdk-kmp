@@ -11,6 +11,7 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import ly.count.kmp.sdk.internal.json.toJSONObject
 import ly.count.kmp.sdk.internal.json.toJsonObject
 import kotlin.coroutines.resume
+import kotlin.jvm.JvmSynthetic
 
 /** The feedback widgets of an SDK instance; the app reaches them through [Feedback]. */
 public class ModuleFeedback internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -416,6 +417,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          * Get a list of available feedback widgets for this device ID, and return what [RetrieveFeedbackWidgets]
          * would hear: the widgets, or why they could not be retrieved.
          */
+        @JvmSynthetic
         public suspend fun getAvailableFeedbackWidgets(): FeedbackWidgetsResult = suspendCancellableCoroutine { continuation ->
             getAvailableFeedbackWidgets(
                 object : RetrieveFeedbackWidgets, ResumesACoroutine {
@@ -444,6 +446,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          *
          * @param widgetInfo the widget, as the widget list gave it
          */
+        @JvmSynthetic
         public suspend fun getFeedbackWidgetData(widgetInfo: CountlyFeedbackWidget?): FeedbackWidgetDataResult = suspendCancellableCoroutine { continuation ->
             val told = retrieveWidgetData(
                 widgetInfo,
