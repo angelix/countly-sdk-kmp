@@ -56,6 +56,13 @@ private fun pushLinksSample() {
 }
 
 /** Shown in docs/push-notifications-ios.md. */
+private fun pushLinkSchemesSample() {
+    val pushConfig = CountlyConfigPush()
+        .setAllowedLinkSchemes(listOf("https", "myapp"))
+    CountlyPush.init(pushConfig)
+}
+
+/** Shown in docs/push-notifications-ios.md. */
 private fun recordingAnActionYourselfSample(response: UNNotificationResponse) {
     val userInfo = response.notification.request.content.userInfo
     CountlyPush.recordActionForNotification(userInfo, 0) // the notification itself

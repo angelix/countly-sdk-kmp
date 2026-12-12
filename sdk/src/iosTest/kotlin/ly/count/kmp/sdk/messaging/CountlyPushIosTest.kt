@@ -518,6 +518,65 @@ class CountlyPushIosTest {
         assertEquals(listOf(0, 1), pushActions(countly).map { it.getInt("b") })
     }
 
+    /** With allowed schemes set, the SDK opens no link of another scheme; the tap is recorded all the same. */
+    @Test
+    fun response_linkWithASchemeThatIsNotAllowed_isRecordedAndNotOpened() = runCountlyTest {
+        val countly = Countly.sharedInstance().init(sdkConfig())
+        CountlyPush.init(CountlyConfigPush().setAllowedLinkSchemes(listOf("https")))
+        system.calls.clear()
+
+        assertTrue(CountlyPush.handleResponse(notification(link = "myapp://orders/42"), UNNotificationDefaultActionIdentifier))
+        assertTrue(CountlyPush.handleResponse(notification(link = "not a link"), UNNotificationDefaultActionIdentifier))
+        assertTrue(CountlyPush.handleResponse(notification(link = "myapp://orders/42"), "CountlyActionIdentifier1"))
+
+        assertEquals(listOf(0, 0, 1), pushActions(countly).map { it.getInt("b") })
+        assertEquals(listOf("open:https://example.com/1"), system.calls)
+    }
+
+    /** A scheme is the same in capital and in small letters, in the list and in the link. */
+    @Test
+    fun response_linkWithAnAllowedScheme_isOpenedWhateverItsCase() = runCountlyTest {
+        Countly.sharedInstance().init(sdkConfig())
+        CountlyPush.init(CountlyConfigPush().setAllowedLinkSchemes(listOf("HTTPS", "myapp")))
+        system.calls.clear()
+
+        assertTrue(CountlyPush.handleResponse(notification(link = "https://example.com/offer"), UNNotificationDefaultActionIdentifier))
+        assertTrue(CountlyPush.handleResponse(notification(link = "MyApp://orders/42"), UNNotificationDefaultActionIdentifier))
+
+        assertEquals(listOf("open:https://example.com/offer", "open:MyApp://orders/42"), system.calls)
+    }
+
+    /** Without allowed schemes, or with the list taken back, every link is the system's to open. */
+    @Test
+    fun response_withoutAllowedSchemes_opensALinkOfAnyScheme() = runCountlyTest {
+        Countly.sharedInstance().init(sdkConfig())
+        CountlyPush.init(CountlyConfigPush().setAllowedLinkSchemes(listOf("https")).setAllowedLinkSchemes(null))
+        system.calls.clear()
+
+        assertTrue(CountlyPush.handleResponse(notification(link = "myapp://orders/42"), UNNotificationDefaultActionIdentifier))
+
+        assertEquals(listOf("open:myapp://orders/42"), system.calls)
+    }
+
+    /** The app's own handler is asked about every link, as on Android: the allowed schemes are for what the SDK opens. */
+    @Test
+    fun response_urlHandler_isAskedAboutALinkWhoseSchemeIsNotAllowed() = runCountlyTest {
+        Countly.sharedInstance().init(sdkConfig())
+        val asked = mutableListOf<String>()
+        CountlyPush.init(
+            CountlyConfigPush().setAllowedLinkSchemes(listOf("https")).setNotificationButtonURLHandler { url ->
+                asked += url
+                false
+            },
+        )
+        system.calls.clear()
+
+        assertTrue(CountlyPush.handleResponse(notification(link = "myapp://orders/42"), UNNotificationDefaultActionIdentifier))
+
+        assertEquals(listOf("myapp://orders/42"), asked)
+        assertEquals(emptyList(), system.calls)
+    }
+
     @Test
     fun response_withoutALink_recordsAndOpensNothing() = runCountlyTest {
         val countly = Countly.sharedInstance().init(sdkConfig())

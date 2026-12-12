@@ -218,6 +218,8 @@ it. Where it differs from that SDK:
   the app's own category, is left to the app and not recorded. The iOS SDK records it as a tap on the notification.
   An action whose number names no button of the notification is left to the app in the same way.
 - **The link of a tapped notification** can go to the app's `CountlyNotificationButtonURLHandler`, as on Android.
+- **The schemes of the links the SDK opens** can be limited with `CountlyConfigPush.setAllowedLinkSchemes`. The iOS
+  SDK has no such setting and opens every link.
 - **In the notification service extension** the app's own notification categories stay registered, where the iOS SDK
   replaces them with its one; an attachment is downloaded from `http` and `https` addresses only and attached only
   when the server answered without an error; and a download is given up after twenty seconds, so that a slow one
@@ -225,9 +227,10 @@ it. Where it differs from that SDK:
 - **`recordPushNotificationToken` and `clearPushNotificationToken`** are not there: the app forwards the token and a
   failed registration.
 
-The limits Android's push configuration puts on what a tap may open (`enableRecommendedSecuritySettings`, the
-allow-lists and `setAllowedIntentSchemes`) have no counterpart on iOS, where a tap opens a link and never an intent:
-any link the system can open is opened, as with the iOS SDK.
+Of the limits Android's push configuration puts on what a tap may open, iOS has the one on a link's scheme:
+`setAllowedLinkSchemes` is what `setAllowedIntentSchemes` is on Android, except that without it iOS opens every link
+the system can open, where Android refuses a few schemes. `enableRecommendedSecuritySettings` and the allow-lists of
+classes and packages have no counterpart on iOS, where a tap opens a link and never an intent.
 
 ## The Android SDK's own API
 

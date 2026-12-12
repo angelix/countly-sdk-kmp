@@ -183,8 +183,17 @@ CountlyPush.init(pushConfig)
 
 The action is recorded whether or not the handler takes the link.
 
-There is no list of allowed link schemes as on Android: every link the system can open is opened. An app that wants
-to refuse some takes them in the handler and returns `true`.
+By default every link the system can open is opened. To have the SDK open only the links of some schemes, name
+them:
+
+```kotlin
+val pushConfig = CountlyConfigPush()
+    .setAllowedLinkSchemes(listOf("https", "myapp"))
+CountlyPush.init(pushConfig)
+```
+
+A link of another scheme is then not opened; the tap on it is recorded all the same. The handler is asked about
+every link first, whatever its scheme.
 
 An app that shows a Countly notification's content its own way records the taps itself:
 
