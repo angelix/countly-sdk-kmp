@@ -232,8 +232,9 @@ handed on as it came.
 - **The attachment** is downloaded from `http` and `https` addresses only, and plain `http` needs an App Transport
   Security exception in the extension, as any download does. When the download fails, the server answers with an
   error, or the file is not one the system takes as a picture, a sound or a video, the notification is shown without
-  it. When the download takes longer than the system gives an extension, the system shows the notification as it
-  came, without the buttons too.
+  it. A download that takes longer than twenty seconds is given up, and the notification is shown with its buttons
+  and without the attachment. That is less than the system gives an extension, about thirty seconds: when an
+  extension runs out of its time, the system shows the notification as it came, without the buttons too.
 - **A tap on a button** opens your app, where `didReceive` records it and opens the button's link.
 - The file writes to the device's log in debug builds only.
 

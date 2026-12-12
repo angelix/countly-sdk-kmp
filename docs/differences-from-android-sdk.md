@@ -220,7 +220,8 @@ it. Where it differs from that SDK:
 - **The link of a tapped notification** can go to the app's `CountlyNotificationButtonURLHandler`, as on Android.
 - **In the notification service extension** the app's own notification categories stay registered, where the iOS SDK
   replaces them with its one; an attachment is downloaded from `http` and `https` addresses only and attached only
-  when the server answered without an error.
+  when the server answered without an error; and a download is given up after twenty seconds, so that a slow one
+  does not cost the notification its buttons.
 - **`recordPushNotificationToken` and `clearPushNotificationToken`** are not there: the app forwards the token and a
   failed registration.
 
