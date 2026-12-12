@@ -56,8 +56,11 @@ kotlin {
             jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        // The Objective-C code of src/nativeInterop/cinterop/viewControllers.def, which names the app's view
+        // controllers for automatic view tracking.
+        target.compilations.getByName("main").cinterops.create("viewControllers")
+    }
 
     compilerOptions {
         // Platform types such as PlatformLog and PlatformContext are expect/actual classes.

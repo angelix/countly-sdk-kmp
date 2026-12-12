@@ -16,6 +16,15 @@ private final class CheckoutViewController: UIViewController {
 /// A screen the app leaves out by the name of its class.
 private final class DebugMenuViewController: UIViewController {}
 
+/// A controller that answers as UIKit has a page sheet answer while it appears: being presented, by `presenter`.
+private final class PresentedPageSheet: UIViewController {
+    weak var presenter: UIViewController?
+
+    override var isBeingPresented: Bool { true }
+
+    override var presentingViewController: UIViewController? { presenter }
+}
+
 final class AutomaticViewsTests: SdkTestCase {
     override func tearDown() {
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -86,5 +95,45 @@ final class AutomaticViewsTests: SdkTestCase {
         }
 
         XCTAssertNil(controller)
+    }
+
+    /// The SDK takes the names of a controller that appears and keeps nothing of the controller, so the controller
+    /// is released as the app lets it go.
+    @MainActor
+    func testWhileTracking_aControllerThatAppearedAndDisappearedIsReleasedAsTheAppLetsItGo() {
+        launchApp()
+
+        weak var controller: UIViewController?
+        autoreleasepool {
+            let appearing = UIViewController()
+            controller = appearing
+            appears(appearing, titled: "Cart")
+            appearing.viewDidDisappear(false)
+        }
+
+        XCTAssertNil(controller)
+    }
+
+    /// The SDK remembers which controller presented a page sheet, and keeps neither of the two alive.
+    @MainActor
+    func testWhileTracking_aPageSheetAndTheControllerThatPresentedItAreReleasedAsTheAppLetsThemGo() {
+        launchApp()
+
+        weak var presenter: UIViewController?
+        weak var sheet: UIViewController?
+        autoreleasepool {
+            let cart = UIViewController()
+            let options = PresentedPageSheet()
+            options.presenter = cart
+            options.modalPresentationStyle = .pageSheet
+            presenter = cart
+            sheet = options
+            appears(cart, titled: "Cart")
+            appears(options, titled: "Options")
+            options.viewDidDisappear(false)
+        }
+
+        XCTAssertNil(presenter)
+        XCTAssertNil(sheet)
     }
 }

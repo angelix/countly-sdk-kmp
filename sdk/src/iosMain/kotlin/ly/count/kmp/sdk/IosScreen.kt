@@ -1,19 +1,9 @@
 // An iOS view controller as a screen of the app, for automatic view tracking: the name its view is recorded under,
-// and the names of its class and of the classes above it, which decide whether it is left out. The order of the
-// names is the Countly iOS SDK's, and the system's controllers that are always left out are that SDK's list and the
-// controllers of the keyboard it lacks. A screen holds no reference to its view controller.
-@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-
+// and the names of its class and of the classes above it, which decide whether it is left out. The names are read
+// from the controller in Objective-C, in viewControllers.def, in the order of the Countly iOS SDK, and the system's
+// controllers that are always left out are that SDK's list and the controllers of the keyboard it lacks. A screen
+// holds no reference to its view controller.
 package ly.count.kmp.sdk
-
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSSelectorFromString
-import platform.Foundation.NSStringFromClass
-import platform.UIKit.UILabel
-import platform.UIKit.UIViewController
-import platform.UIKit.navigationItem
-import platform.objc.class_getSuperclass
 
 /**
  * A view controller that appeared. [name] is the name of its view, and [classNames] are the names of its class and
@@ -31,30 +21,12 @@ internal class IosScreen(name: String, private val classNames: List<String>) : A
     override fun isExcludedBy(exclusion: String): Boolean = name == exclusion || exclusion in classNames
 }
 
-/** [controller] as a screen. */
-internal fun screenOf(controller: UIViewController): IosScreen = IosScreen(viewNameOf(controller), classNamesOf(controller))
-
 /**
- * The name of [controller]'s view, the first that is there of: the name the controller gives itself, its title, the
- * text of a label that is its navigation item's title view, its navigation item's title, the name of its class.
+ * The screen that Objective-C read from a view controller. Its block always gets both names, which are nullable
+ * here because Kotlin sees every parameter of a block so.
  */
-internal fun viewNameOf(controller: UIViewController): String =
-    ownNameOf(controller)
-        ?: controller.title
-        ?: (controller.navigationItem.titleView as? UILabel)?.text
-        ?: controller.navigationItem.title
-        ?: classNamesOf(controller).first()
-
-/** The selector a view controller answers to name its own view, a method without arguments that returns a string. */
-private val ownNameSelector = NSSelectorFromString("countlyAutoViewTrackingName")
-
-/** The name [controller] gives its view by answering [ownNameSelector]; null when it has no such method. */
-private fun ownNameOf(controller: UIViewController): String? =
-    if (controller.respondsToSelector(ownNameSelector)) controller.performSelector(ownNameSelector) as? String else null
-
-/** The names of [controller]'s class and of each class above it, its own first. */
-private fun classNamesOf(controller: UIViewController): List<String> =
-    generateSequence(controller.`class`()) { class_getSuperclass(it) }.map { NSStringFromClass(it) }.toList()
+internal fun iosScreen(viewName: String?, classNames: List<*>?): IosScreen =
+    IosScreen(viewName!!, classNames!!.map { it as String })
 
 /** The view controllers the Countly iOS SDK never records a view for, by class name. */
 internal val iosSdkViewTrackingExclusions: List<String> = listOf(

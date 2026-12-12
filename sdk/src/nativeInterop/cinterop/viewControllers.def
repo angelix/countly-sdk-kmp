@@ -1,0 +1,198 @@
+# The part of automatic view tracking on iOS that touches the app's view controllers, in Objective-C. It hears every
+# view controller appear and disappear, as the Countly iOS SDK does, by replacing UIViewController's viewDidAppear:
+# and viewDidDisappear: through the Objective-C runtime, names the view of each controller, and tells Kotlin the
+# names. Kotlin holds an object of UIKit until its next garbage collection, which would keep each screen of the app
+# alive for seconds after the app let it go, so the SDK's Kotlin code is handed no view controller: it passes blocks
+# and receives strings.
+#
+# The functions take and return blocks, strings and untyped objects only, and the header filter matches no header.
+# So the library holds these four functions and nothing of UIKit, whichever Xcode builds it: a class of UIKit in a
+# signature would bring in the declarations that Xcode has and Kotlin's own UIKit library lacks.
+language = Objective-C
+package = ly.count.kmp.sdk.internal.uikit
+headerFilter = ly/count/kmp/sdk/**
+---
+#import <UIKit/UIKit.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#import <stdatomic.h>
+
+#if !__has_feature(objc_arc)
+#error This file relies on automatic reference counting.
+#endif
+
+/*
+ * Takes a view controller as a screen: the name of its view, and the names of its class and of every class above
+ * it, its own first.
+ */
+typedef void (^CLYScreenBlock)(NSString * _Nonnull viewName, NSArray<NSString *> * _Nonnull classNames);
+
+/*
+ * Tells `found` the screen that the view controller `object` is. The name of its view is the first that is there
+ * of: the name the controller gives itself by answering countlyAutoViewTrackingName, its title, the text of a label
+ * that is its navigation item's title view, its navigation item's title, the name of its class.
+ */
+static void CLYScreenOf(id _Nonnull object, CLYScreenBlock _Nonnull found) {
+    UIViewController *controller = object;
+    NSMutableArray<NSString *> *classNames = [NSMutableArray array];
+    for (Class current = [controller class]; current != Nil; current = class_getSuperclass(current)) {
+        [classNames addObject:NSStringFromClass(current)];
+    }
+
+    NSString *viewName = nil;
+    SEL ownName = NSSelectorFromString(@"countlyAutoViewTrackingName");
+    if ([controller respondsToSelector:ownName]) {
+        id name = ((id (*)(id, SEL))objc_msgSend)(controller, ownName);
+        if ([name isKindOfClass:[NSString class]]) {
+            viewName = name;
+        }
+    }
+    if (viewName == nil) {
+        viewName = controller.title;
+    }
+    if (viewName == nil && [controller.navigationItem.titleView isKindOfClass:[UILabel class]]) {
+        viewName = ((UILabel *)controller.navigationItem.titleView).text;
+    }
+    if (viewName == nil) {
+        viewName = controller.navigationItem.title;
+    }
+    if (viewName == nil) {
+        viewName = classNames.firstObject;
+    }
+    found(viewName, classNames);
+}
+
+/*
+ * The view controller shown on top of the view controller `root`: through the controllers presented over it, the
+ * top of a navigation controller and the selected tab of a tab bar controller.
+ */
+static id _Nullable CLYTopOf(id _Nullable root) {
+    UIViewController *top = root;
+    while (top != nil) {
+        UIViewController *above = top.presentedViewController;
+        if (above == nil && [top isKindOfClass:[UINavigationController class]]) {
+            above = ((UINavigationController *)top).topViewController;
+        }
+        if (above == nil && [top isKindOfClass:[UITabBarController class]]) {
+            above = ((UITabBarController *)top).selectedViewController;
+        }
+        if (above == nil) {
+            break;
+        }
+        top = above;
+    }
+    return top;
+}
+
+/*
+ * Tells `found` the screen of the view controller the app shows on top, on the main thread. The controller is the
+ * one on top of the root controller of the app's key window: the key window of a scene that is active in the
+ * foreground, else any key window, else the first window of an active scene. `found` hears nothing when the app has
+ * no window, as early in launch.
+ */
+static void CLYScreenInFront(CLYScreenBlock _Nonnull found) {
+    /* a process that UIKit did not start as an app, such as a test, has no application */
+    UIApplication *application = UIApplication.sharedApplication;
+    NSMutableArray<UIWindowScene *> *scenes = [NSMutableArray array];
+    NSMutableArray<UIWindowScene *> *active = [NSMutableArray array];
+    for (UIScene *scene in application.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            [scenes addObject:(UIWindowScene *)scene];
+            if (scene.activationState == UISceneActivationStateForegroundActive) {
+                [active addObject:(UIWindowScene *)scene];
+            }
+        }
+    }
+    UIWindow * _Nullable (^keyWindowOf)(NSArray<UIWindowScene *> *) = ^UIWindow * _Nullable (NSArray<UIWindowScene *> *among) {
+        for (UIWindowScene *scene in among) {
+            for (UIWindow *window in scene.windows) {
+                if (window.isKeyWindow) {
+                    return window;
+                }
+            }
+        }
+        return nil;
+    };
+    UIWindow *window = keyWindowOf(active) ?: keyWindowOf(scenes);
+    for (NSUInteger index = 0; window == nil && index < active.count; index++) {
+        window = active[index].windows.firstObject;
+    }
+
+    UIViewController *top = CLYTopOf(window.rootViewController);
+    if (top != nil) {
+        CLYScreenOf(top, found);
+    }
+}
+
+/*
+ * Has `appeared` hear the screen of every view controller that appears while `listening` answers yes, on the main
+ * thread, where UIKit calls the methods, and after the replaced method ran. A controller's own override calls up to
+ * the replacements, as UIKit asks of it. While `listening` answers no, a replacement only runs the method it
+ * replaced, and the controller is not touched.
+ *
+ * `appeared` also hears the screen of the controller that presented a page sheet when the sheet disappears: since
+ * iOS 13 a page sheet that is dismissed does not make its presenter appear, and when the sheet disappears it no
+ * longer knows its presenter, so the presenter is remembered as the sheet appears.
+ *
+ * Replaces the two methods once per process, for the life of the process; later calls change nothing.
+ */
+static void CLYObserveViewControllers(BOOL (^ _Nonnull listening)(void), CLYScreenBlock _Nonnull appeared) {
+    /* The methods that were replaced, which the replacements run first. */
+    static _Atomic(IMP) replacedDidAppear;
+    static _Atomic(IMP) replacedDidDisappear;
+    static dispatch_once_t replaced;
+    dispatch_once(&replaced, ^{
+        /*
+         * The controller that presented each page sheet in view, by the sheet. It keeps neither alive, and is read
+         * and written on the main thread only.
+         */
+        NSMapTable<UIViewController *, UIViewController *> *presenters = [NSMapTable weakToWeakObjectsMapTable];
+        SEL didAppear = @selector(viewDidAppear:);
+        SEL didDisappear = @selector(viewDidDisappear:);
+
+        IMP appearance = imp_implementationWithBlock(^(__unsafe_unretained UIViewController *controller, BOOL animated) {
+            ((void (*)(id, SEL, BOOL))atomic_load(&replacedDidAppear))(controller, didAppear, animated);
+            if (!listening()) {
+                return;
+            }
+            /* what the look at the controller leaves behind goes before the method returns */
+            @autoreleasepool {
+                CLYScreenOf(controller, appeared);
+                if (controller.modalPresentationStyle == UIModalPresentationPageSheet && controller.isBeingPresented) {
+                    UIViewController *presenter = controller.presentingViewController;
+                    UIViewController *shown = presenter;
+                    if ([presenter isKindOfClass:[UINavigationController class]]) {
+                        shown = ((UINavigationController *)presenter).topViewController ?: presenter;
+                    }
+                    if (shown != nil) {
+                        [presenters setObject:shown forKey:controller];
+                    }
+                }
+            }
+        });
+        IMP disappearance = imp_implementationWithBlock(^(__unsafe_unretained UIViewController *controller, BOOL animated) {
+            ((void (*)(id, SEL, BOOL))atomic_load(&replacedDidDisappear))(controller, didDisappear, animated);
+            if (!listening()) {
+                return;
+            }
+            @autoreleasepool {
+                UIViewController *presenter = [presenters objectForKey:controller];
+                if (presenter != nil) {
+                    [presenters removeObjectForKey:controller];
+                    CLYScreenOf(presenter, appeared);
+                }
+            }
+        });
+
+        /*
+         * Each replaced method is held before its replacement is in place, which may run at once on the main
+         * thread. The exchange then names the method it took the place of, which is the one to run.
+         */
+        Method appearanceMethod = class_getInstanceMethod([UIViewController class], didAppear);
+        atomic_store(&replacedDidAppear, method_getImplementation(appearanceMethod));
+        atomic_store(&replacedDidAppear, method_setImplementation(appearanceMethod, appearance));
+        Method disappearanceMethod = class_getInstanceMethod([UIViewController class], didDisappear);
+        atomic_store(&replacedDidDisappear, method_getImplementation(disappearanceMethod));
+        atomic_store(&replacedDidDisappear, method_setImplementation(disappearanceMethod, disappearance));
+    });
+}

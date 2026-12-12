@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.ModuleViewsTests.Companion.viewTimeline
+import ly.count.kmp.sdk.internal.uikit.CLYTopOf
 import platform.Foundation.NSDate
 import platform.Foundation.NSHashTable
 import platform.Foundation.NSNotificationCenter
@@ -55,7 +56,7 @@ private class PresentingController(private val presented: UIViewController) : UI
 class AutomaticViewTrackingIosTest {
     private val clock = TestClock(1_700_000_000_000L)
     private val replaceMethods = IosAutomaticViews.replaceMethods
-    private val frontControllerReader = IosAutomaticViews.frontControllerReader
+    private val frontScreenReader = IosAutomaticViews.frontScreenReader
 
     /** The instances of the running test, halted after it even when it fails. */
     private val instances = mutableListOf<Countly>()
@@ -75,7 +76,7 @@ class AutomaticViewTrackingIosTest {
         post(UIApplicationDidEnterBackgroundNotification)
         IosLifecycleBridge.screenInFront = null
         IosAutomaticViews.replaceMethods = replaceMethods
-        IosAutomaticViews.frontControllerReader = frontControllerReader
+        IosAutomaticViews.frontScreenReader = frontScreenReader
         restoreSystemTime()
     }
 
@@ -270,7 +271,7 @@ class AutomaticViewTrackingIosTest {
     @Test
     fun aControllerThatAppearsBeforeTheAppIsActive_startsOneViewAsTheAppBecomesActive() = runCountlyTest {
         val home = controller("Home")
-        IosAutomaticViews.frontControllerReader = { home }
+        IosAutomaticViews.frontScreenReader = { screenOf(home) }
         val countly = init(trackingConfig())
 
         home.viewDidAppear(false)
@@ -314,7 +315,7 @@ class AutomaticViewTrackingIosTest {
         init(TestUtils.createBaseConfig(testScheduler))
         post(UIApplicationDidBecomeActiveNotification)
         val cart = controller("Cart")
-        IosAutomaticViews.frontControllerReader = { cart }
+        IosAutomaticViews.frontScreenReader = { screenOf(cart) }
 
         val countly = init(trackingConfig())
         runMainQueue()
@@ -373,7 +374,7 @@ class AutomaticViewTrackingIosTest {
         val first = trackingInAnActiveApp()
         val cart = controller("Cart")
         cart.viewDidAppear(false)
-        IosAutomaticViews.frontControllerReader = { cart }
+        IosAutomaticViews.frontScreenReader = { screenOf(cart) }
 
         val second = init(trackingConfig())
         runMainQueue()
@@ -392,7 +393,7 @@ class AutomaticViewTrackingIosTest {
         val container = controller("Container")
         container.viewDidAppear(false)
         controller("Details").viewDidAppear(false)
-        IosAutomaticViews.frontControllerReader = { container }
+        IosAutomaticViews.frontScreenReader = { screenOf(container) }
 
         val second = init(trackingConfig())
         runMainQueue()
@@ -406,7 +407,7 @@ class AutomaticViewTrackingIosTest {
         val server = TestServer(StandardTestDispatcher(testScheduler))
         server.respond("/o/sdk", body = ServerConfigBuilder().defaults().automaticViewTracking(true).build())
         val cart = controller("Cart")
-        IosAutomaticViews.frontControllerReader = { cart }
+        IosAutomaticViews.frontScreenReader = { screenOf(cart) }
         val countly = init(TestUtils.createBaseConfig(testScheduler, server))
         post(UIApplicationDidBecomeActiveNotification)
         assertEquals("", countly.moduleViews!!.currentViewName)
@@ -427,7 +428,7 @@ class AutomaticViewTrackingIosTest {
         val server = TestServer(StandardTestDispatcher(testScheduler))
         server.respond("/o/sdk", body = ServerConfigBuilder().defaults().automaticViewTracking(true).keyLengthLimit(77).build())
         val container = controller("Container")
-        IosAutomaticViews.frontControllerReader = { container }
+        IosAutomaticViews.frontScreenReader = { screenOf(container) }
         val countly = init(TestUtils.createBaseConfig(testScheduler, server).enableAutomaticViewTracking())
         post(UIApplicationDidBecomeActiveNotification)
         controller("Details").viewDidAppear(false)
@@ -437,6 +438,12 @@ class AutomaticViewTrackingIosTest {
 
         assertEquals(77, countly.sdkInternalLimits.maxKeyLength)
         assertEquals("Details", countly.moduleViews!!.currentViewName)
+    }
+
+    /** A process that UIKit did not start as an app, such as this one, has no window to read a controller from. */
+    @Test
+    fun withoutAWindow_noScreenIsInFront() {
+        assertNull(IosAutomaticViews.frontScreenReader())
     }
 
     /** Kotlin holds one UIKit object through more than one of its own, so the controllers are compared as UIKit's. */
@@ -450,11 +457,11 @@ class AutomaticViewTrackingIosTest {
         tabs.selectedIndex = 1uL
         val help = controller("Help")
 
-        assertEquals(cart, IosAutomaticViews.topOf(tabs))
-        assertEquals(help, IosAutomaticViews.topOf(PresentingController(help)))
-        assertEquals(cart, IosAutomaticViews.topOf(PresentingController(tabs)))
-        assertEquals(cart, IosAutomaticViews.topOf(cart))
-        assertNull(IosAutomaticViews.topOf(null))
+        assertEquals(cart, CLYTopOf(tabs))
+        assertEquals(help, CLYTopOf(PresentingController(help)))
+        assertEquals(cart, CLYTopOf(PresentingController(tabs)))
+        assertEquals(cart, CLYTopOf(cart))
+        assertNull(CLYTopOf(null))
     }
 
     /** A page sheet that goes away leaves its presenter in view without UIKit telling the presenter that it appeared. */
