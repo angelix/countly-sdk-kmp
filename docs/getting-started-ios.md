@@ -70,14 +70,20 @@ pinned certificates it can not read, ends the app.
   `SIGBUS`, `SIGTRAP`, and `SIGPIPE` unless the app handles it itself. A signal is reported as a fatal crash named
   after it, `Fatal Signal: App terminated by SIGSEGV`, with the stack of the thread it came to, and is then handed to
   the action that was in place before the SDK's, so the app ends as it would have. A signal the app ignores stays
-  ignored, and the signal that follows an exception nothing caught is not reported as a second crash. Not reported:
+  ignored, and the signal that follows an exception nothing caught is not reported as a second crash. A signal that
+  comes to a second thread while the first one's crash is being recorded waits for that report, three seconds at
+  most. The stack trace is the one `backtrace()` gives inside the handler, as the iOS SDK's is: the function the
+  signal came in stands in it at its last call to another function, not at the instruction that failed, and a
+  function that called no other is missing, so the trace starts at its caller. Not reported:
   a crash while a debugger is attached, which takes the signal first; a stack that ran out, which leaves the handler
   no room to run; and an app the system ends, for its memory or for not answering. The crash is recorded in the
   crashing process, as the iOS SDK records it, which can not work in every state a crash leaves a process in: when it
-  does not, the app ends without a report. PLCrashReporter, which the iOS SDK can use in place of its own handlers,
-  is not supported. With the [sample app](../sample/README.md) on a simulator, an `abort()` was tried against a
-  local Countly server, which listed the fatal crash with its stack trace and binary images. A bad memory access, a
-  crash on a thread of Swift code, symbols on the server and an iPhone were not tried.
+  does not, the app ends without a report, or, where the crash left its thread holding a lock the recording needs,
+  stops answering until the system or the user ends it. PLCrashReporter, which the iOS SDK can use in place of its
+  own handlers, is not supported. With the [sample app](../sample/README.md) on a simulator, an `abort()` and a
+  write to a bad address were tried against a local Countly server, which listed each as a fatal crash with its
+  stack trace and binary images. A crash on a thread of Swift code, symbols on the server and an iPhone were not
+  tried.
 - **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,
   where the official iOS SDK reports the size of the app's window, which differs in landscape and in Split View.

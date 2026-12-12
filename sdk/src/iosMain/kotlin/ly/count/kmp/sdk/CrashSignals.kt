@@ -16,6 +16,7 @@ import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UIntVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
@@ -27,9 +28,11 @@ import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.toLong
+import kotlinx.cinterop.value
 import platform.darwin.backtrace
 import platform.darwin.backtrace_symbols
 import platform.posix.NSIG
+import platform.posix.SA_NODEFER
 import platform.posix.SA_SIGINFO
 import platform.posix.SIGABRT
 import platform.posix.SIGBUS
@@ -38,11 +41,13 @@ import platform.posix.SIGILL
 import platform.posix.SIGPIPE
 import platform.posix.SIGSEGV
 import platform.posix.SIGTRAP
+import platform.posix.SIG_BLOCK
 import platform.posix.SIG_DFL
 import platform.posix.SIG_IGN
 import platform.posix.free
 import platform.posix.memset
 import platform.posix.pthread_self
+import platform.posix.pthread_sigmask
 import platform.posix.raise
 import platform.posix.sigaction
 import platform.posix.usleep
@@ -55,6 +60,12 @@ private const val MAX_STACK_FRAMES = 128
 
 /** How long a signal's thread sleeps between two looks at whether another thread's crash is recorded. */
 private const val RECORDING_POLL_MICROSECONDS = 10_000u
+
+/**
+ * How many times a signal's thread looks at whether another thread's crash is recorded before it goes on without the
+ * report: three seconds of looks. The other thread may be waiting for what this one holds.
+ */
+private const val RECORDING_WAIT_POLLS = 300
 
 private val crashSignalHandler: CPointer<CFunction<(Int) -> Unit>> = staticCFunction(::onCrashSignal)
 
@@ -119,7 +130,9 @@ internal fun installCrashSignalActions() {
             memset(action.ptr, 0, sizeOf<sigaction>().convert())
             action.__sigaction_u.__sa_handler = crashSignalHandler
             action.sa_mask = 0u
-            action.sa_flags = 0
+            //a fault inside the handler comes to the handler again, which ends the process: held back, as a signal is
+            //while its handler runs, the system would run the fault again without end
+            action.sa_flags = SA_NODEFER
 
             for (signal in crashSignals) {
                 if (sigaction(signal, null, current.ptr) != 0 || isCrashSignalAction(current)) {
@@ -179,8 +192,8 @@ private fun isSameAction(action: sigaction, other: sigaction): Boolean =
  * The SDK's handler of crash signals. The first crash that ends the app is recorded once: a signal by every installed
  * handler of uncaught exceptions, as a fatal crash named after it. A signal that comes after a recorded crash, as the
  * one `abort()` sends after an uncaught exception, is not recorded, and one that comes on another thread while the
- * crash is being recorded waits until it is. Either way the catching of signals ends, and the signal goes to the action
- * it had before the SDK's, whose place it takes again.
+ * crash is being recorded waits until it is, a few seconds at most. Either way the catching of signals ends, and the
+ * signal goes to the action it had before the SDK's, which is its action again once the handler returns.
  */
 private fun onCrashSignal(signal: Int) {
     if (beginAutomaticCrashReport()) {
@@ -192,9 +205,12 @@ private fun onCrashSignal(signal: Int) {
         raise(signal)
         return
     } else {
-        //another thread records the crash that ends the app, and its report is written before this signal ends the process
-        while (!crashRecorded.value) {
+        //another thread records the crash that ends the app, and its report is written before this signal ends the
+        //process, unless that takes too long
+        var polls = 0
+        while (!crashRecorded.value && polls < RECORDING_WAIT_POLLS) {
             usleep(RECORDING_POLL_MICROSECONDS)
+            polls++
         }
     }
 
@@ -203,22 +219,44 @@ private fun onCrashSignal(signal: Int) {
         restoreReplacedAction(signal)
         uninstallCrashSignalActions()
     }
-    //reaches the action put back once this handler returns
+    //reaches the action put back once this handler returns: until then the signal is held back
+    holdBack(signal)
     raise(signal)
 }
 
+/** Holds [signal] back on this thread until the handler that runs returns, when the system lets it through again. */
+private fun holdBack(signal: Int) {
+    memScoped {
+        val signals = alloc<UIntVar>()
+        signals.value = 1u shl (signal - 1)
+        pthread_sigmask(SIG_BLOCK, signals.ptr, null)
+    }
+}
+
 /**
- * Makes the action [signal] had before the SDK's handler its action again, the default one when none is kept, and keeps
- * it no more: should the signal come to the SDK's handler once more, from a handler that hands signals on, it meets
- * the default action, which ends the app.
+ * Makes the action [signal] had before the SDK's handler its action again, and keeps it no more. When none is kept,
+ * the signal of another thread put the actions back already, and the action that is there stays: it may be another
+ * crash reporter at work on that signal. The default action, which ends the app, takes the place of an action that
+ * would bring the signal to the SDK's handler without end: the SDK's handler itself, and a handler put on top since
+ * the actions were put back, which hands signals on to the SDK's.
  */
 private fun restoreReplacedAction(signal: Int) {
     if (hasReplacedAction[signal] && !isCrashSignalAction(replacedActions[signal])) {
         sigaction(signal, replacedActions[signal].ptr, null)
-    } else {
+    } else if (hasReplacedAction[signal] || !isActionPutBack(signal)) {
         platform.posix.signal(signal, SIG_DFL)
     }
     hasReplacedAction[signal] = false
+}
+
+/** Whether the action of [signal] is the default one, or the one the SDK's handler replaced and put back. */
+private fun isActionPutBack(signal: Int): Boolean = memScoped {
+    val current = alloc<sigaction>()
+    if (sigaction(signal, null, current.ptr) != 0 || isCrashSignalAction(current)) {
+        return false
+    }
+    val isDefault = !current.takesSignalInformation && current.handler == SIG_DFL
+    isDefault || isSameAction(current, replacedActions[signal])
 }
 
 /**

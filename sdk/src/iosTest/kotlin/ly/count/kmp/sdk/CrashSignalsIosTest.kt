@@ -6,9 +6,12 @@
 
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.CFunction
+import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UIntVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.free
@@ -18,13 +21,22 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.nativeHeap
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.staticCFunction
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.value
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.test.TestScope
 import ly.count.kmp.sdk.internal.json.JSONObject
+import platform.darwin.backtrace
+import platform.darwin.backtrace_symbols
 import platform.Foundation.NSException
 import platform.Foundation.NSGetUncaughtExceptionHandler
 import platform.Foundation.NSSetUncaughtExceptionHandler
 import platform.Foundation.NSUncaughtExceptionHandler
 import platform.posix.NSIG
+import platform.posix.SA_NODEFER
 import platform.posix.SIGABRT
 import platform.posix.SIGBUS
 import platform.posix.SIGFPE
@@ -32,10 +44,14 @@ import platform.posix.SIGILL
 import platform.posix.SIGPIPE
 import platform.posix.SIGSEGV
 import platform.posix.SIGTRAP
+import platform.posix.SIG_BLOCK
 import platform.posix.SIG_DFL
 import platform.posix.SIG_IGN
+import platform.posix.SIG_UNBLOCK
+import platform.posix.pthread_sigmask
 import platform.posix.raise
 import platform.posix.sigaction
+import platform.posix.usleep
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.ReportUnhandledExceptionHook
 import kotlin.native.getUnhandledExceptionHook
@@ -59,10 +75,40 @@ private val keepingSignalHandler: CPointer<CFunction<(Int) -> Unit>> = staticCFu
 /** The signals [handlerOnTop] received, in order. */
 private val signalsKeptOnTop = mutableListOf<Int>()
 
-/** Another signal handler that only keeps what it receives, for a handler installed over the SDK's. */
+/** The handler [handlerOnTop] hands each signal on to, when there is one: the one it took the place of. */
+private var handlerUnderTheOneOnTop: CPointer<CFunction<(Int) -> Unit>>? = null
+
+/**
+ * Another signal handler that keeps what it receives, for a handler installed over the SDK's. It hands the signal on to
+ * [handlerUnderTheOneOnTop], as a handler does that was installed over another.
+ */
 private val handlerOnTop: CPointer<CFunction<(Int) -> Unit>> = staticCFunction { signal: Int ->
     signalsKeptOnTop += signal
+    handlerUnderTheOneOnTop?.invoke(signal)
 }
+
+/** How many signal trampolines the stack of [stackCountingHandler] held each time it ran. */
+private val trampolinesSeen = mutableListOf<Int>()
+
+/**
+ * A signal handler that keeps how many signal trampolines its stack holds: one when the signal came to it by itself,
+ * more when it was run from inside another signal's handler.
+ */
+private val stackCountingHandler: CPointer<CFunction<(Int) -> Unit>> = staticCFunction { _: Int ->
+    memScoped {
+        val frames = allocArray<COpaquePointerVar>(128)
+        val frameCount = backtrace(frames, 128)
+        val symbols = backtrace_symbols(frames, frameCount)
+        trampolinesSeen += (0 until frameCount).count { symbols?.get(it)?.toKString()?.contains("_sigtramp") == true }
+        platform.posix.free(symbols)
+    }
+}
+
+/** Whether the crash filter that waits for [crashFilterMayReturn] was called. */
+private val crashFilterEntered = atomic(false)
+
+/** Whether the crash filter that holds a crash report up may return. */
+private val crashFilterMayReturn = atomic(false)
 
 /** An Objective-C handler of uncaught exceptions that does nothing, so the process lives on. */
 private val quietObjectiveCHandler: CPointer<NSUncaughtExceptionHandler> = staticCFunction { _: NSException? -> }
@@ -86,6 +132,10 @@ class CrashSignalsIosTest {
         objectiveCHandlerBefore = NSGetUncaughtExceptionHandler()
         signalsKept.clear()
         signalsKeptOnTop.clear()
+        trampolinesSeen.clear()
+        handlerUnderTheOneOnTop = null
+        crashFilterEntered.value = false
+        crashFilterMayReturn.value = false
     }
 
     @AfterTest
@@ -98,6 +148,7 @@ class CrashSignalsIosTest {
         NSSetUncaughtExceptionHandler(objectiveCHandlerBefore)
         signalsKept.clear()
         signalsKeptOnTop.clear()
+        handlerUnderTheOneOnTop = null
     }
 
     /** A config that enables the reporting of crashes nothing caught. */
@@ -123,6 +174,33 @@ class CrashSignalsIosTest {
             action.sa_flags = 0
             sigaction(signal, action.ptr, null)
         }
+    }
+
+    /** The flags of the action of [signal] now. */
+    private fun flagsOf(signal: Int): Int = memScoped {
+        val action = alloc<sigaction>()
+        sigaction(signal, null, action.ptr)
+        action.sa_flags
+    }
+
+    /** Holds [signal] back on this thread, with [how] `SIG_BLOCK`, or lets it through again, with `SIG_UNBLOCK`. */
+    private fun changeSignalMask(how: Int, signal: Int) {
+        memScoped {
+            val signals = alloc<UIntVar>()
+            signals.value = 1u shl (signal - 1)
+            pthread_sigmask(how, signals.ptr, null)
+        }
+    }
+
+    /** Waits until [condition] holds, [seconds] at most. Whether it held in the end. */
+    private fun waitFor(seconds: Int, condition: () -> Boolean): Boolean {
+        repeat(seconds * 100) {
+            if (condition()) {
+                return true
+            }
+            usleep(10_000u)
+        }
+        return condition()
     }
 
     /** The handler of each crash signal now. */
@@ -277,12 +355,13 @@ class CrashSignalsIosTest {
         try {
             assertEquals(handlerOnTop, handlerOf(SIGBUS))
 
-            //what the handler on top does with a signal: it hands it on to the one it replaced
-            sdkHandler.invoke(SIGBUS)
+            //the handler on top hands the signal on to the one it replaced, the SDK's
+            handlerUnderTheOneOnTop = sdkHandler
+            raise(SIGBUS)
 
             assertEquals("Fatal Signal: App terminated by SIGBUS", crashReports(second).single().getString("_error").substringBefore('\n'))
             assertEquals(listOf(SIGBUS), signalsKept)
-            assertEquals(emptyList(), signalsKeptOnTop)
+            assertEquals(listOf(SIGBUS), signalsKeptOnTop)
         } finally {
             second.halt()
         }
@@ -351,5 +430,142 @@ class CrashSignalsIosTest {
             first.halt()
             second.halt()
         }
+    }
+
+    /**
+     * A fault inside the SDK's handler has to come to the handler again, which then ends the process. The system holds
+     * a signal back while its handler runs unless the action says otherwise, and runs a held-back fault again without
+     * end.
+     */
+    @Test
+    fun sdksAction_letsItsSignalThroughWhileItsHandlerRuns() = runCountlyTest {
+        val before = handlers()
+        val countly = Countly().init(crashConfig())
+
+        try {
+            val taken = crashSignals.filter { handlerOf(it) != before[it] }
+            assertTrue(SIGSEGV in taken)
+            for (signal in taken) {
+                assertTrue(flagsOf(signal) and SA_NODEFER != 0, "${crashSignalName(signal)} is held back while the SDK's handler runs")
+            }
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /** The action before gets the signal once the SDK's handler has returned, as it would without the SDK, not from inside it. */
+    @Test
+    fun signal_reachesTheActionBefore_afterTheSdksHandlerReturned() = runCountlyTest {
+        setHandler(SIGSEGV, stackCountingHandler)
+        val countly = Countly().init(crashConfig())
+
+        try {
+            raise(SIGSEGV)
+
+            assertEquals(listOf(1), trampolinesSeen)
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /**
+     * The signal of a second thread comes to the SDK's handler after the first thread's signal was recorded and the
+     * actions were put back. It goes to the action that was put back, which may be another crash reporter at work on
+     * the first signal, and does not take that action away.
+     */
+    @Test
+    fun signalThatComesAgain_afterItsActionWasPutBack_leavesThatAction() = runCountlyTest {
+        setHandler(SIGSEGV, keepingSignalHandler)
+        val countly = Countly().init(crashConfig())
+        val sdkHandler = handlerOf(SIGSEGV)!!
+
+        try {
+            raise(SIGSEGV)
+            assertEquals(listOf(SIGSEGV), signalsKept)
+
+            //held back, so that the signal the handler raises waits until the action was looked at
+            changeSignalMask(SIG_BLOCK, SIGSEGV)
+            try {
+                sdkHandler(SIGSEGV)
+
+                assertEquals(keepingSignalHandler, handlerOf(SIGSEGV))
+            } finally {
+                setHandler(SIGSEGV, keepingSignalHandler)
+                changeSignalMask(SIG_UNBLOCK, SIGSEGV)
+            }
+            assertEquals(listOf(SIGSEGV, SIGSEGV), signalsKept)
+            assertEquals(1, crashReports(countly).size)
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /**
+     * A handler put on top after the SDK handed the signal over brings it to the SDK's handler again. The default
+     * action then takes its place and ends the app: left in place, it would send the signal round without end.
+     */
+    @Test
+    fun signalBroughtBackByAHandlerPutOnTopSince_meetsTheDefaultAction() = runCountlyTest {
+        setHandler(SIGSEGV, keepingSignalHandler)
+        val countly = Countly().init(crashConfig())
+        val sdkHandler = handlerOf(SIGSEGV)!!
+
+        try {
+            raise(SIGSEGV)
+            setHandler(SIGSEGV, handlerOnTop)
+
+            //held back, so that the signal the handler raises does not end the test's process
+            changeSignalMask(SIG_BLOCK, SIGSEGV)
+            try {
+                sdkHandler(SIGSEGV)
+
+                assertEquals(SIG_DFL, handlerOf(SIGSEGV))
+            } finally {
+                setHandler(SIGSEGV, keepingSignalHandler)
+                changeSignalMask(SIG_UNBLOCK, SIGSEGV)
+            }
+            assertEquals(listOf(SIGSEGV, SIGSEGV), signalsKept)
+        } finally {
+            countly.halt()
+        }
+    }
+
+    /**
+     * The signal of a second thread waits for the first thread's crash report, but not without end: the first thread
+     * may be waiting for what the second one holds, and the app would hang where it would have ended. After a few
+     * seconds the second thread's signal goes to the action before.
+     */
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun signalOfASecondThread_waitsOnlySoLongForTheFirstThreadsReport() = runCountlyTest {
+        setHandler(SIGSEGV, keepingSignalHandler)
+        val config = crashConfig()
+        config.crashes.setGlobalCrashFilterCallback {
+            crashFilterEntered.value = true
+            while (!crashFilterMayReturn.value) {
+                usleep(10_000u)
+            }
+            false
+        }
+        val countly = Countly().init(config)
+        val firstThread = newSingleThreadContext("first crashing thread")
+        val secondThread = newSingleThreadContext("second crashing thread")
+
+        try {
+            CoroutineScope(firstThread).launch { raise(SIGSEGV) }
+            assertTrue(waitFor(5) { crashFilterEntered.value }, "the first thread's crash is being recorded")
+
+            CoroutineScope(secondThread).launch { raise(SIGSEGV) }
+
+            assertTrue(waitFor(8) { signalsKept.size == 1 }, "the second thread's signal went to the action before while the first thread's report hung")
+        } finally {
+            crashFilterMayReturn.value = true
+            //both threads leave the SDK's handler before the test ends
+            waitFor(8) { signalsKept.size == 2 }
+            firstThread.close()
+            secondThread.close()
+            countly.halt()
+        }
+        assertEquals(listOf(SIGSEGV, SIGSEGV), signalsKept)
     }
 }
