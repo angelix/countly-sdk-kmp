@@ -129,7 +129,7 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
      */
     private fun isScreenInExceptionList(screen: AppScreen?): Boolean {
         val exceptions = autoTrackingActivityExceptions ?: return false
-        return screen != null && screen.name in exceptions
+        return screen != null && exceptions.any { screen.isExcludedBy(it) }
     }
 
     /**
