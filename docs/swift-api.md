@@ -219,6 +219,29 @@ func followRemoteConfig() -> Task<Void, Error> {
 
 [Kotlin additions](kotlin-additions.md) lists the SDK's `suspend` functions and flows.
 
+### Automatic view tracking
+
+With automatic view tracking on, the SDK records a view for each view controller that appears. An exclusion is the
+name of a view or of a class; the name of a Swift class starts with its module:
+
+```swift
+func startCountlyWithAutomaticViews() {
+    let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
+    _ = config.enableAutomaticViewTracking()
+        .setAutomaticViewTrackingExclusions(names: ["Debug menu", "MyApp.OnboardingViewController"])
+    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+}
+```
+
+A view controller names its own view with this function, which has to be visible to Objective-C. Without it the
+view takes the controller's title, or else the name of its class:
+
+```swift
+class CheckoutViewController: UIViewController {
+    @objc func countlyAutoViewTrackingName() -> String { "Checkout" }
+}
+```
+
 ### Push notifications
 
 With the Swift API the app's delegates call the SDK's push code themselves, where an app on the Objective-C framework
