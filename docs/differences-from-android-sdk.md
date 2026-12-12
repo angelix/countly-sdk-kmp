@@ -279,11 +279,11 @@ the Android SDK.
 | Automatic view tracking | Yes | No: `enableAutomaticViewTracking()` logs a warning | No: `enableAutomaticViewTracking()` logs a warning |
 | Orientation | Yes | Yes, the interface's | Not applicable |
 | Remote config and feedback callbacks | On the main thread | On the main thread | Where the SDK calls them: on its background thread, or on the calling thread for a refusal |
-| Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
+| Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions, and the signals that end the app | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
 | What a crash report carries to symbolicate its stack trace | Nothing: the trace names its frames | The binary images of the trace and the app's executable, as the iOS SDK sends them | Nothing: the trace names its frames |
-| Native crashes | The dumps that Countly's `sdk-native` writes, reported at the next init | Not yet | Not applicable |
+| Native crashes | The dumps that Countly's `sdk-native` writes, reported at the next init | The signals that end the app, recorded as they arrive, as the iOS SDK records them | Not applicable |
 | App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
@@ -309,7 +309,5 @@ compile.
 - **Content and journeys**: `contents()`, its `ModuleContent.Content` and `ModuleContent`, the config's `content` settings (`ConfigContent`),
   `ContentCallback`, `ContentStatus`, `ContentUrlHandler`, `setWebviewDisplayOption` with `WebViewDisplayOption`,
   `WebViewPageLoadedListener` and `disableWebView`. The server's content settings are read and ignored.
-- **Signal crashes on iOS.** Kotlin and Objective-C exceptions are reported, and on Android the dumps of native
-  (NDK) crashes.
 - **Automatic view tracking on iOS.**
 - **A Swift API**: iOS apps call the SDK from their shared Kotlin code.

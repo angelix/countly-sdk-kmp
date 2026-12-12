@@ -23,6 +23,9 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
   app's notification service extension that adds a notification's buttons and picture. Tried on an emulator and a
   simulator, not yet with a message sent through a push service: each guide lists what was not verified.
 - Native crashes on Android: the dumps that Countly's `sdk-native` library writes are reported at the next start.
+- Signal crashes on iOS: a signal that ends the app, as a bad memory access sends one, is reported as a fatal crash,
+  as the iOS SDK reports it. Crash reports on iOS carry the binary images of their stack trace, which the server
+  needs to turn its addresses into names.
 
-Not supported yet: widget and star-rating presentation, content and journeys, and signal crashes on iOS.
+Not supported yet: widget and star-rating presentation, and content and journeys.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

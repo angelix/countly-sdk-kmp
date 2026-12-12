@@ -49,6 +49,9 @@ whose picture loading and dialog are in `PushMedia.kt` and `PushDialog.kt`. In `
 port of the iOS SDK's `CountlyPushNotifications`, and `notification-service-ios` holds the Swift counterpart of its
 `CountlyNotificationService`.
 
+Crash reporting on iOS follows the iOS SDK's `CountlyCrashReporter`: its signal handlers are in `CrashSignals.kt`, and
+what its crash reports carry for symbolication is in `CrashSymbolication.kt`. Its PLCrashReporter support is not ported.
+
 ### Partially ported
 
 | File | Left out |

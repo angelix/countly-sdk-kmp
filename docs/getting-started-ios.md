@@ -66,7 +66,16 @@ pinned certificates it can not read, ends the app.
   loaded at and its build UUID (`_binary_images`), and the name, build UUID and architecture of the app's executable
   (`_executable_name`, `_build_uuid`, `_architecture`). The architecture is the one the app is built for, `arm64`,
   where the iOS SDK can name `arm64e` when system libraries are in the trace.
-  Signal crashes (a bad memory access, for example) are not reported yet.
+  The SDK also catches the signals that end an app, as the iOS SDK does: `SIGABRT`, `SIGILL`, `SIGSEGV`, `SIGFPE`,
+  `SIGBUS`, `SIGTRAP`, and `SIGPIPE` unless the app handles it itself. A signal is reported as a fatal crash named
+  after it, `Fatal Signal: App terminated by SIGSEGV`, with the stack of the thread it came to, and is then handed to
+  the action that was in place before the SDK's, so the app ends as it would have. A signal the app ignores stays
+  ignored, and the signal that follows an exception nothing caught is not reported as a second crash. Not reported:
+  a crash while a debugger is attached, which takes the signal first; a stack that ran out, which leaves the handler
+  no room to run; and an app the system ends, for its memory or for not answering. The crash is recorded in the
+  crashing process, as the iOS SDK records it, which can not work in every state a crash leaves a process in: when it
+  does not, the app ends without a report. PLCrashReporter, which the iOS SDK can use in place of its own handlers,
+  is not supported.
 - **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,
   where the official iOS SDK reports the size of the app's window, which differs in landscape and in Split View.

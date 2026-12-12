@@ -1,6 +1,7 @@
 // On iOS, a Kotlin exception nothing caught reaches the Kotlin/Native hook of unhandled exceptions, and an Objective-C
 // exception nothing caught reaches Foundation's handler of uncaught exceptions. Crash reporting puts its handler in both
-// places, each on top of the one in place. The stacks of other threads can not be read.
+// places, each on top of the one in place, and catches the signals that end the app while it has a handler there. The
+// stacks of other threads can not be read.
 @file:OptIn(ExperimentalNativeApi::class, ExperimentalForeignApi::class)
 
 package ly.count.kmp.sdk
@@ -51,6 +52,9 @@ internal actual fun installUncaughtExceptionHandler(onUncaught: (Throwable) -> U
             NSSetUncaughtExceptionHandler(objectiveCHandler)
             objectiveCHandlerInChain = true
         }
+        if (objectiveCHandlers.size == 1) {
+            installCrashSignalActions()
+        }
 
         handler
     }
@@ -66,7 +70,10 @@ internal actual fun crashStackTrace(throwable: Throwable): String =
 
 internal actual fun allThreadsStackTraces(maxThreadCount: Int, maxLinesPerThread: Int): String = ""
 
-/** An Objective-C exception nothing caught, as a crash report carries it: its name and reason, and its call stack. */
+/**
+ * An Objective-C exception nothing caught, as a crash report carries it: its name and reason, and its call stack. A
+ * signal that ends the app is reported as one, named "Fatal Signal", as the iOS SDK reports it.
+ */
 internal class ObjectiveCException(name: String, reason: String?, val callStackSymbols: List<String>) :
     Throwable(if (reason == null) name else "$name: $reason") {
     override val message: String get() = super.message!!
@@ -78,18 +85,28 @@ internal class ObjectiveCException(name: String, reason: String?, val callStackS
  * Foundation handler that was in place before it.
  */
 private fun onUncaughtObjectiveCException(exception: NSException?) {
-    val (handlers, previous) = synchronized(handlersLock) { objectiveCHandlers.toList() to previousObjectiveCHandler }
+    val previous = synchronized(handlersLock) { previousObjectiveCHandler }
     val throwable = ObjectiveCException(
         exception?.name ?: "NSException",
         exception?.reason,
         exception?.callStackSymbols?.map { it.toString() } ?: emptyList(),
     )
 
-    for (handler in handlers.asReversed()) {
-        handler.onObjectiveCException(throwable)
+    val isFirstCrash = beginAutomaticCrashReport()
+    recordWithInstalledHandlers(throwable)
+    if (isFirstCrash) {
+        endAutomaticCrashReport()
     }
 
     previous?.invoke(exception)
+}
+
+/** Calls the action of every installed handler with [crash], the latest installed first. */
+internal fun recordWithInstalledHandlers(crash: ObjectiveCException) {
+    val handlers = synchronized(handlersLock) { objectiveCHandlers.toList() }
+    for (handler in handlers.asReversed()) {
+        handler.onObjectiveCException(crash)
+    }
 }
 
 /**
@@ -106,7 +123,11 @@ private class IosUncaughtExceptionHandler(
 
     /** Calls the action, then the hook before it; with none, ends the process the way Kotlin/Native does. */
     val hook: ReportUnhandledExceptionHook = { throwable ->
+        val isFirstCrash = beginAutomaticCrashReport()
         this.onUncaught?.invoke(throwable)
+        if (isFirstCrash) {
+            endAutomaticCrashReport()
+        }
         if (previousHook != null) {
             previousHook.invoke(throwable)
         } else {
@@ -136,7 +157,8 @@ private class IosUncaughtExceptionHandler(
                 objectiveCHandlerInChain = false
             }
         }
+        val signalActionsRestored = objectiveCHandlers.isNotEmpty() || uninstallCrashSignalActions()
 
-        hookRestored && objectiveCHandlerRestored
+        hookRestored && objectiveCHandlerRestored && signalActionsRestored
     }
 }
