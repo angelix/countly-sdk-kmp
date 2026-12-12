@@ -70,4 +70,21 @@ final class AutomaticViewsTests: SdkTestCase {
         let started = await viewsStarted(upTo: "Settings")
         XCTAssertEqual(started, ["Launch", "Settings"])
     }
+
+    /// With tracking on for no instance the SDK does not touch a controller that appears, so the controller is
+    /// released as the app lets it go.
+    @MainActor
+    func testAfterTrackingStopped_aControllerThatAppearedIsReleasedAsTheAppLetsItGo() {
+        launchApp()
+        countly.halt()
+
+        weak var controller: UIViewController?
+        autoreleasepool {
+            let appearing = UIViewController()
+            controller = appearing
+            appearing.viewDidAppear(false)
+        }
+
+        XCTAssertNil(controller)
+    }
 }
