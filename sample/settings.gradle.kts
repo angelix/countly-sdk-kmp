@@ -1,5 +1,5 @@
 // Gradle settings for the sample app: a build of its own that includes the SDK's build, so the
-// sample's dependency on ly.count.kmp:sdk resolves to the SDK project without publishing it.
+// sample's dependency on io.github.angelix:countly-sdk-kmp resolves to the SDK project without publishing it.
 
 pluginManagement {
     repositories {
@@ -23,8 +23,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "countly-sdk-kmp-sample"
 
-// The SDK's build: Gradle puts its :sdk project in place of ly.count.kmp:sdk.
-includeBuild("..")
+// The SDK's build: its :sdk project stands in for io.github.angelix:countly-sdk-kmp. Gradle finds a project by its
+// name only, and the SDK is published under another, so the substitution is spelled out.
+includeBuild("..") {
+    dependencySubstitution {
+        substitute(module("io.github.angelix:countly-sdk-kmp")).using(project(":sdk"))
+    }
+}
 
 include(":shared")
 include(":desktopApp")

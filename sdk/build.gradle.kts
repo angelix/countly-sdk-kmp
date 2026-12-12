@@ -11,21 +11,48 @@ plugins {
     alias(libs.plugins.kotlinxSerialization)
     alias(libs.plugins.dokka)
     alias(libs.plugins.atomicfu)
-    `maven-publish`
+    alias(libs.plugins.mavenPublish)
 }
 
-// The coordinates the library is published under: ly.count.kmp:sdk, with a variant per target. The version of a build
-// that is not a release ends in -SNAPSHOT.
-group = "ly.count.kmp"
-version = "0.1.0-SNAPSHOT"
+// The SDK's version, which SdkIdentity.kt reports to the server. A build is a snapshot of it, unless the release
+// workflow names it as the release with -PreleaseVersion, which has to be this version.
+val sdkVersion = "0.1.0"
+val releaseVersion = providers.gradleProperty("releaseVersion").orNull
+require(releaseVersion == null || releaseVersion == sdkVersion) {
+    "The release is named $releaseVersion and the SDK's version is $sdkVersion"
+}
 
-publishing {
-    repositories {
-        // A Maven repository in the directory the snapshot workflow serves as the project's site;
-        // ./gradlew :sdk:publishAllPublicationsToSnapshotsRepository fills it.
-        maven {
-            name = "snapshots"
-            url = uri(rootProject.layout.buildDirectory.dir("site/snapshots"))
+// The coordinates the library is published under: io.github.angelix:countly-sdk-kmp, with a variant per target.
+group = "io.github.angelix"
+version = if (releaseVersion == null) "$sdkVersion-SNAPSHOT" else sdkVersion
+
+// Maven Central takes the release, with every file signed, and its snapshot repository takes the snapshots.
+mavenPublishing {
+    publishToMavenCentral()
+    signAllPublications()
+    coordinates(group.toString(), "countly-sdk-kmp", version.toString())
+
+    pom {
+        name.set("Countly SDK for Kotlin Multiplatform")
+        description.set("A Kotlin Multiplatform SDK for Countly: a port of the Countly Android SDK for Android, iOS and the JVM.")
+        url.set("https://github.com/angelix/countly-sdk-kmp")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://github.com/angelix/countly-sdk-kmp/blob/main/LICENSE")
+            }
+        }
+        developers {
+            developer {
+                id.set("angelix")
+                name.set("Angelos Veglektsis")
+                url.set("https://github.com/angelix")
+            }
+        }
+        scm {
+            url.set("https://github.com/angelix/countly-sdk-kmp")
+            connection.set("scm:git:https://github.com/angelix/countly-sdk-kmp.git")
+            developerConnection.set("scm:git:ssh://git@github.com/angelix/countly-sdk-kmp.git")
         }
     }
 }
@@ -138,6 +165,8 @@ kotlin {
 }
 
 tasks.named<Test>("jvmTest") {
+    // PublishedVersionTest holds the version the SDK reports against this one.
+    systemProperty("countly.sdkVersion", sdkVersion)
     // DocumentationSnippetsTest reads the documentation and the sample files of every test source set, so a change to
     // them runs the JVM tests again instead of reusing their last result.
     inputs.files(

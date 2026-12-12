@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <ly.count.kmp:sdk>
+// Library unique name: <io.github.angelix:sdk>
 final enum class ly.count.kmp.sdk.messaging/CountlyPushTestMode : kotlin/Enum<ly.count.kmp.sdk.messaging/CountlyPushTestMode> { // ly.count.kmp.sdk.messaging/CountlyPushTestMode|null[0]
     enum entry Development // ly.count.kmp.sdk.messaging/CountlyPushTestMode.Development|null[0]
     enum entry TestFlightOrAdHoc // ly.count.kmp.sdk.messaging/CountlyPushTestMode.TestFlightOrAdHoc|null[0]

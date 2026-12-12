@@ -1,16 +1,18 @@
 # Publishes a snapshot of the SDK on every commit to main: runs the tests of the Swift file for iOS notification
-# service extensions and the SDK's checks, publishes the artifacts of every target into a Maven repository in
-# build/site/snapshots, and deploys build/site as the project's GitHub Pages site.
-# Apps read the repository from https://angelix.github.io/countly-sdk-kmp/snapshots.
+# service extensions and the SDK's checks, then publishes the artifacts of every target to Maven Central's snapshot
+# repository as io.github.angelix:countly-sdk-kmp, in the version the build names.
+# Apps read the repository from https://central.sonatype.com/repository/maven-snapshots/.
+# The repository's secrets MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD hold a user token of the Central Portal,
+# whose namespace io.github.angelix has snapshots enabled.
 name: Publish snapshot
 
 on:
   push:
     branches: [main]
 
-# One deployment at a time: a run that is deploying finishes before the next one starts.
+# One publication at a time: a run that is publishing finishes before the next one starts.
 concurrency:
-  group: pages
+  group: maven-snapshot
   cancel-in-progress: false
 
 jobs:
@@ -20,12 +22,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      # To deploy to Pages, and to prove that the deployment comes from this workflow.
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -38,13 +34,11 @@ jobs:
       - name: Test the notification service file
         run: swift test --package-path notification-service-ios
 
-      - name: Check the SDK and publish it to the site directory
-        run: ./gradlew :sdk:check :sdk:publishAllPublicationsToSnapshotsRepository
+      - name: Check the SDK
+        run: ./gradlew :sdk:check
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: build/site
-
-      - name: Deploy the site
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Publish the snapshot to Maven Central's snapshot repository
+        run: ./gradlew :sdk:publishToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

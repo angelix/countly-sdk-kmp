@@ -46,13 +46,13 @@ and [iOS](docs/push-notifications-ios.md#not-verified-on-a-device) list what was
 
 ## Installation
 
-Every commit to `main` publishes a snapshot of the SDK to a Maven repository on the project's site. Add that
-repository to your project's `settings.gradle.kts`:
+Every commit to `main` publishes a snapshot of the SDK to Maven Central's snapshot repository. Add that repository
+to your project's `settings.gradle.kts`:
 
 ```kts
 dependencyResolutionManagement {
     repositories {
-        maven("https://angelix.github.io/countly-sdk-kmp/snapshots")
+        maven("https://central.sonatype.com/repository/maven-snapshots/")
     }
 }
 ```
@@ -63,14 +63,17 @@ Then add the dependency to your shared module's `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("ly.count.kmp:sdk:0.1.0-SNAPSHOT")
+            implementation("io.github.angelix:countly-sdk-kmp:0.1.0-SNAPSHOT")
         }
     }
 }
 ```
 
-The repository holds the snapshot of the last commit only. Gradle looks for a newer snapshot once a day; run a build
-with `--refresh-dependencies` to make it look at once.
+The repository keeps a snapshot for 90 days. Gradle looks for a newer snapshot once a day; run a build with
+`--refresh-dependencies` to make it look at once.
+
+A release goes to Maven Central itself, under the same coordinates without `-SNAPSHOT`, and needs no repository
+beside `mavenCentral()`.
 
 To use a build of your own instead, run `./gradlew :sdk:publishToMavenLocal` in a clone of this repository and add
 `mavenLocal()` to your project's repositories.
@@ -294,6 +297,7 @@ this repository.
 - [Differences from the Android SDK](docs/differences-from-android-sdk.md)
 - The API reference: `./gradlew :sdk:dokkaGenerate` writes it to `sdk/build/dokka/html`
 - [Changelog](CHANGELOG.md)
+- [Releasing](RELEASING.md): how a snapshot and a release are published
 - [Upstream sources](UPSTREAM.md): the upstream releases this SDK follows, and which of their files it ports
 
 ## License

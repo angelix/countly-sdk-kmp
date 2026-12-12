@@ -19,7 +19,7 @@ firebase-messaging = "26.0.2"
 google-services = "4.6.0"
 
 [libraries]
-countly-sdk = { module = "ly.count.kmp:sdk", version.ref = "countly-sdk" }
+countly-sdk = { module = "io.github.angelix:countly-sdk-kmp", version.ref = "countly-sdk" }
 countly-sdk-native = { module = "ly.count.android:sdk-native", version.ref = "countly-sdk-native" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
