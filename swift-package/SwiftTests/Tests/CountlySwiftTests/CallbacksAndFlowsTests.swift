@@ -30,6 +30,28 @@ final class CallbacksAndFlowsTests: SdkTestCase {
         XCTAssertNotNil(result.error)
     }
 
+    /// The listener answers every request with {"result":"Success"}, which a download stores as the value of "result".
+    func testRemoteConfigValue_comesBackAsASwiftString() async throws {
+        let remoteConfig = startSdk().remoteConfig()
+
+        _ = try await remoteConfig.downloadAllKeys()
+
+        XCTAssertEqual(remoteConfig.getValue(key: "result").value as? String, "Success")
+    }
+
+    /// An array of the SDK comes to Swift as Kotlin's `Array`, which is read by its size and by index.
+    func testVariantsOfAKey_comeAsAKotlinArray() async throws {
+        listener.answer(requestsContaining: "method=ab_fetch_variants", with: #"{"button":[{"name":"blue"},{"name":"green"}]}"#)
+        let remoteConfig = startSdk().remoteConfig()
+
+        _ = try await remoteConfig.testingDownloadVariantInformation()
+
+        let variants = remoteConfig.testingGetVariantsForKey(key: "button")
+        XCTAssertEqual(variants?.size, 2)
+        XCTAssertEqual(variants?[1] as? String, "green")
+        XCTAssertEqual(remoteConfig.testingGetAllVariants()["button"]?.size, 2)
+    }
+
     func testRemoteConfigDownload_callback_reportsTheFailureOfAnUnreachableServer() async {
         let countly = startSdk()
         listener.stop()
@@ -69,6 +91,21 @@ final class CallbacksAndFlowsTests: SdkTestCase {
         XCTAssertTrue(started)
         XCTAssertTrue(halted)
         await fulfillment(of: [ended], timeout: 5)
+    }
+
+    /// What the SDK's state flows hold comes to Swift as Swift values and as the SDK's own types.
+    func testStateFlows_giveWhatTheyHoldToSwift() async throws {
+        let countly = startSdk { config in
+            _ = config.setRequiresConsent(shouldRequireConsent: true).setConsentEnabled(featureNames: ["events", "remote-config"])
+        }
+
+        _ = try await countly.remoteConfig().downloadAllKeys()
+
+        XCTAssertEqual(countly.consent().state.value["events"], true)
+        XCTAssertEqual(countly.consent().state.value["views"], false)
+        XCTAssertEqual(countly.deviceId().state.value.id, deviceId)
+        XCTAssertEqual(countly.remoteConfig().cachedValues.value["result"]?.value as? String, "Success")
+        XCTAssertFalse(countly.sessions().isRunning.value)
     }
 
     /// Nothing is replayed to a late collector, so events are recorded until a line that names one is collected.

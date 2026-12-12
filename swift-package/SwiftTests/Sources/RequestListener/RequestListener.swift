@@ -10,6 +10,10 @@ public final class RequestListener: @unchecked Sendable {
     /// The parameters of each request received, decoded; read and written on `queue`.
     private var received: [String] = []
 
+    /// The answers of the requests that are not answered with `{"result":"Success"}`, each with the text that
+    /// its requests contain; read and written on `queue`.
+    private var answers: [(part: String, body: String)] = []
+
     /// The connections that are open; read and written on `queue`.
     private var open: [ObjectIdentifier: NWConnection] = [:]
 
@@ -44,6 +48,11 @@ public final class RequestListener: @unchecked Sendable {
         }
     }
 
+    /// Makes `body` the answer to every request that contains `part`.
+    public func answer(requestsContaining part: String, with body: String) {
+        queue.sync { answers.append((part, body)) }
+    }
+
     /// Stops listening; requests made afterwards find no server. A request on its way is cut off, so the SDK hears
     /// at once that it failed and does not wait out its time limit.
     public func stop() {
@@ -70,7 +79,7 @@ public final class RequestListener: @unchecked Sendable {
             if let data { buffer.append(data) }
             if let request = Self.completeRequest(in: buffer) {
                 self.received.append(request)
-                self.answer(connection)
+                self.answer(connection, to: request)
             } else if isComplete || error != nil {
                 self.close(connection)
             } else {
@@ -97,8 +106,8 @@ public final class RequestListener: @unchecked Sendable {
         return parameters.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? parameters
     }
 
-    private func answer(_ connection: NWConnection) {
-        let body = #"{"result":"Success"}"#
+    private func answer(_ connection: NWConnection, to request: String) {
+        let body = answers.first { request.contains($0.part) }?.body ?? #"{"result":"Success"}"#
         let response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
         connection.send(content: Data(response.utf8), completion: .contentProcessed { [weak self] _ in
             connection.cancel()
