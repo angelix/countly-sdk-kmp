@@ -8,6 +8,7 @@ package ly.count.kmp.sdk
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.launch
+import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 
@@ -113,12 +114,21 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         return UtilsInternalLimits.applyInternalLimitsToStackTraces(stackTrace, limits.maxStackTraceLineLength!!, "[ModuleCrash] prepareStackTrace", L)
     }
 
-    /** Queues the crash report of [crashData]; a fatal crash is written to storage at once. */
+    /**
+     * Queues the crash report of [crashData]; a fatal crash is written to storage at once. Unless [isNativeCrash], the
+     * report also carries what the platform gives the server to turn the stack trace's addresses into names.
+     */
     internal fun sendCrashReportToQueue(crashData: CrashData, isNativeCrash: Boolean) {
         L.d("[ModuleCrash] sendCrashReportToQueue")
 
-        val crashDataString = deviceInfo.getCrashDataJSON(crashData, isNativeCrash).toString()
-        requestQueueProvider.sendCrashReport(crashDataString, !crashData.getFatal())
+        val crashReport = deviceInfo.getCrashDataJSON(crashData, isNativeCrash)
+        if (!isNativeCrash) {
+            //put in the report and not among the crash's metrics, which are the crash filter's to change
+            for ((key, value) in crashSymbolicationFields(crashData.getStackTrace())) {
+                crashReport.put(key, JSONObject.wrap(value))
+            }
+        }
+        requestQueueProvider.sendCrashReport(crashReport.toString(), !crashData.getFatal())
     }
 
     /**

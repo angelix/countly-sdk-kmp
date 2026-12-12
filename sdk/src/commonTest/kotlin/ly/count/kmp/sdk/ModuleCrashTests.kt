@@ -1364,6 +1364,12 @@ class ModuleCrashTests {
                 assertEquals(breadcrumbs, crash.getString("_logs"))
             }
 
+            //what the platform adds for the server to turn the stack trace's addresses into names
+            for (field in crashSymbolicationFields("").keys) {
+                paramCount++
+                assertTrue(crash.has(field), "the field [$field]")
+            }
+
             assertEquals(paramCount, crash.length(), "the crash: $crash")
         }
 

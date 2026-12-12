@@ -61,6 +61,11 @@ pinned certificates it can not read, ends the app.
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.
   Its lines are sent whole, as the iOS SDK sends them, unless `setMaxStackTraceLineLength` or the server sets a length.
+  A report also carries what the server needs to turn the trace's addresses into names once the app's symbol files
+  (dSYM) are uploaded, as the iOS SDK sends it: the binary images the addresses are in, each with the address it is
+  loaded at and its build UUID (`_binary_images`), and the name, build UUID and architecture of the app's executable
+  (`_executable_name`, `_build_uuid`, `_architecture`). The architecture is the one the app is built for, `arm64`,
+  where the iOS SDK can name `arm64e` when system libraries are in the trace.
   Signal crashes (a bad memory access, for example) are not reported yet.
 - **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,

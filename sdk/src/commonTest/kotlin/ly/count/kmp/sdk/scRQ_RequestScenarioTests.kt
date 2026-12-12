@@ -182,7 +182,13 @@ class scRQ_RequestScenarioTests {
             return result
         }
         if (name == "crash" && value is JSONObject) {
-            return masked(value, MASKED_CRASH_FIELDS)
+            val crash = masked(value, MASKED_CRASH_FIELDS)
+            //the record is the Android SDK's, whose crash reports carry nothing for the server to turn addresses into
+            //names; what a platform adds for that is left out here and has its own tests
+            for (field in crashSymbolicationFields("").keys) {
+                crash.put(field, null)
+            }
+            return crash
         }
         return value
     }
