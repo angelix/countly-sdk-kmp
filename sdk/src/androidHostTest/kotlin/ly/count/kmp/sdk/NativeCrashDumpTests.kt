@@ -159,6 +159,70 @@ class NativeCrashDumpTests {
         default.halt()
     }
 
+    /**
+     * A dump's report is one text that is copied several times on its way into the request queue: a dump too large
+     * would take the memory the app needs to start.
+     */
+    @Test
+    fun dumpOverTheSizeLimit_isRemovedAndNotReported() = runCountlyTest {
+        writeDump("dumpLarge.dmp", "c".repeat(3 * 1024 * 1024 + 1))
+        writeDump("dumpSmall.dmp", "small")
+
+        val countly = Countly().init(config())
+
+        assertEquals(listOf(dumpText("small")), crashReports(countly).map { it.getString("_error") })
+        assertEquals(emptyList(), dumpFolder.listFiles().orEmpty().toList())
+        countly.halt()
+    }
+
+    @Test
+    fun dumpOfTheSizeLimit_isReported() = runCountlyTest {
+        val content = "c".repeat(3 * 1024 * 1024)
+        writeDump("dumpLarge.dmp", content)
+
+        val countly = Countly().init(config())
+
+        assertEquals(listOf(dumpText(content)), crashReports(countly).map { it.getString("_error") })
+        countly.halt()
+    }
+
+    /**
+     * An app that crashes at each start leaves a dump each time and sends nothing. The request queue is read and
+     * written whole, so the dumps would fill it until the app has no memory left to start with: a dump joins the queue
+     * only while little waits in it.
+     */
+    @Test
+    fun dumpThatFindsMuchWaitingInTheQueue_isRemovedAndNotReported() = runCountlyTest {
+        val first = "d".repeat(800 * 1024)
+        writeDump("dump1.dmp", first)
+        writeDump("dump2.dmp", "e".repeat(800 * 1024))
+        writeDump("dump3.dmp", "dump3")
+
+        val countly = Countly().init(config())
+
+        assertEquals(listOf(dumpText(first)), crashReports(countly).map { it.getString("_error") })
+        assertEquals(emptyList(), dumpFolder.listFiles().orEmpty().toList())
+        countly.halt()
+    }
+
+    /** A report that fails to be made must not fail again at every start, so the dump is off the disk before it. */
+    @Test
+    fun dump_isOffTheDiskBeforeItsReportIsMade() = runCountlyTest {
+        val dump = writeDump("dump1.dmp", "dump1")
+        var onDiskAtTheReport: Boolean? = null
+        val config = config()
+        config.crashes.setGlobalCrashFilterCallback {
+            onDiskAtTheReport = dump.exists()
+            false
+        }
+
+        val countly = Countly().init(config)
+
+        assertEquals(false, onDiskAtTheReport)
+        assertEquals(listOf(dumpText("dump1")), crashReports(countly).map { it.getString("_error") })
+        countly.halt()
+    }
+
     @Test
     fun dumpThatCanNotBeRead_isRemovedAndCounted() = runCountlyTest {
         val unreadable = File(dumpFolder, "unreadable.dmp")

@@ -17,6 +17,8 @@ internal actual fun nativeCrashDumps(context: PlatformContext?): List<NativeCras
 private class NativeCrashDumpFile(private val file: File) : NativeCrashDump {
     override val name: String get() = file.name
 
+    override val size: Long get() = file.length()
+
     override fun readBytes(): ByteArray = file.readBytes()
 
     override fun delete() {

@@ -136,6 +136,11 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
 - **The dumps of native crashes.** They are reported in the order of their file names, and a named instance warns
   that it leaves them only when there are some. The Android SDK reports them in the order the file system lists
   them, and a named instance warns at every init.
+- **Native crashes at every start.** A dump of more than 3 MB is removed unreported, and so is a dump that finds more
+  than about 1 MB waiting in the request queue; each dump is removed before its report is made. The Android SDK
+  queues every dump, whatever its size and however many wait. An app that crashes natively at each start sends
+  nothing, so each start adds a dump to the queue, which is read and written whole, until the app runs out of memory
+  in `init`, at every start from then on.
 - **Remote config downloads given empty key arrays.** They replace the stored values, as a download of every value
   does. The Android SDK keeps the stored values the answer no longer has, while telling the callback the update was
   full.

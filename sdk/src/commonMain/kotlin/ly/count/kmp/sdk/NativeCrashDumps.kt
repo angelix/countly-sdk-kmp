@@ -8,6 +8,9 @@ internal interface NativeCrashDump {
     /** The name of the dump's file. */
     val name: String
 
+    /** The size of the dump's file in bytes. */
+    val size: Long
+
     /** The dump's bytes. Throws when the file can not be read. */
     fun readBytes(): ByteArray
 

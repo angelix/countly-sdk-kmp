@@ -12,6 +12,19 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 
+/**
+ * The largest dump of a native crash that is reported. A dump's report is one text that is copied several times on its
+ * way into the request queue, which is stored whole: a larger dump would take the memory the app needs to start.
+ */
+private const val MAX_NATIVE_CRASH_DUMP_BYTES = 3 * 1024 * 1024
+
+/**
+ * How many characters may wait in the request queue for the dump of a native crash still to join it. An app that
+ * crashes at each start leaves a dump each time and sends nothing, and the queue is read and written whole: its dumps
+ * would fill it until the app has no memory left to start with.
+ */
+private const val NATIVE_CRASH_REQUEST_QUEUE_ROOM = 1024 * 1024
+
 /** The crash reporting module of an SDK instance; the app reaches it through [Crashes]. */
 public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
     //crash filtering
@@ -155,33 +168,54 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         L.d("[ModuleCrash] Found [${dumps.size}] native crash dumps")
 
         for (dump in dumps) {
-            //record crash
-            recordNativeException(dump)
+            val bytes = readNativeCrashDump(dump)
 
             //Always drop the dump, including when consent is missing: keeping it would need a cache with its own
             //retention policy, and a dump is the raw memory of the process, which is not left on the device waiting
-            //for a consent that may never come.
+            //for a consent that may never come. It is dropped before its report is made, so a report that fails to
+            //be made does not fail again at every start.
             dump.delete()
+
+            //record crash
+            if (bytes != null) {
+                recordNativeException(bytes)
+            }
         }
     }
 
-    private fun recordNativeException(dump: NativeCrashDump) {
+    /**
+     * The bytes of [dump] when it is to be reported. Null without consent, for a dump too large to report, when too
+     * much waits in the request queue for a dump to join it, and when the dump can not be read.
+     */
+    private fun readNativeCrashDump(dump: NativeCrashDump): ByteArray? {
         L.d("[ModuleCrash] Recording native crash dump: [${dump.name}]")
 
         //check for consent
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.crashes)) {
-            return
+            return null
+        }
+
+        if (dump.size > MAX_NATIVE_CRASH_DUMP_BYTES) {
+            L.w("[ModuleCrash] Dropping the native crash dump [${dump.name}]: its [${dump.size}] bytes are more than the [$MAX_NATIVE_CRASH_DUMP_BYTES] a report carries")
+            return null
+        }
+
+        if (storageProvider.getRequestQueueRaw().length > NATIVE_CRASH_REQUEST_QUEUE_ROOM) {
+            L.w("[ModuleCrash] Dropping the native crash dump [${dump.name}]: too much waits in the request queue for a dump to join it")
+            return null
         }
 
         //read bytes
-        val bytes = try {
+        return try {
             dump.readBytes()
         } catch (e: Exception) {
             L.w("[ModuleCrash] Failed to read dump file bytes, [$e]")
             healthTracker.recordLogCode("w504")
-            return
+            null
         }
+    }
 
+    private fun recordNativeException(bytes: ByteArray) {
         //convert to base64
         val dumpString = Base64.Default.encode(bytes)
 
