@@ -19,10 +19,19 @@ target: it would hold two Kotlin runtimes.
 
 ## An app without Kotlin code
 
-The module `swift-package` of this repository builds the SDK as a Swift package. In a clone of the repository, on a Mac
-with Xcode, run `./gradlew :swift-package:exportReleaseSwiftPackage`. It writes the package to
-`swift-package/SwiftPackage/Release`. In Xcode choose File > Add Package Dependencies > Add Local, select that
-directory, and add the product `CountlySDKLibrary` to the app's target.
+Every commit to `main` publishes the SDK as a Swift package, on the branch `swift-package` of this repository. In
+Xcode choose File > Add Package Dependencies, enter `https://github.com/angelix/countly-sdk-kmp`, choose the branch
+`swift-package` as the dependency rule, and add the product `CountlySDKLibrary` to the app's target. A package manifest
+names it as `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`.
+
+The branch holds the package of the last commit only, as one commit that each publication replaces. Xcode keeps the
+commit an app was resolved to in `Package.resolved`. Once that package was replaced, a fresh checkout of the app may
+not find it: File > Packages > Update to Latest Package Versions moves the app to the package the branch holds.
+
+To use a build of your own instead, run `./gradlew :swift-package:exportReleaseSwiftPackage` in a clone of this
+repository, on a Mac with Xcode. It writes the package to `swift-package/SwiftPackage/Release`. In Xcode choose File >
+Add Package Dependencies > Add Local, select that directory, and add the product `CountlySDKLibrary` to the app's
+target.
 
 `./gradlew :swift-package:exportDebugSwiftPackage` writes a package with the debug binary to
 `swift-package/SwiftPackage/Debug`. The directory the app added decides which binary it gets, not Xcode's build
@@ -30,7 +39,7 @@ configuration.
 
 The package holds the generated Swift sources and a static library with the SDK, the libraries it uses and the Kotlin
 runtime, once for devices and once for simulators on Apple silicon. The release package is 41 MB, 20 MB for each
-library, and the debug package 155 MB. It is not published anywhere: an app adds it by its path.
+library, and the debug package 155 MB. The published package is the release one.
 
 The app starts the SDK when it launches:
 
@@ -303,11 +312,16 @@ The first three hold for Kotlin 2.5.0, the version the SDK is built with.
 ## The Swift tests
 
 `swift-package/SwiftTests` is a Swift package of tests that call the generated API on a simulator, with a local HTTP
-listener for the server. They are not part of `./gradlew check`. To run them, build the debug package with
-`./gradlew :swift-package:exportDebugSwiftPackage`, then run `xcodebuild test -scheme CountlySwiftTests` in
-`swift-package/SwiftTests` with the `-destination` of a simulator. The Swift code of this guide is built with them, from
+listener for the server. They are not part of `./gradlew check`. To run them, run
+`swift-package/run-swift-tests.sh`: it builds the debug package with
+`./gradlew :swift-package:exportDebugSwiftPackage`, then runs `xcodebuild test -scheme CountlySwiftTests` in
+`swift-package/SwiftTests`, on the simulator whose identifier it is given or else on the first iPhone of the newest
+iOS the Mac has a simulator for. The Swift code of this guide is built with them, from
 `swift-package/SwiftTests/Sources/GuideSamples`. The package was run on simulators only, not on a device.
 
 `./gradlew :swift-package:check` builds the debug package and compares its Swift API with the SDK's ABI dump,
 `sdk/api/sdk.klib.api`. It fails when a function of the SDK is not in the Swift API, apart from the forms that take
 an `Array`, and when Swift export marked something as unavailable.
+
+On every commit to `main`, the workflow `.github/workflows/publish-swift-package.yml` runs that check and the Swift
+tests, and publishes the release package only when both pass.

@@ -3,6 +3,8 @@
 // libraries in the SDK's API are exported only as far as that API uses them.
 // ./gradlew :swift-package:exportReleaseSwiftPackage writes the package to SwiftPackage/Release.
 // ./gradlew :swift-package:check exports the debug package and checks that its Swift API holds the SDK's functions.
+// run-swift-tests.sh runs the Swift tests of SwiftTests against the debug package, and publish-package-branch.sh
+// publishes the release package as a branch of a git repository.
 
 import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 
