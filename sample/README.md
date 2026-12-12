@@ -174,6 +174,12 @@ at once. The values it is given replace what Setup holds.
 | `--app-key KEY`     | Sets the app key                           |
 | `--autorun`         | Starts the SDK, then runs every action     |
 | `--native-crash`    | Starts the SDK, then crashes natively      |
+| `--view-tour`       | iOS: automatic views and a tour of screens |
+
+With `--view-tour` the iOS app starts the SDK with automatic view tracking and shows screens of its own one after
+the other: one presented over the sample's screen, one pushed onto it, a page sheet over that, and the way back.
+The SDK records each as a view under its title, and the sample's own screen under the name of its view controller's
+class.
 
 ```shell
 # Desktop

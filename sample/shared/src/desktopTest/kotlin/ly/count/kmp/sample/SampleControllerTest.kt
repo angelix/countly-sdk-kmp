@@ -178,6 +178,17 @@ class SampleControllerTest {
         assertTrue(lastNote(controller).contains("no native crash"), lastNote(controller))
     }
 
+    /** The tour of screens is the iOS app's own; the launch starts the SDK for it. */
+    @Test
+    fun launch_withAViewTour_startsTheSdk() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings()).apply { save(settings) }
+
+        controller.launch(LaunchOptions(serverUrl = null, appKey = null, autorun = false, nativeCrash = false, viewTour = true), store)
+
+        assertTrue(controller.running.value)
+    }
+
     @Test
     fun crashNatively_onTheDesktop_saysThatThereIsNone() = runTest(UnconfinedTestDispatcher()) {
         val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
