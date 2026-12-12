@@ -1,7 +1,7 @@
 // The sample's Android activity: it shows the shared screen, asks for local network access on Android 17
 // and later (the sample's server is usually on the local network), and on a fresh launch applies the launch
-// options carried as intent extras ("server", "appKey", "autorun"), as the desktop and iOS apps do with
-// their arguments.
+// options carried as intent extras ("server", "appKey", "autorun", "nativeCrash"), as the desktop and iOS apps do
+// with their arguments.
 package ly.count.kmp.sample.android
 
 import android.Manifest
@@ -29,7 +29,13 @@ class MainActivity : ComponentActivity() {
                 serverUrl = intent.getStringExtra("server"),
                 appKey = intent.getStringExtra("appKey"),
                 autorun = intent.getBooleanExtra("autorun", false),
+                nativeCrash = intent.getBooleanExtra("nativeCrash", false),
             )
+            //the system starts a crashed activity again with the intent it had, whose crash would then repeat
+            //without end; a finishing activity is not started again
+            if (options.nativeCrash) {
+                finishAndRemoveTask()
+            }
             app.controller.launch(options, app.store)
         }
         setContent { SampleApp(app.controller, app.store) }

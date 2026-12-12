@@ -86,6 +86,9 @@ private fun CrashesSection(controller: SampleController) = Section("Crashes") {
         OutlinedButton(onClick = { controller.addBreadcrumb(breadcrumb) }) { Text("Leave breadcrumb") }
         Button(onClick = controller::recordHandledException) { Text("Record handled exception") }
         DangerButton("Crash the app") { controller.crash() }
+        if (nativeCrash != null) {
+            DangerButton("Crash natively") { controller.crashNatively() }
+        }
     }
 }
 

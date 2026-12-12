@@ -45,6 +45,16 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
+- **The dumps of native crashes.** They are reported oldest first, and a named instance warns that it leaves them
+  only when there are some. The Android SDK reports them in the order the file system lists them, and a named
+  instance warns at every init.
+- **Limits on the dumps of native crashes.** A dump of more than 3 MB is removed unreported. A dump that finds more
+  than about 1 MB waiting in the request queue is not reported at that start: the newest such dump stays on the disk
+  for a later start, and the others are removed. Each dump that is reported is removed before its report is made.
+  The Android SDK queues every dump, whatever its size and however many wait. An app that crashes natively at each
+  start sends nothing, so each start adds a dump to the queue, which this SDK reads and writes whole: without the
+  limits a sample app ran out of memory in `init` that way, at every start from then on. Whether the Android SDK
+  ends the same way was not tried.
 
 ## Bugs of the Android SDK
 
@@ -276,9 +286,11 @@ the Android SDK.
 | Automatic view tracking | Yes | No: `enableAutomaticViewTracking()` logs a warning | No: `enableAutomaticViewTracking()` logs a warning |
 | Orientation | Yes | Yes, the interface's | Not applicable |
 | Remote config and feedback callbacks | On the main thread | On the main thread | Where the SDK calls them: on its background thread, or on the calling thread for a refusal |
-| Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions | The default uncaught exception handler |
+| Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions, and the signals that end the app | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
+| What a crash report carries to symbolicate its stack trace | Nothing: the trace names its frames | The binary images of the trace and the app's executable, as the iOS SDK sends them | Nothing: the trace names its frames |
+| Native crashes | The dumps that Countly's `sdk-native` writes, reported at the next init | The signals that end the app, recorded as they arrive, as the iOS SDK records them | Not applicable |
 | App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |
 | Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
@@ -304,7 +316,5 @@ compile.
 - **Content and journeys**: `contents()`, its `ModuleContent.Content` and `ModuleContent`, the config's `content` settings (`ConfigContent`),
   `ContentCallback`, `ContentStatus`, `ContentUrlHandler`, `setWebviewDisplayOption` with `WebViewDisplayOption`,
   `WebViewPageLoadedListener` and `disableWebView`. The server's content settings are read and ignored.
-- **Native crashes**: NDK crashes on Android and signal crashes on iOS. Kotlin, Java and Objective-C exceptions are
-  reported.
 - **Automatic view tracking on iOS.**
 - **A Swift API**: iOS apps call the SDK from their shared Kotlin code.

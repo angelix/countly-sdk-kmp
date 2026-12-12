@@ -90,8 +90,9 @@ class SampleController(
     }
 
     /**
-     * Applies [options] from the app's launch: the server and app key they carry replace the saved ones, and with
-     * autorun the SDK starts and runs every action.
+     * Applies [options] from the app's launch: the server and app key they carry replace the saved ones, with
+     * autorun the SDK starts and runs every action, and with a native crash the SDK starts, unless it runs already,
+     * and the app ends with that crash.
      */
     fun launch(options: LaunchOptions, store: SettingsStore) {
         val saved = store.load()
@@ -100,6 +101,12 @@ class SampleController(
         if (options.autorun) {
             start(settings)
             runEveryAction()
+        }
+        if (options.nativeCrash) {
+            if (!countly.isInitialized()) {
+                start(settings)
+            }
+            crashNatively()
         }
     }
 
@@ -163,6 +170,20 @@ class SampleController(
 
     /** Throws an exception nothing catches, so the SDK reports a crash and the app ends. */
     fun crash(): Nothing = throw IllegalStateException("An unhandled crash from the sample")
+
+    /**
+     * Ends the app with a crash in native code, where the sample has such code: a signal on iOS, which the SDK
+     * reports as it arrives, and a crash in Countly's native library on Android, whose dump the SDK reports at its
+     * next start.
+     */
+    fun crashNatively() {
+        val crash = nativeCrash
+        if (crash == null) {
+            note("This platform has no native crash to end the sample with.")
+            return
+        }
+        crash()
+    }
 
     fun saveUserProfile(name: String, email: String, custom: String) = act("Saved the user profile.") {
         val properties = buildMap {

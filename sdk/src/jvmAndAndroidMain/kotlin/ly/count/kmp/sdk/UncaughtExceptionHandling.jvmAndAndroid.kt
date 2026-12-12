@@ -23,6 +23,8 @@ internal actual val maxStackTraceLineLengthDefault: Int = 200
 
 internal actual fun crashStackTrace(throwable: Throwable): String = throwable.stackTraceToString()
 
+internal actual fun crashSymbolicationFields(stackTrace: String): Map<String, Any> = emptyMap()
+
 internal actual fun allThreadsStackTraces(maxThreadCount: Int, maxLinesPerThread: Int): String {
     val text = StringBuilder()
     var threadCount = 0

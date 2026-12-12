@@ -1,5 +1,6 @@
 // The platform's handling of uncaught exceptions, as crash reporting uses it: putting a handler in the process's chain
-// of handlers and taking it out again, and reading the stack traces a crash report carries.
+// of handlers and taking it out again, reading the stack traces a crash report carries, and what a report carries for
+// the server to turn a trace's addresses into names.
 package ly.count.kmp.sdk
 
 /** A handler of uncaught exceptions that [installUncaughtExceptionHandler] put in place. */
@@ -33,3 +34,10 @@ internal expect val maxStackTraceLineLengthDefault: Int
  * after an empty line and a line naming the thread. Empty where the platform can not read the other threads' stacks.
  */
 internal expect fun allThreadsStackTraces(maxThreadCount: Int, maxLinesPerThread: Int): String
+
+/**
+ * What a crash report whose stack trace is [stackTrace] carries for the server to turn the trace's addresses into
+ * names. On iOS, as the iOS SDK sends them: the binary images the addresses are in, and the app's executable and
+ * architecture. Nothing on the JVM and Android, whose stack traces name their frames.
+ */
+internal expect fun crashSymbolicationFields(stackTrace: String): Map<String, Any>

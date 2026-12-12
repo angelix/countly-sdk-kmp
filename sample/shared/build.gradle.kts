@@ -49,6 +49,8 @@ kotlin {
         androidMain.dependencies {
             // The push section asks for the notification permission and shows a dialog over the activity.
             implementation(libs.androidx.activity.compose)
+            // The crashes section ends the app with the test crash of Countly's native library.
+            implementation(libs.countly.sdk.native)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlinx.coroutines.test)

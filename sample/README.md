@@ -19,13 +19,15 @@ Docker. The sample builds the SDK from this repository, so a change to the SDK s
   to the console. **Start** initialises the SDK with them, **Stop** stops it and keeps its stored data, and **Halt and
   erase** stops it and erases what it stored, the device ID included. **Run every action** begins a session if none
   runs, then records an example of each feature below and sends what is queued.
-- One section per feature: sessions, events and timed events, views, crashes (breadcrumbs, a handled exception, and
-  **Crash the app**), the user profile, consent, push notifications (on Android and iOS), remote config, the device
-  ID, performance traces, location, and the request queue. Each field starts with an example value.
+- One section per feature: sessions, events and timed events, views, crashes (breadcrumbs, a handled exception,
+  **Crash the app**, and on Android and iOS **Crash natively**), the user profile, consent, push notifications (on
+  Android and iOS), remote config, the device ID, performance traces, location, and the request queue. Each field
+  starts with an example value.
 - **Activity**: the SDK's log, newest first, with the sample's own notes marked `[Sample]`.
 
 The sample sends each event as soon as it is recorded, so it reaches the server without waiting for a queue to fill.
-It turns on crash reporting and app start time tracking.
+It turns on crash reporting and app start time tracking. The Android app also starts Countly's `sdk-native` library,
+which catches native crashes.
 
 ## The local server
 
@@ -171,13 +173,14 @@ at once. The values it is given replace what Setup holds.
 | `--server URL`      | Sets the server URL                        |
 | `--app-key KEY`     | Sets the app key                           |
 | `--autorun`         | Starts the SDK, then runs every action     |
+| `--native-crash`    | Starts the SDK, then crashes natively      |
 
 ```shell
 # Desktop
 ./gradlew -p sample :desktopApp:run --args="--server http://localhost:8080 --app-key YOUR_APP_KEY --autorun"
 
-# Android: the options are the extras server, appKey and autorun; -S stops the app first, as it reads them
-# only when it starts
+# Android: the options are the extras server, appKey, autorun and nativeCrash (--ez nativeCrash true); -S stops
+# the app first, as it reads them only when it starts
 adb shell am start -S -n ly.count.kmp.sample/.android.MainActivity \
     --es server http://10.0.2.2:8080 --es appKey YOUR_APP_KEY --ez autorun true
 
@@ -201,3 +204,13 @@ To see an unhandled crash, tap **Crash the app**. On Android and iOS the app end
 **Start**, and the SDK sends the crash it stored. The desktop app keeps running: Compose for Desktop shows an exception
 nothing caught in a dialog and closes the window when you dismiss it, while the SDK records the crash and sends it.
 **Improve > Crashes** then lists `An unhandled crash from the sample` as a fatal crash.
+
+To see a native crash on Android or iOS, tap **Crash natively**, or launch the app with the native crash option, and
+then open the app again and choose **Start**:
+
+- The Android app crashes in the `sdk-native` library, which writes a dump of the crash; the SDK reports the dump at
+  its next start, and **Improve > Crashes** lists a fatal native crash. The dump of the sample is over a megabyte,
+  which the local server's nginx is set to accept (`client_max_body_size` in `sample/server/nginx.conf`).
+- The iOS app writes to memory it does not own, and the SDK records the signal as the app ends:
+  **Improve > Crashes** lists `Fatal Signal: App terminated by SIGSEGV`. Run the app without Xcode's debugger for
+  it, which takes the signal before the SDK does.

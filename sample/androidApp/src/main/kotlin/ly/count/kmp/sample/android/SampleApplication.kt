@@ -1,6 +1,7 @@
 // The sample's Android application: it owns the SDK controller and the saved setup for the process's
 // life, so an activity recreated on rotation finds the same controller and log. It also sets up push, which has
-// to be ready in a process the system started for a message, with no activity on the screen.
+// to be ready in a process the system started for a message, with no activity on the screen, and Countly's
+// catcher of native crashes, which catches the more the earlier it is in place.
 package ly.count.kmp.sample.android
 
 import android.app.Application
@@ -9,6 +10,7 @@ import android.app.NotificationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.russhwolf.settings.SharedPreferencesSettings
 import kotlinx.coroutines.MainScope
+import ly.count.android.sdknative.CountlyNative
 import ly.count.kmp.sample.PushStatus
 import ly.count.kmp.sample.SampleController
 import ly.count.kmp.sample.SettingsStore
@@ -27,6 +29,8 @@ class SampleApplication : Application() {
         super.onCreate()
         controller = SampleController(MainScope()) { config -> config.setApplication(this) }
         store = SettingsStore(SharedPreferencesSettings(getSharedPreferences("sample", MODE_PRIVATE)))
+        //writes the dump of a native crash where the SDK finds it at its next start
+        CountlyNative.initNative(this)
         setUpPush()
     }
 

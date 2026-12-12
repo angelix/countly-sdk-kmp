@@ -147,7 +147,7 @@ class SampleControllerTest {
         //saved with console logging off: the first launch's default turns it on
         val store = SettingsStore(MapSettings()).apply { save(settings.copy(serverUrl = "http://localhost:2")) }
 
-        controller.launch(LaunchOptions(serverUrl = "http://localhost:1", appKey = "launch-key", autorun = true), store)
+        controller.launch(LaunchOptions(serverUrl = "http://localhost:1", appKey = "launch-key", autorun = true, nativeCrash = false), store)
 
         assertEquals("launch-key", store.load().appKey)
         assertEquals("http://localhost:1", store.load().serverUrl)
@@ -159,11 +159,32 @@ class SampleControllerTest {
         val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
         val store = SettingsStore(MapSettings())
 
-        controller.launch(LaunchOptions(serverUrl = null, appKey = "launch-key", autorun = false), store)
+        controller.launch(LaunchOptions(serverUrl = null, appKey = "launch-key", autorun = false, nativeCrash = false), store)
 
         assertEquals("launch-key", store.load().appKey)
         assertEquals(defaultServerUrl, store.load().serverUrl)
         assertFalse(controller.running.value)
+    }
+
+    /** The desktop has no native code of the sample's to crash in: the launch starts the SDK and says so. */
+    @Test
+    fun launch_withANativeCrash_startsTheSdk_andSaysThatTheDesktopHasNone() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings()).apply { save(settings) }
+
+        controller.launch(LaunchOptions(serverUrl = null, appKey = null, autorun = false, nativeCrash = true), store)
+
+        assertTrue(controller.running.value)
+        assertTrue(lastNote(controller).contains("no native crash"), lastNote(controller))
+    }
+
+    @Test
+    fun crashNatively_onTheDesktop_saysThatThereIsNone() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.crashNatively()
+
+        assertTrue(lastNote(controller).contains("no native crash"), lastNote(controller))
     }
 
     @Test

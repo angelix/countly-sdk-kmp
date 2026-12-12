@@ -21,7 +21,7 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 | Sessions | Automatic or manual | Automatic or manual | Manual, or from the app's `onStart`/`onStop` |
 | Events and timed events | Yes | Yes | Yes |
 | Views | Manual and automatic | Manual | Manual |
-| Crash reporting | Yes | Kotlin and Objective-C exceptions | Yes |
+| Crash reporting | Yes | Kotlin and Objective-C exceptions, and signals | Yes |
 | Consent | Yes | Yes | Yes |
 | User profiles | Yes | Yes | Yes |
 | Remote config and A/B testing | Yes | Yes | Yes |
@@ -35,7 +35,7 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 | Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
 | Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
 | Content and journeys | Not yet | Not yet | Not yet |
-| Native (NDK, signal) crashes | Not yet | Not yet | Not applicable |
+| Native (NDK, signal) crashes | Yes, with Countly's `sdk-native` | Yes: the signals that end the app | Not applicable |
 
 [Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
 everything that is not supported yet.

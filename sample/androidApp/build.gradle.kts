@@ -54,6 +54,8 @@ dependencies {
     implementation(libs.countly.sdk)
     implementation(libs.androidx.activity.compose)
     implementation(libs.multiplatform.settings)
+    // Countly's catcher of native crashes, whose dumps the SDK reports.
+    implementation(libs.countly.sdk.native)
     // Always there: the SDK's push code finds its provider by Firebase's classes, with or without a Firebase project.
     implementation(libs.firebase.messaging)
 }

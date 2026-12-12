@@ -1,13 +1,30 @@
-// Crash reporting. It records the handled and unhandled exceptions the app reports, and the exceptions nothing caught,
-// which the platform's handler of uncaught exceptions hands over. Each crash report carries the app's breadcrumbs and
-// crash segmentation. The global crash filter sees each crash before it is sent, and the internal limits apply after
-// the filter.
+// Crash reporting. It records the handled and unhandled exceptions the app reports, the exceptions nothing caught,
+// which the platform's handler of uncaught exceptions hands over, and the dumps of native crashes it finds at init.
+// Each crash report carries the app's breadcrumbs and crash segmentation, except that a native crash's carries no
+// breadcrumbs. The global crash filter sees each crash before it is sent, and the internal limits apply after the
+// filter.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.launch
+import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+
+/**
+ * The largest dump of a native crash that is reported. A dump's report is one text that is copied several times on its
+ * way into the request queue, which is stored whole: a larger dump would take the memory the app needs to start.
+ */
+private const val MAX_NATIVE_CRASH_DUMP_BYTES = 3 * 1024 * 1024
+
+/**
+ * How many characters may wait in the request queue for the dump of a native crash still to join it. An app that
+ * crashes at each start leaves a dump each time and sends nothing, and the queue is read and written whole: its dumps
+ * would fill it until the app has no memory left to start with. Of the dumps that do not join the queue, the newest
+ * stays on the disk for a later start.
+ */
+private const val NATIVE_CRASH_REQUEST_QUEUE_ROOM = 1024 * 1024
 
 /** The crash reporting module of an SDK instance; the app reaches it through [Crashes]. */
 public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -72,7 +89,7 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         customCrashSegments = customSegments
     }
 
-    private fun prepareCrashData(error: String, handled: Boolean, customSegmentation: Map<String, Any?>?): CrashData {
+    private fun prepareCrashData(error: String, handled: Boolean, isNativeCrash: Boolean, customSegmentation: Map<String, Any?>?): CrashData {
         val combinedSegmentationValues = LinkedHashMap<String, Any?>()
         customCrashSegments?.let { combinedSegmentationValues.putAll(it) }
         if (customSegmentation != null) {
@@ -87,10 +104,11 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         //copies of the breadcrumbs and metrics, so what the crash filter changes, and the limits applied after it, stay
         //with this crash
         return CrashData(
-            error.take(20_000),
+            //the dump of a native crash is one text that only means something whole
+            if (isNativeCrash) error else error.take(20_000),
             combinedSegmentationValues,
             ArrayList(breadcrumbHelper.getBreadcrumbs()),
-            LinkedHashMap<String, Any?>(deviceInfo.getCrashMetrics(false, metricOverride)),
+            LinkedHashMap<String, Any?>(deviceInfo.getCrashMetrics(isNativeCrash, metricOverride)),
             !handled,
         )
     }
@@ -110,12 +128,111 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         return UtilsInternalLimits.applyInternalLimitsToStackTraces(stackTrace, limits.maxStackTraceLineLength!!, "[ModuleCrash] prepareStackTrace", L)
     }
 
-    /** Queues the crash report of [crashData]; a fatal crash is written to storage at once. */
-    internal fun sendCrashReportToQueue(crashData: CrashData) {
+    /**
+     * Queues the crash report of [crashData]; a fatal crash is written to storage at once. Unless [isNativeCrash], the
+     * report also carries what the platform gives the server to turn the stack trace's addresses into names.
+     */
+    internal fun sendCrashReportToQueue(crashData: CrashData, isNativeCrash: Boolean) {
         L.d("[ModuleCrash] sendCrashReportToQueue")
 
-        val crashDataString = deviceInfo.getCrashDataJSON(crashData, false).toString()
-        requestQueueProvider.sendCrashReport(crashDataString, !crashData.getFatal())
+        val crashReport = deviceInfo.getCrashDataJSON(crashData, isNativeCrash)
+        if (!isNativeCrash) {
+            //put in the report and not among the crash's metrics, which are the crash filter's to change
+            for ((key, value) in crashSymbolicationFields(crashData.getStackTrace())) {
+                crashReport.put(key, JSONObject.wrap(value))
+            }
+        }
+        requestQueueProvider.sendCrashReport(crashReport.toString(), !crashData.getFatal())
+    }
+
+    /**
+     * Reports the dumps of native crashes that wait on the disk, the oldest first, and removes them. The app's native
+     * crash catcher writes the dumps of a process to one place, whichever instances the app uses, so only the default
+     * instance reports them: a named one would send them all to its own server under its own app key.
+     */
+    private fun checkForNativeCrashDumps() {
+        L.d("[ModuleCrash] Checking for native crash dumps")
+
+        val dumps = nativeCrashDumps(_cly.context)
+        if (dumps.isEmpty()) {
+            L.d("[ModuleCrash] There are no native crash dumps")
+            return
+        }
+
+        if (_cly.storageNamespace.isNotEmpty()) {
+            //Warn, not debug: reporting the dumps is also what removes them, so in an app that only ever initialises
+            //named instances nothing does and they pile up on the disk.
+            L.w("[ModuleCrash] checkForNativeCrashDumps, leaving [${dumps.size}] native crash dumps: the dumps of the process belong to the default instance, so native crashes are only reported (and the dumps only removed) when the default instance is initialised")
+            return
+        }
+
+        L.d("[ModuleCrash] Found [${dumps.size}] native crash dumps")
+
+        //the dump that stays on the disk for a later start: the newest of those that find no room in the request queue
+        var dumpLeftWaiting: NativeCrashDump? = null
+
+        for (dump in dumps) {
+            L.d("[ModuleCrash] Recording native crash dump: [${dump.name}]")
+
+            val isReported = isNativeCrashDumpReported(dump)
+            if (isReported && storageProvider.getRequestQueueRaw().length > NATIVE_CRASH_REQUEST_QUEUE_ROOM) {
+                L.w("[ModuleCrash] Leaving the native crash dump [${dump.name}] for a later start: too much waits in the request queue for a dump to join it")
+                dumpLeftWaiting?.delete()
+                dumpLeftWaiting = dump
+                continue
+            }
+
+            val bytes = if (isReported) readNativeCrashDump(dump) else null
+
+            //Drop the dump, including when consent is missing: keeping it would need a cache with its own
+            //retention policy, and a dump is the raw memory of the process, which is not left on the device waiting
+            //for a consent that may never come. It is dropped before its report is made, so a report that fails to
+            //be made does not fail again at every start.
+            dump.delete()
+
+            //record crash
+            if (bytes != null) {
+                recordNativeException(bytes)
+            }
+        }
+    }
+
+    /** Whether [dump] is one to report: not without consent, and not when it is too large to report. */
+    private fun isNativeCrashDumpReported(dump: NativeCrashDump): Boolean {
+        //check for consent
+        if (!consentProvider.getConsent(Countly.CountlyFeatureNames.crashes)) {
+            return false
+        }
+
+        if (dump.size > MAX_NATIVE_CRASH_DUMP_BYTES) {
+            L.w("[ModuleCrash] Dropping the native crash dump [${dump.name}]: its [${dump.size}] bytes are more than the [$MAX_NATIVE_CRASH_DUMP_BYTES] a report carries")
+            return false
+        }
+
+        return true
+    }
+
+    /** The bytes of [dump]; null when the dump can not be read. */
+    private fun readNativeCrashDump(dump: NativeCrashDump): ByteArray? {
+        //read bytes
+        return try {
+            dump.readBytes()
+        } catch (e: Exception) {
+            L.w("[ModuleCrash] Failed to read dump file bytes, [$e]")
+            healthTracker.recordLogCode("w504")
+            null
+        }
+    }
+
+    private fun recordNativeException(bytes: ByteArray) {
+        //convert to base64
+        val dumpString = Base64.Default.encode(bytes)
+
+        val crashData = prepareCrashData(dumpString, false, true, null)
+        if (!crashFilterCheck(crashData, true)) {
+            sendCrashReportToQueue(crashData, true)
+            healthTracker.recordUsage("crashes", "record:a")
+        }
     }
 
     /**
@@ -169,11 +286,11 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         if (consentProvider.getConsent(Countly.CountlyFeatureNames.crashes) && configProvider.getCrashReportingEnabled() && configProvider.getAutomaticCrashReportingEnabled()) {
             healthTracker.stopRecordingForCrash()
             val stackTrace = prepareStackTrace(crashStackTrace(e))
-            val crashData = prepareCrashData(stackTrace, false, null)
-            if (!crashFilterCheck(crashData)) {
+            val crashData = prepareCrashData(stackTrace, false, false, null)
+            if (!crashFilterCheck(crashData, false)) {
                 //counted before the report is queued, so the report's synchronous save writes the count too
                 storageProvider.incrementAutomaticCrashCount()
-                sendCrashReportToQueue(crashData)
+                sendCrashReportToQueue(crashData, false)
             }
         }
     }
@@ -183,9 +300,10 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
      * If it does, the crash should be ignored
      *
      * @param crashData CrashData object to check
+     * @param isNativeCrash whether the crash is the dump of a native crash (one line of Base64, not a stack trace)
      * @return true if a match was found
      */
-    internal fun crashFilterCheck(crashData: CrashData): Boolean {
+    internal fun crashFilterCheck(crashData: CrashData, isNativeCrash: Boolean): Boolean {
         L.d("[ModuleCrash] Calling crashFilterCheck")
 
         val filter = globalCrashFilterCallback ?: return false
@@ -200,8 +318,12 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         val limits = _cly.sdkInternalLimits
         UtilsInternalLimits.applyInternalLimitsToBreadcrumbs(crashData.getBreadcrumbs(), limits, L, "[ModuleCrash] sendCrashReportToQueue")
         UtilsInternalLimits.applySdkInternalLimitsToSegmentation(crashData.getCrashSegmentation(), limits, L, "[ModuleCrash] sendCrashReportToQueue")
-        val truncatedStackTrace = UtilsInternalLimits.applyInternalLimitsToStackTraces(crashData.getStackTrace(), limits.maxStackTraceLineLength!!, "[ModuleCrash] sendCrashReportToQueue", L)
-        crashData.setStackTrace(truncatedStackTrace)
+        //The limits of stack trace lines are not for a native crash: its "stack trace" is a dump in one line of
+        //Base64, which a cut would break.
+        if (!isNativeCrash) {
+            val truncatedStackTrace = UtilsInternalLimits.applyInternalLimitsToStackTraces(crashData.getStackTrace(), limits.maxStackTraceLineLength!!, "[ModuleCrash] sendCrashReportToQueue", L)
+            crashData.setStackTrace(truncatedStackTrace)
+        }
         UtilsInternalLimits.removeUnsupportedDataTypes(crashData.getCrashSegmentation(), L)
         UtilsInternalLimits.removeUnsupportedDataTypes(crashData.getCrashMetrics(), L)
 
@@ -236,11 +358,11 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
 
         val exceptionString = prepareStackTrace(exceptionTrace)
 
-        val crashData = prepareCrashData(exceptionString, itIsHandled, customSegmentation)
-        if (crashFilterCheck(crashData)) {
+        val crashData = prepareCrashData(exceptionString, itIsHandled, false, customSegmentation)
+        if (crashFilterCheck(crashData, false)) {
             L.d("[ModuleCrash] Crash filter found a match, exception will be ignored, [${exceptionString.take(60)}]")
         } else {
-            sendCrashReportToQueue(crashData)
+            sendCrashReportToQueue(crashData, false)
         }
         return _cly
     }
@@ -284,6 +406,9 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         // crash reporting is disabled, so apps that did not enable it (and whose server does not enable it) keep their
         // own handler intact, avoiding interference with other crash tools.
         installUnhandledCrashHandlerIfEnabled()
+
+        //check for previous native crash dumps
+        checkForNativeCrashDumps()
     }
 
     /**
