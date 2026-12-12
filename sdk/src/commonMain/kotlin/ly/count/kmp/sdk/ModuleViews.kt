@@ -616,13 +616,23 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         //automatic view tracking, resolved through the SBS precedence chain (server can override the local setting)
         //where the app starts before its screens, a start without a screen is no screen: the view starts as it appears
         if (automaticViewTrackingEnabled() && (screen != null || !appStartsBeforeItsScreens)) {
-            startAutomaticView(screen, "[onStart]")
+            startAutomaticView(screenInView(screen), "[onStart]")
         }
 
         //orientation tracking
         if (trackOrientationChanges) {
             screen?.orientation?.let { updateOrientation(it) }
         }
+    }
+
+    /**
+     * The screen whose view starts as the app starts with [screen] in front. Where the app starts before its screens,
+     * the start carries the screen that appeared last: one that is excluded is shown with or over the screen of the
+     * last automatic view, which is then the one in view.
+     */
+    private fun screenInView(screen: AppScreen?): AppScreen? {
+        val lastScreen = automaticViewScreen
+        return if (appStartsBeforeItsScreens && lastScreen != null && isScreenInExceptionList(screen)) lastScreen else screen
     }
 
     /**
@@ -672,13 +682,16 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
     }
 
     /**
-     * Has the platform name the app's screens as automatic view tracking turns on, which the server may do later.
-     * Settings that leave it on ask for nothing: the platform would name the screen in front once more.
+     * Has the platform name the app's screens as automatic view tracking turns on, which the server may do later,
+     * and tells it as the tracking turns off. Settings that leave it on ask for nothing: the platform takes each
+     * asking for one more instance.
      */
     private fun nameScreensWhenTracked() {
         val tracked = automaticViewTrackingEnabled()
         if (tracked && !screensAreNamed) {
             startNamingScreens()
+        } else if (!tracked && screensAreNamed) {
+            stopNamingScreens()
         }
         screensAreNamed = tracked
     }
@@ -687,6 +700,10 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         automaticViewSegmentation.clear()
         autoTrackingActivityExceptions = null
         automaticViewScreen = null
+        if (screensAreNamed) {
+            stopNamingScreens()
+            screensAreNamed = false
+        }
     }
 
     /** Records the app's views: views started and stopped by name or ID, paused and resumed, and their segmentation. */

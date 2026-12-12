@@ -32,16 +32,21 @@ internal expect fun takeInitialScreen(config: CountlyConfig): AppScreen?
 internal expect val platformNamesScreens: Boolean
 
 /**
- * Has the platform name the app's screens from here on. The views module asks for it when it records views of them;
- * later calls change nothing. Android names its activities with the lifecycle it reports anyway, and iOS starts
- * hearing of the view controllers that appear.
+ * Has the platform name the app's screens for one more instance. The views module asks for it as it starts recording
+ * views of them, and tells with [stopNamingScreens] when it stops. Android names its activities with the lifecycle it
+ * reports anyway; iOS hears of the view controllers that appear while an instance asked, and reports the screen in
+ * front at each call.
  */
 internal expect fun startNamingScreens()
+
+/** Tells the platform that an instance that had it name the app's screens records no views of them from here on. */
+internal expect fun stopNamingScreens()
 
 /**
  * Whether the platform reports the app as started before it knows the screen in front, as iOS does when the app
  * becomes active before a view controller appeared. A start without a screen is then no screen of the app, and the
- * screen is reported when it appears.
+ * screen is reported when it appears. A start with a screen carries the one that appeared last, which may be shown
+ * with or over the screen in view.
  */
 internal expect val appStartsBeforeItsScreens: Boolean
 

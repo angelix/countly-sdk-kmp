@@ -92,6 +92,11 @@ class AutomaticViewTrackingIosTest {
 
     private fun init(config: CountlyConfig): Countly = Countly().init(config).also { instances += it }
 
+    /** Has the main queue run what was posted to it: the report of the controller in front as tracking starts. */
+    private fun runMainQueue() {
+        NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.05))
+    }
+
     /** An instance that tracks views automatically, with the app active. */
     private fun TestScope.trackingInAnActiveApp(): Countly {
         val countly = init(trackingConfig())
@@ -243,6 +248,24 @@ class AutomaticViewTrackingIosTest {
         assertEquals(listOf("+Cart", "-Cart=2", "+Cart"), viewTimeline(countly))
     }
 
+    /**
+     * A controller the app excluded is shown with or over the screen whose view runs, so that view is the one that
+     * returns with the app.
+     */
+    @Test
+    fun theReturnOfTheApp_startsTheLastViewAgain_whenAnExcludedControllerAppearedSince() = runCountlyTest {
+        val countly = init(trackingConfig().setAutomaticViewTrackingExclusions(listOf("Secret")))
+        post(UIApplicationDidBecomeActiveNotification)
+
+        controller("Cart").viewDidAppear(false)
+        controller("Secret").viewDidAppear(false)
+        clock.advanceBy(2000)
+        post(UIApplicationDidEnterBackgroundNotification)
+        post(UIApplicationDidBecomeActiveNotification)
+
+        assertEquals(listOf("+Cart", "-Cart=2", "+Cart"), viewTimeline(countly))
+    }
+
     /** At launch the first controller appears before the app is active, and tracking starts from it as well. */
     @Test
     fun aControllerThatAppearsBeforeTheAppIsActive_startsOneViewAsTheAppBecomesActive() = runCountlyTest {
@@ -282,6 +305,69 @@ class AutomaticViewTrackingIosTest {
         assertEquals(listOf("+Cart", "-Cart=1", "+Offer"), viewTimeline(countly))
     }
 
+    /**
+     * An app that starts the SDK with a screen in view: the session begins first, and the view of the controller in
+     * front is the first view of that session.
+     */
+    @Test
+    fun anInstanceStartedInAnActiveApp_startsTheViewOfTheControllerInFrontInItsSession() = runCountlyTest {
+        init(TestUtils.createBaseConfig(testScheduler))
+        post(UIApplicationDidBecomeActiveNotification)
+        val cart = controller("Cart")
+        IosAutomaticViews.frontControllerReader = { cart }
+
+        val countly = init(trackingConfig())
+        runMainQueue()
+
+        val requests = TestUtils.getCurrentRQ(countly)
+        val sessionBegan = requests.indexOfFirst { it["begin_session"] == "1" }
+        val viewStarted = requests.indexOfFirst { "events" in it }
+        assertTrue(sessionBegan in 0 until viewStarted, "the session begins before the view: ${requests.map { it.keys }}")
+        val view = ModuleEventsTests.eventsInRQ(countly).single()
+        assertEquals("Cart", view.getJSONObject(Event.SEGMENTATION_KEY).getString("name"))
+        assertEquals("1", view.getJSONObject(Event.SEGMENTATION_KEY).optString("start"))
+    }
+
+    /** With tracking on for no instance, a controller that appears is not looked at. */
+    @Test
+    fun afterTheOnlyTrackingInstanceStopped_aControllerThatAppearsIsNotNamed() = runCountlyTest {
+        val countly = trackingInAnActiveApp()
+
+        countly.halt()
+        controller("Checkout").viewDidAppear(false)
+
+        assertNull(IosLifecycleBridge.screenInFront)
+    }
+
+    @Test
+    fun aTrackingInstanceThatStops_leavesTheOtherOneRecording() = runCountlyTest {
+        val first = init(trackingConfig())
+        val second = init(trackingConfig())
+        post(UIApplicationDidBecomeActiveNotification)
+
+        first.halt()
+        controller("Checkout").viewDidAppear(false)
+
+        assertEquals(listOf("+Checkout"), viewTimeline(second))
+    }
+
+    /** The view that runs is left to run, and the controllers that appear from then on are not looked at. */
+    @Test
+    fun theServerTurningTrackingOff_stopsNamingTheControllersThatAppear() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        server.respond("/o/sdk", body = ServerConfigBuilder().defaults().automaticViewTracking(false).build())
+        val countly = init(TestUtils.createBaseConfig(testScheduler, server).enableAutomaticViewTracking())
+        post(UIApplicationDidBecomeActiveNotification)
+        controller("Cart").viewDidAppear(false)
+
+        runCurrent()
+        controller("Checkout").viewDidAppear(false)
+
+        assertNull(IosLifecycleBridge.screenInFront)
+        assertEquals("Cart", countly.moduleViews!!.currentViewName)
+        assertEquals(1, countly.moduleViews!!.viewDataMap.size)
+    }
+
     @Test
     fun anInstanceThatStartsTrackingLater_startsFromTheControllerInFront() = runCountlyTest {
         val first = trackingInAnActiveApp()
@@ -290,9 +376,29 @@ class AutomaticViewTrackingIosTest {
         IosAutomaticViews.frontControllerReader = { cart }
 
         val second = init(trackingConfig())
+        runMainQueue()
 
         assertEquals(listOf("+Cart"), viewTimeline(second))
         assertEquals(listOf("+Cart"), viewTimeline(first))
+    }
+
+    /**
+     * The controllers that appeared tell more than the window does: the controller on top may hold the one that
+     * appeared last, whose view the instances that track already run.
+     */
+    @Test
+    fun anInstanceThatStartsTrackingLater_startsFromTheControllerThatAppearedLast() = runCountlyTest {
+        val first = trackingInAnActiveApp()
+        val container = controller("Container")
+        container.viewDidAppear(false)
+        controller("Details").viewDidAppear(false)
+        IosAutomaticViews.frontControllerReader = { container }
+
+        val second = init(trackingConfig())
+        runMainQueue()
+
+        assertEquals(listOf("+Container", "-Container=0", "+Details"), viewTimeline(first))
+        assertEquals(listOf("+Details"), viewTimeline(second))
     }
 
     @Test
@@ -306,6 +412,7 @@ class AutomaticViewTrackingIosTest {
         assertEquals("", countly.moduleViews!!.currentViewName)
 
         runCurrent()
+        runMainQueue()
 
         assertEquals("Cart", countly.moduleViews!!.currentViewName)
         assertEquals(1, countly.moduleViews!!.viewDataMap.size)

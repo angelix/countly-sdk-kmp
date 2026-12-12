@@ -1,11 +1,12 @@
-// Automatic view tracking on iOS: reports each view controller that appears to the lifecycle bridge as the screen
-// in front, for which the views module records a view. As the Countly iOS SDK does, it leaves out the controllers
-// that SDK always leaves out, starts from the controller on top when the tracking starts, and brings back the
+// Automatic view tracking on iOS: while an instance tracks views automatically, reports each view controller that
+// appears to the lifecycle bridge as the screen in front, for which the views module records a view. While none
+// does, no controller is looked at. As the Countly iOS SDK does, it leaves out the controllers
+// that SDK always leaves out, starts from the screen in front when the tracking starts, and brings back the
 // controller that presented a page sheet when the sheet goes away, which UIKit does not report.
 package ly.count.kmp.sdk
 
+import kotlinx.atomicfu.atomic
 import platform.Foundation.NSMapTable
-import platform.Foundation.NSThread
 import platform.UIKit.UIApplication
 import platform.UIKit.UIModalPresentationPageSheet
 import platform.UIKit.UINavigationController
@@ -18,8 +19,13 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 internal object IosAutomaticViews {
-    /** Has this object hear of the controllers that appear and disappear; a test counts the calls. */
-    internal var replaceMethods: () -> Unit = { ViewControllerAppearances.observe(::controllerAppeared, ::controllerDisappeared) }
+    /** How many instances track views automatically. */
+    private val trackingInstances = atomic(0)
+
+    /** Has this object hear of the controllers that appear and disappear while an instance tracks; a test counts the calls. */
+    internal var replaceMethods: () -> Unit = {
+        ViewControllerAppearances.observe({ trackingInstances.value > 0 }, ::controllerAppeared, ::controllerDisappeared)
+    }
 
     /** Reads the controller the app shows on top, on the main thread; a test names its own. */
     internal var frontControllerReader: () -> UIViewController? = { topOf(keyWindowRootController()) }
@@ -31,20 +37,42 @@ internal object IosAutomaticViews {
     private val presenters = NSMapTable.weakToWeakObjectsMapTable()
 
     /**
-     * Starts reporting the controllers that appear, and reports the one on top now, which appeared before. An
-     * instance calls it when it tracks views automatically; the methods are replaced once per process.
+     * Starts reporting the controllers that appear, for one more instance that tracks views automatically, and
+     * reports the screen in front, which appeared before. The report comes in a turn of the main queue of its own:
+     * an instance asks while it initialises, and its session begins before the view of its first screen starts. The
+     * methods are replaced once per process.
      */
     fun start() {
+        trackingInstances.incrementAndGet()
         replaceMethods()
-        if (NSThread.isMainThread) {
-            reportFrontController()
-        } else {
-            dispatch_async(dispatch_get_main_queue()) { reportFrontController() }
+        dispatch_async(dispatch_get_main_queue()) { reportScreenInFront() }
+    }
+
+    /**
+     * An instance that called [start] tracks views no longer. After the last one, no controller that appears is
+     * heard of, so the screen in front is forgotten.
+     */
+    fun stop() {
+        if (trackingInstances.decrementAndGet() == 0) {
+            IosLifecycleBridge.screenInFront = null
         }
     }
 
-    private fun reportFrontController() {
-        frontControllerReader()?.let { report(it) }
+    /**
+     * Reports the screen in front for the instance that started tracking: the one the controllers that appeared
+     * made known, whose view the instances that tracked before run already, else the controller on top. The
+     * instance may have stopped since.
+     */
+    private fun reportScreenInFront() {
+        if (trackingInstances.value == 0) {
+            return
+        }
+        val known = IosLifecycleBridge.screenInFront
+        if (known != null) {
+            IosLifecycleBridge.screenAppeared(known)
+        } else {
+            frontControllerReader()?.let { report(it) }
+        }
     }
 
     /**

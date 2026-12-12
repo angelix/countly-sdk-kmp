@@ -1,7 +1,7 @@
 // Hears every view controller of the app appear and disappear: replaces UIViewController's viewDidAppear: and
 // viewDidDisappear: through the Objective-C runtime, as the Countly iOS SDK does, with functions that run the method
-// they replace and then report the controller. A controller's own override calls up to them, as UIKit asks of it.
-// The replacement stays for the life of the process.
+// they replace and then, while someone listens, report the controller. A controller's own override calls up to
+// them, as UIKit asks of it. The replacement stays for the life of the process.
 @file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package ly.count.kmp.sdk
@@ -31,6 +31,9 @@ internal object ViewControllerAppearances {
     private val replaced = atomic(false)
 
     @Volatile
+    private var listening: () -> Boolean = { false }
+
+    @Volatile
     private var appeared: (UIViewController) -> Unit = {}
 
     @Volatile
@@ -44,14 +47,16 @@ internal object ViewControllerAppearances {
     private var viewDidDisappear: CPointer<AppearanceMethod>? = null
 
     /**
-     * Has [appeared] and [disappeared] hear of every view controller from here on, on the main thread, where UIKit
-     * calls the methods, and after the replaced method ran. Replaces the two methods once per process; later calls
+     * Has [appeared] and [disappeared] hear of every view controller while [listening], on the main thread, where
+     * UIKit calls the methods, and after the replaced method ran. While not [listening], a replacement only runs the
+     * method it replaced, and the controller is not touched. Replaces the two methods once per process; later calls
      * change nothing.
      */
-    fun observe(appeared: (UIViewController) -> Unit, disappeared: (UIViewController) -> Unit) {
+    fun observe(listening: () -> Boolean, appeared: (UIViewController) -> Unit, disappeared: (UIViewController) -> Unit) {
         if (!replaced.compareAndSet(expect = false, update = true)) {
             return
         }
+        this.listening = listening
         this.appeared = appeared
         this.disappeared = disappeared
 
@@ -76,12 +81,16 @@ internal object ViewControllerAppearances {
 
     private fun didAppear(self: COpaquePointer?, command: COpaquePointer?, animated: Boolean) {
         viewDidAppear?.invoke(self, command, animated)
-        controllerOf(self)?.let(appeared)
+        if (listening()) {
+            controllerOf(self)?.let(appeared)
+        }
     }
 
     private fun didDisappear(self: COpaquePointer?, command: COpaquePointer?, animated: Boolean) {
         viewDidDisappear?.invoke(self, command, animated)
-        controllerOf(self)?.let(disappeared)
+        if (listening()) {
+            controllerOf(self)?.let(disappeared)
+        }
     }
 
     /** The view controller a method was called on, from the pointer the Objective-C runtime hands the method. */
