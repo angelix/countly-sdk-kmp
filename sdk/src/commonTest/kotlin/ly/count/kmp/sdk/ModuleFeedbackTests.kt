@@ -677,7 +677,7 @@ class ModuleFeedbackTests {
         countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("comment", "c"))
         countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", "5"))
         countly.feedback().reportFeedbackWidgetManually(rating, null, TestUtils.map("comment", "c"))
-        countly.feedback().reportFeedbackWidgetManually(rating, null, TestUtils.map("rating", 4.0))
+        countly.feedback().reportFeedbackWidgetManually(rating, null, TestUtils.map("rating", 4.5))
 
         TestUtils.assertQueueSizes(0, 0, countly)
         assertEquals(4, TestUtils.logCode(countly, "w700"))
@@ -690,6 +690,40 @@ class ModuleFeedbackTests {
             ),
             log.messages(ModuleLog.LogLevel.Warning).filter { it.startsWith("Provided") },
         )
+        countly.halt()
+    }
+
+    /**
+     * A rating that is a whole number of another type is reported as the integer it stands for: a number written out
+     * in Swift arrives as a Double.
+     */
+    @Test
+    fun reportFeedbackWidgetManually_wholeNumberRatingsOfAnyType_areReportedAsIntegers() = runCountlyTest {
+        val countly = initCountly()
+        val nps = createFeedbackWidget(FeedbackWidgetType.nps)
+        val rating = createFeedbackWidget(FeedbackWidgetType.rating)
+
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", 9.0, "comment", "c"))
+        countly.feedback().reportFeedbackWidgetManually(rating, null, TestUtils.map("rating", 4L))
+
+        validateEventInRQ(countly, InternalEvents.npsEventKey, widgetSegmentation(TestUtils.map("rating", 9, "comment", "c")), idx = 0)
+        validateEventInEQ(countly, InternalEvents.ratingEventKey, widgetSegmentation(TestUtils.map("rating", 4)), idx = 0, eventCount = 1)
+        assertEquals(0, TestUtils.logCode(countly, "w700"))
+        countly.halt()
+    }
+
+    /** A whole number that an Int can not hold is no rating, and neither is a number that is not one. */
+    @Test
+    fun reportFeedbackWidgetManually_numbersThatStandForNoInteger_areRefused() = runCountlyTest {
+        val countly = initCountly()
+        val nps = createFeedbackWidget(FeedbackWidgetType.nps)
+
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", 5_000_000_000L))
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", 1e12))
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", Double.NaN))
+        countly.feedback().reportFeedbackWidgetManually(nps, null, TestUtils.map("rating", Double.POSITIVE_INFINITY))
+
+        TestUtils.assertQueueSizes(0, 0, countly)
         countly.halt()
     }
 

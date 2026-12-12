@@ -115,8 +115,9 @@ func recordPurchase(items: Int) {
 ```
 
 A number in a dictionary is written with its type. A number written out, as `["items": 3]`, is a `Double` there. An
-event's segmentation takes it all the same, but where the SDK asks for an integer it does not: the result of an NPS
-or rating widget whose `rating` is a `Double` is not reported, and the SDK only logs a warning.
+event's segmentation takes it all the same, and so does the result of an NPS or rating widget, whose `rating` may be
+a whole number of any type: the SDK reports `["rating": 9]` as the integer 9. A Swift `Int` does not compile in the
+dictionary, so it is converted:
 
 ```swift
 func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: Int, comment: String) {
