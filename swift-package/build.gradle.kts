@@ -3,7 +3,6 @@
 // libraries in the SDK's API are exported only as far as that API uses them.
 // ./gradlew :swift-package:exportReleaseSwiftPackage writes the package to SwiftPackage/Release.
 
-import org.jetbrains.kotlin.gradle.plugin.mpp.export.SwiftExportVisibility
 import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 
 plugins {
@@ -18,10 +17,7 @@ kotlin {
         @OptIn(ExperimentalSwiftExportDsl::class)
         swift {
             moduleName = "CountlySDK"
-            swiftPackageIntegration {
-                // atomicfu's compiler plugin rejects the bridges Swift export generates for the atomicfu module
-                configure("org.jetbrains.kotlinx:atomicfu:${libs.versions.kotlinx.atomicfu.get()}", SwiftExportVisibility.HIDDEN)
-            }
+            swiftPackageIntegration {}
         }
     }
 
