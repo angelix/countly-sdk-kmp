@@ -222,7 +222,8 @@ func followRemoteConfig() -> Task<Void, Error> {
 ### Automatic view tracking
 
 With automatic view tracking on, the SDK records a view for each view controller that appears. An exclusion is the
-name of a view or of a class; the name of a Swift class starts with its module:
+name of a view or of a class; the name of a Swift class starts with its module, and a private or generic class has a
+longer generated name, which NSStringFromClass gives:
 
 ```swift
 func startCountlyWithAutomaticViews() {
@@ -242,6 +243,9 @@ class CheckoutViewController: UIViewController {
     @objc func countlyAutoViewTrackingName() -> String { "Checkout" }
 }
 ```
+
+While automatic view tracking is on, a view controller is deallocated some seconds after your app let go of it, so
+work that has to happen as a screen goes away belongs in viewDidDisappear, not in deinit: the guide explains why.
 
 ### Push notifications
 

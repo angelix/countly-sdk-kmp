@@ -60,24 +60,30 @@ ends when the next one starts.
 
 - **Its name** is the first that is there of: what the controller's own `countlyAutoViewTrackingName` method
   returns; the controller's `title`; the text of a label that is its navigation item's title view; its navigation
-  item's title; the name of its class, which for a Swift class starts with the module, as in
-  `MyApp.CheckoutViewController`. A controller of the name of the view that runs starts no second view.
+  item's title; the name of its class as `NSStringFromClass` gives it, which for a Swift class has the module first,
+  as in `MyApp.CheckoutViewController`, and for a private or generic Swift class is a longer generated name. A
+  controller of the name of the view that runs starts no second view.
 - **Left out** are the controllers that hold other screens or belong to the system, by the Countly iOS SDK's list:
-  navigation, tab bar, split and page view controllers, alerts, the keyboard's, the share sheet's and others.
-  `setAutomaticViewTrackingExclusions` leaves out more: a name leaves out the controllers whose view has that name,
-  the controllers of the class of that name, and the controllers of every class below that class.
+  navigation, tab bar, split and page view controllers, alerts, the share sheet's and others. This SDK also leaves
+  out four controllers of the keyboard that the list lacks, which appear as a text field takes the focus and would
+  end the view of your screen. `setAutomaticViewTrackingExclusions` leaves out more: a name leaves out the
+  controllers whose view has that name, the controllers of the class of that name, and the controllers of every
+  class below that class.
 - **A page sheet** that goes away brings back the view of the controller that presented it, which UIKit does not
   report as appearing again.
 - **In the background** the view ends, and it starts again when the app returns, as on Android. The Countly iOS SDK
-  starts none on return until another controller appears.
-- **While the app is not active** no view starts: a controller that appears before the app became active, as the
-  first one does at launch, starts its view as the app becomes active.
+  starts none on return until another controller appears. The view that returns is the one of the controller that
+  appeared last, or, when that controller is left out, the view that ran.
+- **Before the app first became active, and in the background,** no view starts: a controller that appears then, as
+  the first one does at launch, starts its view as the app becomes active.
 - **Turned on later**, by an init with screens already in view or by the server's settings, tracking starts from
   the controller on top: the one the window's root controller shows, through the controllers presented over it, the
-  top of a navigation controller and the selected tab.
+  top of a navigation controller and the selected tab. Its view starts a moment after the init, once the session
+  began.
 
-Consent for `views` and the server's settings are honoured at each appearance, as on Android.
-`enableAutomaticViewShortNames()` changes nothing on iOS.
+Consent for `views` and the server's settings are honoured at each appearance, as on Android. When consent is given
+while a screen is in view, its view starts at the next appearance or return to the foreground, where the Countly iOS
+SDK starts it at once. `enableAutomaticViewShortNames()` changes nothing on iOS.
 
 A controller written in Swift names its own view like this:
 
@@ -90,7 +96,16 @@ class CheckoutViewController: UIViewController {
 To hear of the controllers, the SDK replaces `viewDidAppear:` and `viewDidDisappear:` of `UIViewController` at run
 time, as the Countly iOS SDK does. It does so the first time automatic view tracking is on for an instance, whether
 the config or the server turned it on, and the methods stay replaced for the life of the process. Each runs the
-method it replaced first. Without automatic view tracking the SDK replaces no method.
+method it replaced first. While tracking is on for no instance, after a `halt` or when the server turned it off, that
+is all they do, and without automatic view tracking the SDK replaces no method. A controller whose own
+`viewDidAppear` does not call `super` is not seen.
+
+**Controllers are deallocated later.** To name a controller the SDK holds it from Kotlin, and Kotlin lets go of it
+at its next garbage collection. So while tracking is on, a view controller that appeared or disappeared is
+deallocated some seconds after your app let go of it: in the Swift tests on a simulator, a controller's `deinit` ran
+10 seconds later each time, and at once with tracking off. Nothing leaks, but code that counts on `deinit` running
+as a screen goes away, to stop a player or a timer, does that work in `viewDidDisappear` instead. The Countly iOS
+SDK has no such delay.
 
 SwiftUI and Compose screens are not view controllers of their own: the SDK sees the controllers that host them. In
 the [sample app](../sample/README.md), whose one screen is a Compose screen inside a SwiftUI app, Compose's controller
@@ -101,8 +116,10 @@ lasts a moment. An app of such screens records its views itself, through `Countl
 
 Tried with the sample app's `--view-tour` launch option, as a Release build on an iOS 18.5 simulator against a local
 Countly server: screens that were presented, pushed and shown as a page sheet, the way back, and the app sent to
-the background and brought back. The server counted each view as often as it was shown. Not tried: an iPhone, an
-iPad app with more than one window, and SwiftUI's own navigation.
+the background and brought back. The server counted each view as often as it was shown. A text field that takes
+the focus was tried on iOS 18.5 and iOS 27.0 simulators: the keyboard came up and the screen's view ran on. Not
+tried: an iPhone, an iPad app with more than one window, SwiftUI's own navigation, and the keyboard on other iOS
+versions, where other controllers of the system may appear. Exclude one that shows up among your views by its name.
 
 ## What the SDK does on iOS
 

@@ -55,8 +55,9 @@ what its crash reports carry for symbolication is in `CrashSymbolication.kt`. It
 Automatic view tracking on iOS follows the iOS SDK's `CountlyViewTrackingInternal`: the replacement of
 `viewDidAppear:` and `viewDidDisappear:` is in `ViewControllerAppearances.kt`, what happens with a controller that
 appears or disappears in `IosAutomaticViews.kt`, and the name of a view and the controllers that are always left out
-in `IosScreen.kt`. The views themselves are the Android SDK's `ModuleViews`, which the controllers reach as the
-screens of the app's lifecycle, so the view starts again when the app returns to the foreground, as on Android.
+in `IosScreen.kt`: the iOS SDK's list, and the controllers of the keyboard that list lacks. The views themselves are
+the Android SDK's `ModuleViews`, which the controllers reach as the screens of the app's lifecycle, so the view
+starts again when the app returns to the foreground, as on Android.
 
 ### Partially ported
 
