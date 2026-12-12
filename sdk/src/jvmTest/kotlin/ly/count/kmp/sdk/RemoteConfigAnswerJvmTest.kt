@@ -44,7 +44,9 @@ class RemoteConfigAnswerJvmTest {
         countly.remoteConfig().downloadAllKeys { result, error, _, _ -> reported += result to error }
         runCurrent()
 
-        changing = thread { countly.deviceId().changeWithoutMerge("next_user") }
+        //the log listener tells the changing thread by this variable, so it is set before the thread starts
+        changing = thread(start = false) { countly.deviceId().changeWithoutMerge("next_user") }
+        changing.start()
         assertTrue(valuesCleared.await(5, TimeUnit.SECONDS))
         answerOnItsWay.complete(Unit)
         runCurrent()
