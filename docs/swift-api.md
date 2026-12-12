@@ -234,7 +234,8 @@ func startCountlyWithAutomaticViews() {
 ```
 
 A view controller names its own view with this function, which has to be visible to Objective-C. Without it the
-view takes the controller's title, or else the name of its class:
+view takes the controller's title, or else the name of its class.
+[Getting started on iOS](getting-started-ios.md#automatic-view-tracking) describes what is recorded and when:
 
 ```swift
 class CheckoutViewController: UIViewController {

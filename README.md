@@ -20,7 +20,7 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 |---|---|---|---|
 | Sessions | Automatic or manual | Automatic or manual | Manual, or from the app's `onStart`/`onStop` |
 | Events and timed events | Yes | Yes | Yes |
-| Views | Manual and automatic | Manual | Manual |
+| Views | Manual and automatic | Manual and automatic | Manual |
 | Crash reporting | Yes | Kotlin and Objective-C exceptions, and signals | Yes |
 | Consent | Yes | Yes | Yes |
 | User profiles | Yes | Yes | Yes |

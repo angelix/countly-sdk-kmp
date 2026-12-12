@@ -15,6 +15,16 @@ import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationResponse
 
+/** Shown in docs/getting-started-ios.md, where it is a top-level function of an app's file. */
+private object AutomaticViews {
+    fun startCountlyWithAutomaticViews() {
+        val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+            .enableAutomaticViewTracking()
+            .setAutomaticViewTrackingExclusions(listOf("Debug menu", "MyApp.OnboardingViewController"))
+        Countly.sharedInstance().init(config)
+    }
+}
+
 /** Shown in docs/push-notifications-ios.md, where they are the top-level functions of an app's file. */
 private object PushForwarding {
     fun startCountlyPush() {

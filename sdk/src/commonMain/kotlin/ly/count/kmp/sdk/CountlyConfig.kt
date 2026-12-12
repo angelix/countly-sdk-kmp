@@ -187,7 +187,7 @@ public open class CountlyConfig() {
     internal var enableAutomaticViewTracking: Boolean = false
     internal var autoTrackingUseShortName: Boolean = false
 
-    /** The class names of the screens excluded from automatic view tracking. */
+    /** The names that exclude screens from automatic view tracking: class names, and on iOS view names as well. */
     internal var automaticViewTrackingExceptions: Array<String>? = null
     internal var globalViewSegmentation: Map<String, Any?>? = null
     internal var trackOrientationChange: Boolean = true
@@ -274,8 +274,8 @@ public open class CountlyConfig() {
 
     /**
      * Enable automatic view tracking. The SDK records a view for each screen of the app that comes into view, which
-     * needs the platform to name its screens: on Android each Activity is a view. On iOS and the JVM the SDK logs a
-     * warning at init and records only the views the app starts.
+     * needs the platform to name its screens: on Android each Activity is a view, and on iOS each view controller
+     * that appears. On the JVM the SDK logs a warning at init and records only the views the app starts.
      *
      * @return Returns the same config object for convenient linking
      */

@@ -15,6 +15,9 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
 - Android: the activity lifecycle, automatic view tracking and orientation tracking, as the Android SDK.
 - iOS: the app's lifecycle from the system's notifications, Kotlin and Objective-C crash reporting, orientation
   tracking and the iOS device metrics.
+- Automatic view tracking on iOS, by the iOS SDK's rules: a view for each view controller that appears, named by
+  the controller itself, its title or its class, without the system's containers and the controllers the app
+  excludes. The view starts again when the app returns to the foreground, as on Android.
 - JVM: file storage in a directory the app chooses, or else in one of the app key's own, manual sessions by default,
   the app's `onStart`/`onStop`, a shutdown hook that saves the SDK's state, and the JVM's device metrics.
 - Push notifications. On Android, the Android SDK's push through Firebase Cloud Messaging or Huawei Push Kit: the

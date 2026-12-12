@@ -42,14 +42,77 @@ A UIKit app calls it from `application(_:didFinishLaunchingWithOptions:)`.
 Keep the SDK's calls in Kotlin. An exception thrown by Kotlin code that Swift called, such as the one `init` throws for
 pinned certificates it can not read, ends the app.
 
+## Automatic view tracking
+
+The SDK can record a view for each view controller that appears, by the rules of the Countly iOS SDK:
+
+```kotlin
+fun startCountlyWithAutomaticViews() {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .enableAutomaticViewTracking()
+        .setAutomaticViewTrackingExclusions(listOf("Debug menu", "MyApp.OnboardingViewController"))
+    Countly.sharedInstance().init(config)
+}
+```
+
+A view starts when a view controller appeared, which is when its `viewDidAppear` ran, while the app is active. It
+ends when the next one starts.
+
+- **Its name** is the first that is there of: what the controller's own `countlyAutoViewTrackingName` method
+  returns; the controller's `title`; the text of a label that is its navigation item's title view; its navigation
+  item's title; the name of its class, which for a Swift class starts with the module, as in
+  `MyApp.CheckoutViewController`. A controller of the name of the view that runs starts no second view.
+- **Left out** are the controllers that hold other screens or belong to the system, by the Countly iOS SDK's list:
+  navigation, tab bar, split and page view controllers, alerts, the keyboard's, the share sheet's and others.
+  `setAutomaticViewTrackingExclusions` leaves out more: a name leaves out the controllers whose view has that name,
+  the controllers of the class of that name, and the controllers of every class below that class.
+- **A page sheet** that goes away brings back the view of the controller that presented it, which UIKit does not
+  report as appearing again.
+- **In the background** the view ends, and it starts again when the app returns, as on Android. The Countly iOS SDK
+  starts none on return until another controller appears.
+- **While the app is not active** no view starts: a controller that appears before the app became active, as the
+  first one does at launch, starts its view as the app becomes active.
+- **Turned on later**, by an init with screens already in view or by the server's settings, tracking starts from
+  the controller on top: the one the window's root controller shows, through the controllers presented over it, the
+  top of a navigation controller and the selected tab.
+
+Consent for `views` and the server's settings are honoured at each appearance, as on Android.
+`enableAutomaticViewShortNames()` changes nothing on iOS.
+
+A controller written in Swift names its own view like this:
+
+```swift
+class CheckoutViewController: UIViewController {
+    @objc func countlyAutoViewTrackingName() -> String { "Checkout" }
+}
+```
+
+To hear of the controllers, the SDK replaces `viewDidAppear:` and `viewDidDisappear:` of `UIViewController` at run
+time, as the Countly iOS SDK does. It does so the first time automatic view tracking is on for an instance, whether
+the config or the server turned it on, and the methods stay replaced for the life of the process. Each runs the
+method it replaced first. Without automatic view tracking the SDK replaces no method.
+
+SwiftUI and Compose screens are not view controllers of their own: the SDK sees the controllers that host them. In
+the [sample app](../sample/README.md), whose one screen is a Compose screen inside a SwiftUI app, Compose's controller
+is recorded as `ComposeHostingViewController`, whichever composable it shows, and SwiftUI's root hosting controller
+under the name of its class, a long generated name that starts with `_TtGC7SwiftUI19UIHostingController`. When both
+appear at once, as after a full-screen controller over them goes away, each starts a view, and the outer one's
+lasts a moment. An app of such screens records its views itself, through `Countly.sharedInstance().views()`.
+
+Tried with the sample app's `--view-tour` launch option, as a Release build on an iOS 18.5 simulator against a local
+Countly server: screens that were presented, pushed and shown as a page sheet, the way back, and the app sent to
+the background and brought back. The server counted each view as often as it was shown. Not tried: an iPhone, an
+iPad app with more than one window, and SwiftUI's own navigation.
+
 ## What the SDK does on iOS
 
 - **Lifecycle**: from the first init on, the SDK follows the system's notifications. A session begins when the app
   becomes active and ends when it enters the background, and when the app is about to terminate the SDK writes what it
   holds in memory to storage. The app's calls `onStart`, `onStop` and `onConfigurationChanged` exist on Android and the
   JVM only.
-- **Views**: the app records its views through `Countly.sharedInstance().views()`. Automatic view tracking is not
-  available on iOS: `enableAutomaticViewTracking()` logs a warning at init and changes nothing.
+- **Views**: the app records its views through `Countly.sharedInstance().views()`, and with
+  `enableAutomaticViewTracking()` the SDK records one for each view controller that appears: see
+  [automatic view tracking](#automatic-view-tracking).
 - **Orientation**: the SDK records the orientation of the app's interface, portrait or landscape, as it changes.
 - **Storage**: each SDK instance keeps its data in a `NSUserDefaults` suite of its own, and its request queue, which can
   grow past the 4 MB a suite holds on devices, in a file in the app's Application Support directory, as the official
