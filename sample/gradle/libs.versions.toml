@@ -9,6 +9,7 @@ android-targetSdk = "37"
 android-minSdk = "26"
 jvm-toolchain = "17"
 countly-sdk = "0.1.0-SNAPSHOT"
+countly-sdk-native = "26.1.6"
 compose-multiplatform = "1.13.0"
 androidx-activity = "1.13.0"
 kotlinx-coroutines = "1.11.0"
@@ -19,6 +20,7 @@ google-services = "4.6.0"
 
 [libraries]
 countly-sdk = { module = "ly.count.kmp:sdk", version.ref = "countly-sdk" }
+countly-sdk-native = { module = "ly.count.android:sdk-native", version.ref = "countly-sdk-native" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }

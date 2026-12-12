@@ -114,8 +114,16 @@ The next time the app starts, the SDK finds the dumps at `init`, reports each as
 - `enableCrashReporting()` is not needed for it. When the server's settings turn crash reporting off, the dumps are
   left where they are.
 
+The server has to take a request as large as a dump and a third. Countly's own nginx configuration takes 100 MB,
+while nginx by itself refuses more than 1 MB with the status 413: the SDK then keeps the report and tries it again
+before each of the requests behind it, which wait.
+
 To see names in place of the addresses of a dump, upload your app's native symbols to the server, as the official
 SDK's documentation describes.
+
+With the [sample app](../sample/README.md) on an emulator and `sdk-native` 26.1.6, a native crash was tried against a
+local Countly server: the library wrote the dump, the SDK reported it at the next start, and the server listed a
+fatal native crash. Symbols on the server were not tried, nor was a phone.
 
 ## What the SDK does on Android
 

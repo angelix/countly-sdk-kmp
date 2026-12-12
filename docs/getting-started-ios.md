@@ -75,7 +75,9 @@ pinned certificates it can not read, ends the app.
   no room to run; and an app the system ends, for its memory or for not answering. The crash is recorded in the
   crashing process, as the iOS SDK records it, which can not work in every state a crash leaves a process in: when it
   does not, the app ends without a report. PLCrashReporter, which the iOS SDK can use in place of its own handlers,
-  is not supported.
+  is not supported. With the [sample app](../sample/README.md) on a simulator, an `abort()` was tried against a
+  local Countly server, which listed the fatal crash with its stack trace and binary images. A bad memory access, a
+  crash on a thread of Swift code, symbols on the server and an iPhone were not tried.
 - **Device metrics**: the device model, OS version, screen density, carrier, locale and app version are read as the
   official iOS SDK reads them. The screen resolution is the screen's own size in pixels, in portrait orientation,
   where the official iOS SDK reports the size of the app's window, which differs in landscape and in Split View.
