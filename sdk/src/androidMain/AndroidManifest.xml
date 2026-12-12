@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The SDK's manifest, merged into the app's: it declares the activity a tapped push notification starts, which
-     no other app can start, and the provider that registers the SDK's lifecycle callbacks before the app's
-     Application.onCreate. -->
+     no other app can start and whose task is named after the app, and the provider that registers the SDK's
+     lifecycle callbacks before the app's Application.onCreate. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <application>
@@ -9,7 +9,7 @@
         android:name="ly.count.kmp.sdk.messaging.CountlyPushActivity"
         android:excludeFromRecents="true"
         android:noHistory="true"
-        android:taskAffinity="ly.count.kmp.sdk.CountlyPushActivity"
+        android:taskAffinity="${applicationId}.CountlyPushActivity"
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
         android:exported="false"/>
 

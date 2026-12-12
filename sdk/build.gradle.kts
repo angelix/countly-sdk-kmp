@@ -136,6 +136,12 @@ tasks.named<Test>("jvmTest") {
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documentation")
 }
 
+tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
+    // CountlyPushActivityTest reads the SDK's manifest, which the Android host tests run without, so a change to it
+    // runs them again instead of reusing their last result.
+    inputs.file("src/androidMain/AndroidManifest.xml").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sdkManifest")
+}
+
 // The API reference documents every public declaration: an undocumented one is a warning, and a warning fails it.
 dokka {
     dokkaPublications.html {
