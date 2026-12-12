@@ -1,7 +1,8 @@
 // Tests for the Swift file of the notification service extension: what it reads from a notification's payload, the
 // actions and the category it makes of the buttons, which categories it leaves registered, the file it attaches, and
-// the way of a notification without buttons through it. A test process has no notification centre, so the one
-// function that calls the centre is not run here, and neither is a download that brings a file.
+// the way of a notification without buttons through it, and how long it waits for an attachment. A test process has
+// no notification centre, so the one function that calls the centre is not run here, and neither is a download that
+// brings a file.
 import UserNotifications
 import XCTest
 
@@ -263,6 +264,56 @@ final class CountlyNotificationServiceTests: XCTestCase {
         XCTAssertEqual(handedOn.contents.count, 1)
         XCTAssertEqual(handedOn.contents.first?.title, "From the server")
         XCTAssertEqual(handedOn.contents.first?.attachments, [])
+    }
+
+    /// The system shows a notification as it came once the extension's time is over, so an attachment that does not
+    /// arrive is given up before that.
+    func testDidReceive_forACountlyNotificationWhoseAttachmentDoesNotArrive_handsTheContentOnWhenItsTimeIsOver() throws {
+        let server = try SilentServer()
+        let handed = expectation(description: "the content is handed on")
+        let handedOn = HandedOn()
+
+        CountlyNotificationService.didReceive(countlyRequest(["i": "id-1", "a": "http://127.0.0.1:\(server.port)/picture.png"]), attachmentTimeLimit: 1) { content in
+            handedOn.add(content)
+            handed.fulfill()
+        }
+
+        wait(for: [handed], timeout: 10)
+        XCTAssertEqual(handedOn.contents.count, 1)
+        XCTAssertEqual(handedOn.contents.first?.title, "From the server")
+        XCTAssertEqual(handedOn.contents.first?.attachments, [])
+    }
+
+    /// An app's extension gets the time limit that leaves the system's thirty seconds room for the rest.
+    func testAttachmentTimeLimit_isWellUnderTheExtensionsThirtySeconds() {
+        XCTAssertEqual(CountlyNotificationService.attachmentTimeLimit, 20)
+    }
+}
+
+/// A server on this computer that takes a connection and never answers it.
+private final class SilentServer {
+    let port: UInt16
+    private let descriptor: Int32
+
+    init() throws {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, size) } }
+        var length = size
+        let named = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(descriptor, $0, &length) } }
+        guard descriptor >= 0, bound == 0, named == 0, listen(descriptor, 1) == 0 else {
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
+        self.descriptor = descriptor
+        port = UInt16(bigEndian: address.sin_port)
+    }
+
+    deinit {
+        close(descriptor)
     }
 }
 

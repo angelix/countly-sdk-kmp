@@ -46,11 +46,22 @@ public enum CountlyNotificationService {
     /// What the identifier of the category of a notification's buttons starts with; the notification's ID follows.
     static let categoryIdentifierPrefix = "CountlyCategoryIdentifier"
 
+    /// How long the download of an attachment may take, in seconds. The system gives the extension about thirty
+    /// seconds for a notification and then shows it as it came, without its buttons too, so an attachment that is not
+    /// there by this time is left out and the buttons are kept.
+    static let attachmentTimeLimit: TimeInterval = 20
+
     /// To be called from the extension's `didReceive(_:withContentHandler:)`. For a notification of the Countly
     /// server it adds the buttons and the attachment that the payload names, then hands the content to
     /// `contentHandler`; any other notification is handed on as it came. Whatever fails, `contentHandler` is called
     /// once, with as much as could be done.
     public static func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
+        didReceive(request, attachmentTimeLimit: attachmentTimeLimit, withContentHandler: contentHandler)
+    }
+
+    /// What `didReceive(_:withContentHandler:)` does, with the download of an attachment given up after
+    /// `attachmentTimeLimit` seconds.
+    static func didReceive(_ request: UNNotificationRequest, attachmentTimeLimit: TimeInterval, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         guard let payload = CountlyPayload(userInfo: request.content.userInfo),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent
         else {
@@ -60,12 +71,12 @@ public enum CountlyNotificationService {
         let delivery = Delivery(content: content, contentHandler: contentHandler)
 
         guard let category = category(for: payload) else {
-            addAttachment(of: payload, to: delivery)
+            addAttachment(of: payload, to: delivery, within: attachmentTimeLimit)
             return
         }
         content.categoryIdentifier = category.identifier
         register(category) {
-            addAttachment(of: payload, to: delivery)
+            addAttachment(of: payload, to: delivery, within: attachmentTimeLimit)
         }
     }
 
@@ -104,14 +115,17 @@ public enum CountlyNotificationService {
     }
 
     /// Downloads the attachment the payload names and attaches it, then hands the content on; without one, or when
-    /// the download fails, the content is handed on without it.
-    private static func addAttachment(of payload: CountlyPayload, to delivery: Delivery) {
+    /// the download fails or takes longer than `timeLimit` seconds, the content is handed on without it.
+    private static func addAttachment(of payload: CountlyPayload, to delivery: Delivery, within timeLimit: TimeInterval) {
         guard let url = payload.attachmentURL else {
             delivery.finish()
             return
         }
 
-        let download = URLSession.shared.downloadTask(with: url) { location, response, error in
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForResource = timeLimit
+        let session = URLSession(configuration: configuration)
+        let download = session.downloadTask(with: url) { location, response, error in
             if let location, error == nil, isSuccessful(response) {
                 let name = attachmentFileName(id: payload.id, suggested: response?.suggestedFilename, url: response?.url ?? url)
                 attach(fileAt: location, named: name, to: delivery.content)
@@ -121,6 +135,8 @@ public enum CountlyNotificationService {
             delivery.finish()
         }
         download.resume()
+        // the session ends with its one download
+        session.finishTasksAndInvalidate()
     }
 
     /// Whether `response` is a web server's answer that brought what was asked for, and not a page about an error.

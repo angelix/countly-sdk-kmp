@@ -106,6 +106,7 @@ abstract class ly.count.kmp.sdk/ModuleBase // ly.count.kmp.sdk/ModuleBase|null[0
 final class ly.count.kmp.sdk.messaging/CountlyConfigPush { // ly.count.kmp.sdk.messaging/CountlyConfigPush|null[0]
     constructor <init>() // ly.count.kmp.sdk.messaging/CountlyConfigPush.<init>|<init>(){}[0]
 
+    final fun setAllowedLinkSchemes(kotlin.collections/List<kotlin/String>?): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setAllowedLinkSchemes|setAllowedLinkSchemes(kotlin.collections.List<kotlin.String>?){}[0]
     final fun setNotificationButtonURLHandler(ly.count.kmp.sdk.messaging/CountlyNotificationButtonURLHandler?): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setNotificationButtonURLHandler|setNotificationButtonURLHandler(ly.count.kmp.sdk.messaging.CountlyNotificationButtonURLHandler?){}[0]
     final fun setSendTokenAlways(kotlin/Boolean): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setSendTokenAlways|setSendTokenAlways(kotlin.Boolean){}[0]
     final fun setShowNotificationsInForeground(kotlin/Boolean): ly.count.kmp.sdk.messaging/CountlyConfigPush // ly.count.kmp.sdk.messaging/CountlyConfigPush.setShowNotificationsInForeground|setShowNotificationsInForeground(kotlin.Boolean){}[0]

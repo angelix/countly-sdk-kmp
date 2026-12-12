@@ -183,8 +183,17 @@ CountlyPush.init(pushConfig)
 
 The action is recorded whether or not the handler takes the link.
 
-There is no list of allowed link schemes as on Android: every link the system can open is opened. An app that wants
-to refuse some takes them in the handler and returns `true`.
+By default every link the system can open is opened. To have the SDK open only the links of some schemes, name
+them:
+
+```kotlin
+val pushConfig = CountlyConfigPush()
+    .setAllowedLinkSchemes(listOf("https", "myapp"))
+CountlyPush.init(pushConfig)
+```
+
+A link of another scheme is then not opened; the tap on it is recorded all the same. The handler is asked about
+every link first, whatever its scheme.
 
 An app that shows a Countly notification's content its own way records the taps itself:
 
@@ -232,8 +241,9 @@ handed on as it came.
 - **The attachment** is downloaded from `http` and `https` addresses only, and plain `http` needs an App Transport
   Security exception in the extension, as any download does. When the download fails, the server answers with an
   error, or the file is not one the system takes as a picture, a sound or a video, the notification is shown without
-  it. When the download takes longer than the system gives an extension, the system shows the notification as it
-  came, without the buttons too.
+  it. A download that takes longer than twenty seconds is given up, and the notification is shown with its buttons
+  and without the attachment. That is less than the system gives an extension, about thirty seconds: when an
+  extension runs out of its time, the system shows the notification as it came, without the buttons too.
 - **A tap on a button** opens your app, where `didReceive` records it and opens the button's link.
 - The file writes to the device's log in debug builds only.
 

@@ -49,6 +49,12 @@ class UtilsMessagingTest {
         assertFalse(UtilsMessaging.reflectiveClassExists("ly.count.kmp.sdk.messaging.NoSuchClass", log))
     }
 
+    /** Asking whether a provider's class is there does not run the class: one that fails to load is still there. */
+    @Test
+    fun reflectiveClassExists_ofAClassThatFailsToLoad_isTrueAndDoesNotLoadIt() {
+        assertTrue(UtilsMessaging.reflectiveClassExists(ReflectionTargetThatFailsToLoad::class.java.name, log))
+    }
+
     @Test
     fun reflectiveCall_staticAndInstanceMethods() {
         val instance = UtilsMessaging.reflectiveCall(target, null, "create", log)

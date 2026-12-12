@@ -17,6 +17,7 @@ import ly.count.kmp.sdk.PUSH_STORAGE_NAME
 import ly.count.kmp.sdk.userDefaultsStorage
 import platform.Foundation.NSData
 import platform.Foundation.NSError
+import platform.Foundation.NSURL
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -355,7 +356,7 @@ public object CountlyPush {
         Countly.sharedInstance().recordPushAction(notificationId, buttonIndex, InternalEvents.pushActionPlatformIos)
     }
 
-    /** Opens [link], unless there is none or the app's own handler takes it. */
+    /** Opens [link], unless there is none, the app's own handler takes it, or its scheme is not one the app allows. */
     private fun openLink(link: String?, config: CountlyConfigPush) {
         if (link == null) {
             L.v("[CountlyPush, didReceive] no URL is attached to the notification action, nothing will be opened")
@@ -368,9 +369,26 @@ public object CountlyPush {
                 return
             }
 
+            if (!isLinkSchemeAllowed(link, config.allowedLinkSchemes)) {
+                L.w("[CountlyPush, didReceive] the scheme of the URL attached to the notification action is not among the allowed ones, nothing will be opened")
+                return
+            }
+
             L.d("[CountlyPush, didReceive] opening the URL attached to the notification action")
             system.openURL(link)
         }
+    }
+
+    /**
+     * Whether the SDK may open [link]: any link while [allowedSchemes] is empty, otherwise one whose scheme is among
+     * them. The entries of [allowedSchemes] are in lower case, and a link without a scheme is not among them.
+     */
+    private fun isLinkSchemeAllowed(link: String, allowedSchemes: Set<String>): Boolean {
+        if (allowedSchemes.isEmpty()) {
+            return true
+        }
+        val scheme = NSURL.URLWithString(link)?.scheme?.lowercase() ?: return false
+        return scheme in allowedSchemes
     }
 
     /** What the push code reads of the server's part of a notification: its ID, its link, and the link of each button. */

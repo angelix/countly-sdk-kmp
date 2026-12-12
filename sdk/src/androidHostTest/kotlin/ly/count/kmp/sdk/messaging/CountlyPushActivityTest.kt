@@ -30,6 +30,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -120,6 +123,22 @@ class CountlyPushActivityTest {
     }
 
     private fun notification(): Notification = Notification.Builder(application, CountlyPush.CHANNEL_ID).setSmallIcon(android.R.drawable.ic_dialog_info).build()
+
+    /**
+     * The push activity's task is named after the app, so two apps with the SDK do not share one. These tests run
+     * without the SDK's manifest, so the declaration itself is read.
+     */
+    @Test
+    fun taskAffinity_isNamedAfterTheApp() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.isNamespaceAware = true
+        val activities = factory.newDocumentBuilder().parse(File("src/androidMain/AndroidManifest.xml")).getElementsByTagName("activity")
+        val pushActivity = (0 until activities.length).map { activities.item(it) as Element }
+            .single { it.getAttributeNS(android, "name") == CountlyPushActivity::class.java.name }
+
+        assertEquals("\${applicationId}.CountlyPushActivity", pushActivity.getAttributeNS(android, "taskAffinity"))
+    }
 
     @Test
     fun tapOnTheBody_recordsTheAction_removesTheNotification_opensTheLink() = runCountlyTest {

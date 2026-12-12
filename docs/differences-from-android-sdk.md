@@ -176,6 +176,13 @@ shows how an app uses it. These things differ:
 - **A notification's sound** is its channel's. A sound named in the message is not applied: from Android 8.0 on the
   system ignores it.
 - **Pictures and large icons** are read from `http` and `https` addresses only.
+- **A redirect of a picture or a large icon** that leads to the SDK's own server is checked against that server's
+  pins. The Android SDK leaves redirects to the system's HTTP client, which reads such a one without the pins. As
+  that client, the SDK follows five redirects at most, and none between `http` and `https`.
+- **Whether Firebase's or Huawei's classes are there** is found out without initialising them. With the Android SDK
+  a class that fails to initialise ends the app at `CountlyPush.init`.
+- **The push activity's task** is named after the app, `<application ID>.CountlyPushActivity`. The Android SDK names
+  it `.CountlyPushActivity` in every app.
 - **A tapped button is recorded with its own index**, also when the server's message holds a button before it that
   could not be read. The Android SDK records the button's place among the ones it could read, which names another
   button on the server. A tap whose index names no button records nothing.
@@ -211,15 +218,19 @@ it. Where it differs from that SDK:
   the app's own category, is left to the app and not recorded. The iOS SDK records it as a tap on the notification.
   An action whose number names no button of the notification is left to the app in the same way.
 - **The link of a tapped notification** can go to the app's `CountlyNotificationButtonURLHandler`, as on Android.
+- **The schemes of the links the SDK opens** can be limited with `CountlyConfigPush.setAllowedLinkSchemes`. The iOS
+  SDK has no such setting and opens every link.
 - **In the notification service extension** the app's own notification categories stay registered, where the iOS SDK
   replaces them with its one; an attachment is downloaded from `http` and `https` addresses only and attached only
-  when the server answered without an error.
+  when the server answered without an error; and a download is given up after twenty seconds, so that a slow one
+  does not cost the notification its buttons.
 - **`recordPushNotificationToken` and `clearPushNotificationToken`** are not there: the app forwards the token and a
   failed registration.
 
-The limits Android's push configuration puts on what a tap may open (`enableRecommendedSecuritySettings`, the
-allow-lists and `setAllowedIntentSchemes`) have no counterpart on iOS, where a tap opens a link and never an intent:
-any link the system can open is opened, as with the iOS SDK.
+Of the limits Android's push configuration puts on what a tap may open, iOS has the one on a link's scheme:
+`setAllowedLinkSchemes` is what `setAllowedIntentSchemes` is on Android, except that without it iOS opens every link
+the system can open, where Android refuses a few schemes. `enableRecommendedSecuritySettings` and the allow-lists of
+classes and packages have no counterpart on iOS, where a tap opens a link and never an intent.
 
 ## The Android SDK's own API
 

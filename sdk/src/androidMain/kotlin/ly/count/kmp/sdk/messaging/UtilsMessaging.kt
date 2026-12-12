@@ -10,14 +10,15 @@ import ly.count.kmp.sdk.ModuleLog
  */
 internal object UtilsMessaging {
     /**
-     * Check whether class exists in default class loader.
+     * Check whether class exists in default class loader. The class is not initialised: whether a provider's class is
+     * there is asked on the app's own thread, where a class that fails to load would end the app.
      *
      * @param cls Class name to check
      * @return true if class exists, false otherwise
      */
     fun reflectiveClassExists(cls: String, L: ModuleLog): Boolean =
         try {
-            Class.forName(cls)
+            Class.forName(cls, false, UtilsMessaging::class.java.classLoader)
             true
         } catch (e: ClassNotFoundException) {
             L.d("Class $cls not found")

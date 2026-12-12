@@ -53,6 +53,7 @@ import java.util.Base64
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.HttpsURLConnection
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -70,6 +71,7 @@ class PushNotificationDisplayTests {
     private val manager: NotificationManager get() = application.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val server = MockWebServer()
     private val cookieHandler: CookieHandler? = CookieHandler.getDefault()
+    private val defaultSslSocketFactory = HttpsURLConnection.getDefaultSSLSocketFactory()
 
     @BeforeTest
     fun setUp() {
@@ -82,6 +84,7 @@ class PushNotificationDisplayTests {
     fun tearDown() {
         server.close()
         CookieHandler.setDefault(cookieHandler)
+        HttpsURLConnection.setDefaultSSLSocketFactory(defaultSslSocketFactory)
         PushTestSupport.resetPush()
     }
 
@@ -110,6 +113,18 @@ class PushNotificationDisplayTests {
 
     private fun pngResponse(width: Int, height: Int): MockResponse.Builder =
         MockResponse.Builder().code(200).setHeader("Content-Type", "image/png").body(Buffer().write(png(width, height)))
+
+    /** The answer that sends a download on to [location]. */
+    private fun redirectTo(location: String): MockResponse = MockResponse.Builder().code(302).setHeader("Location", location).build()
+
+    /** A started https server on [host] with a certificate that [root] signed, for the test to close. */
+    private fun tlsServer(root: HeldCertificate, host: String): MockWebServer {
+        val certificate = HeldCertificate.Builder().addSubjectAlternativeName(host).signedBy(root).build()
+        val tlsServer = MockWebServer()
+        tlsServer.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+        tlsServer.start(InetAddress.getByName(host), 0)
+        return tlsServer
+    }
 
     /** Lets [millis] pass for the downloads, and for the clock and the tasks of the main thread in step with them. */
     private fun pass(millis: Long) {
@@ -571,6 +586,135 @@ class PushNotificationDisplayTests {
         }
     }
 
+    /** A picture's address may answer with where the picture is. */
+    @Test
+    fun mediaBehindARedirect_isShown() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        server.enqueue(redirectTo("/moved/media.png"))
+        server.enqueue(pngResponse(400, 200).build())
+        val data = message("id-1", "first")
+        data["c.m"] = server.url("/media.png").toString()
+
+        display(data)
+
+        assertTrue(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+        assertEquals("/media.png", server.takeRequest(1, TimeUnit.SECONDS)?.target)
+        assertEquals("/moved/media.png", server.takeRequest(1, TimeUnit.SECONDS)?.target)
+    }
+
+    /** As many redirects are followed as Android's own HTTP client follows. */
+    @Test
+    fun mediaBehindFiveRedirects_isShown() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        repeat(5) { hop -> server.enqueue(redirectTo("/hop-${hop + 1}.png")) }
+        server.enqueue(pngResponse(400, 200).build())
+        val data = message("id-1", "first")
+        data["c.m"] = server.url("/media.png").toString()
+
+        display(data)
+
+        assertTrue(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+        assertEquals(6, server.requestCount)
+    }
+
+    /** Addresses that send the download on without end do not keep it going. */
+    @Test
+    fun mediaBehindMoreThanFiveRedirects_isLeftOut() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        repeat(6) { hop -> server.enqueue(redirectTo("/hop-${hop + 1}.png")) }
+        server.enqueue(pngResponse(400, 200).build())
+        val data = message("id-1", "first")
+        data["c.m"] = server.url("/media.png").toString()
+
+        display(data)
+
+        assertFalse(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+        assertEquals(6, server.requestCount)
+    }
+
+    /** A redirect that leads to the SDK's own server is checked against its pins, as that server's own address is. */
+    @Test
+    fun mediaBehindARedirectToTheSdksOwnServer_isReadOnlyThroughItsPins() = runCountlyTest {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val sdkServer = tlsServer(root, TLS_HOST)
+        val otherServer = tlsServer(root, OTHER_TLS_HOST)
+        val trustingTheRoot = HandshakeCertificates.Builder().addTrustedCertificate(root.certificate).build()
+        // the root is trusted in place of the system's roots, as on a device that has it installed
+        HttpsURLConnection.setDefaultSSLSocketFactory(trustingTheRoot.sslSocketFactory())
+        PushMedia.systemTrust = { trustingTheRoot.trustManager }
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        val serverUrl = "https://$TLS_HOST:${sdkServer.port}"
+        // the pin names the root, which is not the certificate the server shows, so its pins refuse the server
+        val pin = arrayOf(Base64.getEncoder().encodeToString(root.certificate.encoded))
+        try {
+            Countly.sharedInstance().init(pushConfig().setServerURL(serverUrl).enableCertificatePinning(pin))
+            otherServer.enqueue(redirectTo("$serverUrl/media.png"))
+            sdkServer.enqueue(pngResponse(400, 200).build())
+            val data = message("id-1", "first")
+            data["c.m"] = "https://$OTHER_TLS_HOST:${otherServer.port}/media.png"
+
+            display(data)
+
+            assertFalse(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+            assertEquals(1, otherServer.requestCount)
+            assertEquals(0, sdkServer.requestCount)
+        } finally {
+            sdkServer.close()
+            otherServer.close()
+        }
+    }
+
+    /** A redirect from a plain address to a secure one is not followed, as with Android's own HTTP client. */
+    @Test
+    fun mediaBehindARedirectFromAPlainAddressToASecureOne_isLeftOut() = runCountlyTest {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val secureServer = tlsServer(root, TLS_HOST)
+        HttpsURLConnection.setDefaultSSLSocketFactory(HandshakeCertificates.Builder().addTrustedCertificate(root.certificate).build().sslSocketFactory())
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        try {
+            Countly.sharedInstance().init(pushConfig())
+            server.enqueue(redirectTo("https://$TLS_HOST:${secureServer.port}/media.png"))
+            secureServer.enqueue(pngResponse(400, 200).build())
+            val data = message("id-1", "first")
+            data["c.m"] = server.url("/media.png").toString()
+
+            display(data)
+
+            assertFalse(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+            assertEquals(1, server.requestCount)
+            assertEquals(0, secureServer.requestCount)
+        } finally {
+            secureServer.close()
+        }
+    }
+
+    /** A redirect from a secure address to a plain one is not followed, as with Android's own HTTP client. */
+    @Test
+    fun mediaBehindARedirectFromASecureAddressToAPlainOne_isLeftOut() = runCountlyTest {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val secureServer = tlsServer(root, TLS_HOST)
+        HttpsURLConnection.setDefaultSSLSocketFactory(HandshakeCertificates.Builder().addTrustedCertificate(root.certificate).build().sslSocketFactory())
+        PushMedia.MEDIA_DOWNLOAD_ATTEMPTS = 1
+        try {
+            Countly.sharedInstance().init(pushConfig())
+            secureServer.enqueue(redirectTo(server.url("/media.png").toString()))
+            server.enqueue(pngResponse(400, 200).build())
+            val data = message("id-1", "first")
+            data["c.m"] = "https://$TLS_HOST:${secureServer.port}/media.png"
+
+            display(data)
+
+            assertFalse(waitForNotifications(1)[0].notification.extras.containsKey(Notification.EXTRA_PICTURE))
+            assertEquals(1, secureServer.requestCount)
+            assertEquals(0, server.requestCount)
+        } finally {
+            secureServer.close()
+        }
+    }
+
     /** The pins are the SDK's server's: a picture on another host, or of an SDK without pins, is read as any other. */
     @Test
     fun sslSocketFactoryForHost_isThereForTheSdksOwnHostOnly() = runCountlyTest {
@@ -903,5 +1047,8 @@ class PushNotificationDisplayTests {
         const val TEST_BROKEN_ICON_RESOURCE = "countly_test_broken_large_icon"
         const val TEST_BIG_ICON_RESOURCE = "countly_test_big_large_icon"
         const val TLS_HOST = "127.0.0.1"
+
+        /** Another name of this computer, which the SDK takes for another host than [TLS_HOST]. */
+        const val OTHER_TLS_HOST = "localhost"
     }
 }
