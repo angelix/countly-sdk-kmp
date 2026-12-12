@@ -227,7 +227,6 @@ class CrashDataTests {
         assertEquals("value2", crashData.getCrashMetrics()["key2"])
     }
 
-    /** The changed fields as a number: the stack trace is the highest of the five bits, the fatal flag the lowest. */
     /**
      * The setters take collections that can not be changed, as an app written in Swift hands them in, and the crash
      * data keeps a copy of each that can be.
@@ -254,6 +253,7 @@ class CrashDataTests {
         assertEquals(listOf("b"), breadcrumbs)
     }
 
+    /** The changed fields as a number: the stack trace is the highest of the five bits, the fatal flag the lowest. */
     private fun validateChanged(
         crashData: CrashData,
         stackTraceChanged: Boolean,

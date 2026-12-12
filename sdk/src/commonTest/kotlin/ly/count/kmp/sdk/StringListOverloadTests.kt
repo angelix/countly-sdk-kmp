@@ -1,6 +1,6 @@
 // Tests for the functions that take a list of names beside the ones that take an array of them. A Swift app reaches
 // only the list forms, as the Swift API has no arrays of names. Each list form does what its array form does, and a
-// call with null or with an array still means the array form.
+// call with null or with an array means the array form.
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.mock.respond
@@ -130,9 +130,9 @@ class StringListOverloadTests {
         countly.halt()
     }
 
-    /** The list forms take no null, so a null argument, as an array, is one for the array form: both still compile. */
+    /** The list forms take no null, so a null argument, as an array, is one for the array form: both compile. */
     @Test
-    fun nullAndArrayArguments_stillChooseTheArrayForms() = runCountlyTest {
+    fun nullAndArrayArguments_chooseTheArrayForms() = runCountlyTest {
         val config = config().setRequiresConsent(true)
         config.setConsentEnabled(null).setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.remoteConfig))
         config.enableCertificatePinning(arrayOf()).enableCertificatePinning(null)
