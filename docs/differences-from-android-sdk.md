@@ -12,7 +12,7 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 | Android SDK | This SDK |
 |---|---|
 | `Map<String, Object>` segmentation and properties | `Map<String, Any?>` |
-| `String[]` | `Array<String>` |
+| `String[]` | `Array<String>`, and beside each function that takes one a form that takes a `List<String>` |
 | `Exception` parameters, as in `recordHandledException` | `Throwable` |
 | `org.json.JSONObject` and `JSONArray` in feedback widget data (`getFeedbackWidgetData`, `RetrieveFeedbackWidgetData`, `reportFeedbackWidgetManually`) | kotlinx.serialization `JsonObject` and `JsonArray` |
 | Remote config values holding JSON: `JSONObject`, `JSONArray`, `JSONObject.NULL` | `JsonObject`, `JsonArray`, `JsonNull` |
@@ -45,6 +45,8 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
+- **`CrashData`'s setters** copy the map or list they are given, where the Android SDK keeps the one given: changing
+  that map or list afterwards does not change the crash. They take read-only maps and lists as well.
 - **The dumps of native crashes.** They are reported oldest first, and a named instance warns that it leaves them
   only when there are some. The Android SDK reports them in the order the file system lists them, and a named
   instance warns at every init.

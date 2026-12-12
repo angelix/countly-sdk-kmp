@@ -144,6 +144,7 @@ tasks.named<Test>("jvmTest") {
         rootProject.file("README.md"),
         fileTree(rootProject.file("docs")) { include("*.md") },
         fileTree("src") { include("*Test/**/ReadmeSamples*.kt") },
+        rootProject.file("swift-package/SwiftTests/Sources/GuideSamples/GuideSamples.swift"),
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documentation")
 }
 

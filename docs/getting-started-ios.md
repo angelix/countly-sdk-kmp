@@ -2,8 +2,8 @@
 
 On iOS the SDK runs in your app's shared Kotlin module, on iOS 15 and later, on devices (`iosArm64`) and on simulators
 on Apple silicon (`iosSimulatorArm64`). Add it to the shared module's `commonMain` as the
-[README](../README.md#installation) shows. The SDK has no Swift API of its own: your Kotlin code calls it, and your
-Swift code calls your Kotlin code.
+[README](../README.md#installation) shows. Your Kotlin code calls the SDK, and your Swift code calls your Kotlin code.
+An app on iOS 18 or later can call the SDK from Swift instead: see [The Swift API](swift-api.md).
 
 ## Initialising
 
