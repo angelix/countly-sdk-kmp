@@ -211,6 +211,6 @@ then open the app again and choose **Start**:
 - The Android app crashes in the `sdk-native` library, which writes a dump of the crash; the SDK reports the dump at
   its next start, and **Improve > Crashes** lists a fatal native crash. The dump of the sample is over a megabyte,
   which the local server's nginx is set to accept (`client_max_body_size` in `sample/server/nginx.conf`).
-- The iOS app aborts, and the SDK records the signal as the app ends: **Improve > Crashes** lists
-  `Fatal Signal: App terminated by SIGABRT`. Run the app without Xcode's debugger for it, which takes the signal
-  before the SDK does.
+- The iOS app writes to memory it does not own, and the SDK records the signal as the app ends:
+  **Improve > Crashes** lists `Fatal Signal: App terminated by SIGSEGV`. Run the app without Xcode's debugger for
+  it, which takes the signal before the SDK does.
