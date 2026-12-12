@@ -92,6 +92,7 @@ the ones an app meets first.
 | A parameter with a default value | Has none in Swift. The SDK's API is overloads nearly everywhere, as the Android SDK's |
 | `Int` | `Int32`. A number written out is taken as it is; a Swift `Int` is converted, `Int32(items)` |
 | `Map<String, Any?>` segmentation and properties | A dictionary: `["plan": "yearly", "trial": false]` |
+| A number in such a dictionary, or given as a value of type `Any?` | An `Int32`, an `Int64` or a `Double`: `["items": Int32(items)]`. A Swift `Int` does not compile there |
 | `Array<String>` of feature names, keys or certificates | The form that takes a list: `giveConsent(featureNames: ["events"])` |
 | A setter that returns the config, for chaining | Returns it in Swift too; `_ =` drops it without a warning |
 | A callback interface, such as `RCDownloadCallback` | A closure handed to the function named after it: `rcDownloadCallback { … }` |
@@ -99,7 +100,7 @@ the ones an app meets first.
 | A `StateFlow` | `.value` for what it holds now, `.asAsyncSequence()` for that and each change |
 | A `SharedFlow`, such as `logMessages` | `.asAsyncSequence()` |
 | An enum entry, such as `RequestResult.Success` | `.Success` |
-| A value of type `Any?`, such as a remote config value | Cast to its Swift type: `value as? String` |
+| A value of type `Any?`, such as a remote config value | Cast to its Swift type: `value as? String`. A number is an `Int32`, an `Int64` when it is beyond one, or a `Double`, and never an `Int` |
 | An `Array<String>` the SDK returns, as `testingGetVariantsForKey` does | Kotlin's `Array`: `variants.size`, `variants[0] as? String` |
 | `ly.count.kmp.sdk.messaging.CountlyPush` | `messaging.CountlyPush.shared` |
 | `UNAuthorizationOptions`, `UNNotificationPresentationOptions` | Their raw value as a `UInt64` |
@@ -109,7 +110,20 @@ the ones an app meets first.
 ```swift
 func recordPurchase(items: Int) {
     let events = Countly.Companion.shared.sharedInstance().events()
-    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "trial": false], count: Int32(items))
+    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "items": Int32(items)], count: 1)
+}
+```
+
+A number in a dictionary is written with its type. A number written out, as `["items": 3]`, is a `Double` there. An
+event's segmentation takes it all the same, but where the SDK asks for an integer it does not: the result of an NPS
+or rating widget whose `rating` is a `Double` is not reported, and the SDK only logs a warning.
+
+```swift
+func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: Int, comment: String) {
+    let feedback = Countly.Companion.shared.sharedInstance().feedback()
+    feedback.reportFeedbackWidgetManually(
+        widgetInfo: widget, widgetData: nil, widgetResult: ["rating": Int32(rating), "comment": comment]
+    )
 }
 ```
 
@@ -137,7 +151,7 @@ with the setters. It can not read the crash's segmentation, metrics or breadcrum
 [What is different or missing](#what-is-different-or-missing).
 
 A Swift error is reported as a Kotlin `Throwable` made from it. `Throwable` is in the module `KotlinStdlib`, which
-comes with the package:
+comes with the package; the file imports it with `import KotlinStdlib`:
 
 ```swift
 func report(_ error: Error) {
@@ -262,9 +276,12 @@ the one that asks for the permission.
 ## What is different or missing
 
 - **A Kotlin exception ends the app.** Swift can not catch what a Kotlin function throws, unless the function is
-  `async`. The SDK throws on purpose in two places: `init`, for a config without a server URL or an app key, or with
-  pinned certificates it can not read, and the module accessors, `events()`, `consent()` and the others, when they are
-  called before `init`. Ask `isInitialized()` first where the order is not certain.
+  `async`. The SDK throws on purpose in three places:
+  - `init`, for a config without a server URL or an app key, with an empty device ID, or with certificate pinning
+    given a list that is empty or holds a certificate it can not read;
+  - the module accessors, `events()`, `consent()` and the others, when they are called before `init`: ask
+    `isInitialized()` first where the order is not certain;
+  - `ratings().recordRatingWidgetWithID`, for a widget ID that is nil or empty.
 - **Three getters of a crash end the app**: `getCrashSegmentation()`, `getCrashMetrics()` and `getBreadcrumbs()` of the
   `CrashData` that a crash filter sees. They return Kotlin's changeable collections, which Swift export does not
   support: the generated call fails when it is made. A filter written in Swift does not call them. It replaces a
@@ -288,4 +305,8 @@ The first three hold for Kotlin 2.5.0, the version the SDK is built with.
 listener for the server. They are not part of `./gradlew check`. To run them, build the debug package with
 `./gradlew :swift-package:exportDebugSwiftPackage`, then run `xcodebuild test -scheme CountlySwiftTests` in
 `swift-package/SwiftTests` with the `-destination` of a simulator. The Swift code of this guide is built with them, from
-`swift-package/SwiftTests/Sources/GuideSamples`.
+`swift-package/SwiftTests/Sources/GuideSamples`. The package was run on simulators only, not on a device.
+
+`./gradlew :swift-package:check` builds the debug package and compares its Swift API with the SDK's ABI dump,
+`sdk/api/sdk.klib.api`. It fails when a function of the SDK is not in the Swift API, apart from the forms that take
+an `Array`, and when Swift export marked something as unavailable.

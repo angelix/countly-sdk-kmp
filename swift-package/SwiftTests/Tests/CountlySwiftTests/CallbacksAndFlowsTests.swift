@@ -20,6 +20,25 @@ final class CallbacksAndFlowsTests: SdkTestCase {
         XCTAssertTrue(request.contains(#""from":"swift""#), "the filter's segmentation is not in the request: \(request)")
     }
 
+    /// A filter written in Swift reads the crash's stack trace and whether it is fatal.
+    func testCrashFilterWrittenInSwift_readsTheCrash() async {
+        let seen = Collected<String>()
+        let countly = startSdk { config in
+            _ = config.crashes.setGlobalCrashFilterCallback(callback: globalCrashFilterCallback { crash in
+                let fatal = crash.getFatal()
+                let firstLine = String(crash.getStackTrace().prefix { $0 != "\n" })
+                Task { await seen.append("fatal: \(fatal), trace: \(firstLine)") }
+                return false
+            })
+        }
+
+        _ = countly.crashes().recordHandledException(exception: ExportedKotlinPackages.kotlin.Throwable(message: "read in Swift"))
+
+        let read = await seen.become(["fatal: false, trace: kotlin.Throwable: read in Swift"])
+        let values = await seen.values
+        XCTAssertTrue(read, "the filter saw: \(values)")
+    }
+
     func testRemoteConfigDownload_async_reportsTheFailureOfAnUnreachableServer() async throws {
         let countly = startSdk()
         listener.stop()
@@ -41,14 +60,14 @@ final class CallbacksAndFlowsTests: SdkTestCase {
 
     /// An array of the SDK comes to Swift as Kotlin's `Array`, which is read by its size and by index.
     func testVariantsOfAKey_comeAsAKotlinArray() async throws {
-        listener.answer(requestsContaining: "method=ab_fetch_variants", with: #"{"button":[{"name":"blue"},{"name":"green"}]}"#)
+        listener.answer(requestsContaining: "method=ab_fetch_variants", with: #"{"button":[{"name":"blue"},{"name":"red"}]}"#)
         let remoteConfig = startSdk().remoteConfig()
 
         _ = try await remoteConfig.testingDownloadVariantInformation()
 
         let variants = remoteConfig.testingGetVariantsForKey(key: "button")
         XCTAssertEqual(variants?.size, 2)
-        XCTAssertEqual(variants?[1] as? String, "green")
+        XCTAssertEqual(variants?[1] as? String, "red")
         XCTAssertEqual(remoteConfig.testingGetAllVariants()["button"]?.size, 2)
     }
 

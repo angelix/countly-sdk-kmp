@@ -13,7 +13,14 @@ func startCountly() {
 
 func recordPurchase(items: Int) {
     let events = Countly.Companion.shared.sharedInstance().events()
-    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "trial": false], count: Int32(items))
+    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "items": Int32(items)], count: 1)
+}
+
+func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: Int, comment: String) {
+    let feedback = Countly.Companion.shared.sharedInstance().feedback()
+    feedback.reportFeedbackWidgetManually(
+        widgetInfo: widget, widgetData: nil, widgetResult: ["rating": Int32(rating), "comment": comment]
+    )
 }
 
 func giveAnalyticsConsent() {

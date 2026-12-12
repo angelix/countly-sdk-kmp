@@ -29,6 +29,15 @@ class SdkTestCase: XCTestCase {
         listener = nil
     }
 
+    /// The segmentation of the event `key` in `request`, the decoded parameters of a request; nil when the request
+    /// carries no such event.
+    func segmentation(ofEvent key: String, in request: String) -> [String: Any]? {
+        guard let parameter = request.components(separatedBy: "&").first(where: { $0.hasPrefix("events=") }),
+              let events = try? JSONSerialization.jsonObject(with: Data(parameter.dropFirst("events=".count).utf8)) as? [[String: Any]]
+        else { return nil }
+        return events.first { $0["key"] as? String == key }?["segmentation"] as? [String: Any]
+    }
+
     /// Starts the SDK with the listener for its server, after `configure` changed the config.
     @discardableResult
     func startSdk(configure: (CountlyConfig) -> Void = { _ in }) -> Countly {
