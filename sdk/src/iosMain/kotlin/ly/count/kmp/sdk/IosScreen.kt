@@ -1,7 +1,7 @@
 // An iOS view controller as a screen of the app, for automatic view tracking: the name its view is recorded under,
 // and the names of its class and of the classes above it, which decide whether it is left out. The order of the
-// names and the list of the system's controllers that are always left out are the Countly iOS SDK's. A screen holds
-// no reference to its view controller.
+// names is the Countly iOS SDK's, and the system's controllers that are always left out are that SDK's list and the
+// controllers of the keyboard it lacks. A screen holds no reference to its view controller.
 @file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 
 package ly.count.kmp.sdk
@@ -20,7 +20,7 @@ import platform.objc.class_getSuperclass
  * of every class above it.
  */
 internal class IosScreen(name: String, private val classNames: List<String>) : AppScreen(name, name) {
-    /** Whether this is one of the controllers the iOS SDK always leaves out: a container, an alert, a keyboard. */
+    /** Whether this is one of the controllers that are always left out: a container, an alert, a keyboard. */
     val excludedByDefault: Boolean
         get() = defaultViewTrackingExclusions.any { isExcludedBy(it) }
 
@@ -57,7 +57,7 @@ private fun classNamesOf(controller: UIViewController): List<String> =
     generateSequence(controller.`class`()) { class_getSuperclass(it) }.map { NSStringFromClass(it) }.toList()
 
 /** The view controllers the Countly iOS SDK never records a view for, by class name. */
-internal val defaultViewTrackingExclusions: List<String> = listOf(
+internal val iosSdkViewTrackingExclusions: List<String> = listOf(
     "CLYInternalViewController",
     "CountlyWebViewController",
     "UINavigationController",
@@ -98,3 +98,18 @@ internal val defaultViewTrackingExclusions: List<String> = listOf(
     "UIMultiColumnViewController",
     "UIKeyCommandDiscoverabilityHUDViewController",
 )
+
+/**
+ * The controllers of the system's keyboard that the iOS SDK's list lacks, by class name. They appear as a text field
+ * takes the focus and as it gives it up, the last of them on iOS 27 and not on iOS 18: recorded, they would end the
+ * view of the app's screen.
+ */
+internal val keyboardViewTrackingExclusions: List<String> = listOf(
+    "_UICursorAccessoryViewController",
+    "UISystemKeyboardDockController",
+    "UIPredictionViewController",
+    "_UISceneHostingViewController",
+)
+
+/** The view controllers no view is ever recorded for, by class name. */
+internal val defaultViewTrackingExclusions: List<String> = iosSdkViewTrackingExclusions + keyboardViewTrackingExclusions

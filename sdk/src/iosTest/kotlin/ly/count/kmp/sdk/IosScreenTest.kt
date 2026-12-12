@@ -83,11 +83,29 @@ class IosScreenTest {
     }
 
     @Test
-    fun theDefaultExclusions_areTheIosSdksList() {
-        assertEquals(39, defaultViewTrackingExclusions.size)
+    fun theDefaultExclusions_areTheIosSdksListAndTheControllersOfTheKeyboard() {
+        assertEquals(39, iosSdkViewTrackingExclusions.size)
+        assertTrue("UINavigationController" in iosSdkViewTrackingExclusions)
+        assertTrue("UIKeyCommandDiscoverabilityHUDViewController" in iosSdkViewTrackingExclusions)
+        assertEquals(iosSdkViewTrackingExclusions + keyboardViewTrackingExclusions, defaultViewTrackingExclusions)
         assertEquals(defaultViewTrackingExclusions.size, defaultViewTrackingExclusions.toSet().size)
-        assertTrue("UINavigationController" in defaultViewTrackingExclusions)
-        assertTrue("UIKeyCommandDiscoverabilityHUDViewController" in defaultViewTrackingExclusions)
+    }
+
+    /**
+     * A text field that takes the focus has controllers of the system's keyboard appear that the iOS SDK's list
+     * lacks. Left in, the keyboard would end the view of the app's screen.
+     */
+    @Test
+    fun theControllersOfTheKeyboard_areExcludedByDefault() {
+        val controllersOfTheKeyboard = listOf(
+            "_UICursorAccessoryViewController",
+            "UISystemKeyboardDockController",
+            "UIPredictionViewController",
+            "_UISceneHostingViewController",
+        )
+        for (name in controllersOfTheKeyboard) {
+            assertTrue(IosScreen(name, listOf(name, "UIViewController", "UIResponder", "NSObject")).excludedByDefault, name)
+        }
     }
 
     @Test
