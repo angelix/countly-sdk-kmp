@@ -608,6 +608,22 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         public suspend fun downloadOmittingKeys(keysToOmit: Array<String>?): RCDownloadResult = awaitDownload { downloadOmittingKeys(keysToOmit, it) }
 
         /**
+         * Downloads every remote config value except those of the keys in the list [keysToOmit], every value when the
+         * list is empty.
+         *
+         * @param callback This is called when the operation concludes
+         */
+        public fun downloadOmittingKeys(keysToOmit: List<String>, callback: RCDownloadCallback?) {
+            downloadOmittingKeys(keysToOmit.toTypedArray(), callback)
+        }
+
+        /**
+         * Downloads every remote config value except those of the keys in the list [keysToOmit], every value when the
+         * list is empty, and returns what [RCDownloadCallback] would hear.
+         */
+        public suspend fun downloadOmittingKeys(keysToOmit: List<String>): RCDownloadResult = downloadOmittingKeys(keysToOmit.toTypedArray())
+
+        /**
          * Manual remote config call that will initiate a download of only the given remote config keys.
          * If no keys are provided then it will download all available RC values
          *
@@ -639,6 +655,22 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          * what [RCDownloadCallback] would hear.
          */
         public suspend fun downloadSpecificKeys(keysToInclude: Array<String>?): RCDownloadResult = awaitDownload { downloadSpecificKeys(keysToInclude, it) }
+
+        /**
+         * Downloads the remote config values of the keys in the list [keysToInclude], every value when the list is
+         * empty.
+         *
+         * @param callback This is called when the operation concludes
+         */
+        public fun downloadSpecificKeys(keysToInclude: List<String>, callback: RCDownloadCallback?) {
+            downloadSpecificKeys(keysToInclude.toTypedArray(), callback)
+        }
+
+        /**
+         * Downloads the remote config values of the keys in the list [keysToInclude], every value when the list is
+         * empty, and returns what [RCDownloadCallback] would hear.
+         */
+        public suspend fun downloadSpecificKeys(keysToInclude: List<String>): RCDownloadResult = downloadSpecificKeys(keysToInclude.toTypedArray())
 
         /**
          * Manual remote config call that will initiate a download of all available remote config keys.
@@ -754,6 +786,11 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             }
         }
 
+        /** Enrolls the user into the A/B tests of the keys in the list [keys]. */
+        public fun enrollIntoABTestsForKeys(keys: List<String>) {
+            enrollIntoABTestsForKeys(keys.toTypedArray())
+        }
+
         /**
          * Removes user from A/B tests for the given keys. If no key provided would remove the user from all tests.
          *
@@ -772,6 +809,11 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
                 exitABTestsForKeysInternal(keys ?: arrayOf())
             }
+        }
+
+        /** Takes the user out of the A/B tests of the keys in the list [keys], out of every test when the list is empty. */
+        public fun exitABTestsForKeys(keys: List<String>) {
+            exitABTestsForKeys(keys.toTypedArray())
         }
 
         /**

@@ -10,6 +10,9 @@ public final class RequestListener: @unchecked Sendable {
     /// The parameters of each request received, decoded; read and written on `queue`.
     private var received: [String] = []
 
+    /// The connections that are open; read and written on `queue`.
+    private var open: [ObjectIdentifier: NWConnection] = [:]
+
     /// Starts listening on a free port of the loopback address.
     public init() throws {
         let parameters = NWParameters.tcp
@@ -41,27 +44,35 @@ public final class RequestListener: @unchecked Sendable {
         }
     }
 
-    /// Stops listening; requests made afterwards find no server.
+    /// Stops listening; requests made afterwards find no server. A request on its way is cut off, so the SDK hears
+    /// at once that it failed and does not wait out its time limit.
     public func stop() {
         listener.cancel()
+        queue.sync { open.values.forEach(close) }
     }
 
     private func serve(_ connection: NWConnection) {
+        open[ObjectIdentifier(connection)] = connection
         connection.start(queue: queue)
         read(connection, buffered: Data())
+    }
+
+    private func close(_ connection: NWConnection) {
+        open[ObjectIdentifier(connection)] = nil
+        connection.cancel()
     }
 
     /// Reads until the request's head and the body its Content-Length announces are complete, then answers.
     private func read(_ connection: NWConnection, buffered: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
+            guard let self, self.open[ObjectIdentifier(connection)] != nil else { return connection.cancel() }
             var buffer = buffered
             if let data { buffer.append(data) }
             if let request = Self.completeRequest(in: buffer) {
                 self.received.append(request)
                 self.answer(connection)
             } else if isComplete || error != nil {
-                connection.cancel()
+                self.close(connection)
             } else {
                 self.read(connection, buffered: buffer)
             }
@@ -89,6 +100,9 @@ public final class RequestListener: @unchecked Sendable {
     private func answer(_ connection: NWConnection) {
         let body = #"{"result":"Success"}"#
         let response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
-        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { [weak self] _ in
+            connection.cancel()
+            self?.open[ObjectIdentifier(connection)] = nil
+        })
     }
 }
