@@ -1,7 +1,7 @@
-// The pictures of a push message, its large icon and its media: their download within limits of time, size and
-// attempts, through the SDK's certificate pins when they are on the SDK's own server, their decoding at the size a
-// notification needs, and the large icon read from the app's resources. Ported from the image loading of the Countly
-// Android SDK's CountlyPush.
+// The pictures of a push message, its large icon and its media: their download within limits of time, size, attempts
+// and redirects, through the SDK's certificate pins when they are on the SDK's own server, their decoding at the size
+// a notification needs, and the large icon read from the app's resources. Ported from the image loading of the
+// Countly Android SDK's CountlyPush.
 package ly.count.kmp.sdk.messaging
 
 import android.content.Context
@@ -66,6 +66,16 @@ internal object PushMedia {
      * Longest side, in pixels, of a large icon. The system shows large icons at around 64dp.
      */
     const val LARGE_ICON_MAX_SIZE: Int = 256
+
+    /**
+     * Most redirects followed for one image, as many as Android's own HTTP client follows.
+     */
+    private const val MEDIA_MAX_REDIRECTS = 5
+
+    /**
+     * The HTTP status codes that send a download on to another address.
+     */
+    private val REDIRECT_STATUS_CODES = setOf(300, 301, 302, 303, 307, 308)
 
     /**
      * Tag the rich push media and large icon download sockets are attributed to in network usage
@@ -222,11 +232,7 @@ internal object PushMedia {
             val previousSocketTag = TrafficStats.getThreadStatsTag()
             TrafficStats.setThreadStatsTag(MEDIA_DOWNLOAD_SOCKET_TAG)
             try {
-                connection = openResourceConnection(url) as HttpURLConnection
-                connection.doInput = true
-                connection.connectTimeout = remaining.toInt()
-                connection.readTimeout = remaining.toInt()
-                connection.connect()
+                connection = connectFollowingRedirects(url, remaining.toInt())
                 input = connection.inputStream
 
                 val data = readAtMost(input, MEDIA_MAX_BYTES)
@@ -253,6 +259,63 @@ internal object PushMedia {
             }
         }
         return null
+    }
+
+    /**
+     * Connects to an image and follows its redirects one connection at a time, so that each address is opened as
+     * [openResourceConnection] opens it: a redirect that leads to the SDK's own server is checked against its pins,
+     * as that server's own address is. As Android's own HTTP client, it follows at most [MEDIA_MAX_REDIRECTS]
+     * redirects, and none from an http address to an https one or back.
+     *
+     * @param url image URL
+     * @param timeout connection and read timeout of each connection, in milliseconds
+     * @return the connected connection whose answer is not a redirect that is followed, for the caller to disconnect
+     * @throws IOException when a connection fails or there are more redirects than are followed
+     */
+    private fun connectFollowingRedirects(url: URL, timeout: Int): HttpURLConnection {
+        var current = url
+        for (redirects in 0..MEDIA_MAX_REDIRECTS) {
+            val connection = openResourceConnection(current) as HttpURLConnection
+            val next = try {
+                connection.instanceFollowRedirects = false
+                connection.doInput = true
+                connection.connectTimeout = timeout
+                connection.readTimeout = timeout
+                connection.connect()
+                redirectTarget(connection, current)
+            } catch (t: Throwable) {
+                connection.disconnect()
+                throw t
+            }
+            if (next == null) {
+                return connection
+            }
+            connection.disconnect()
+            current = next
+        }
+        throw IOException("more than [$MEDIA_MAX_REDIRECTS] redirects")
+    }
+
+    /**
+     * Where the answer of [connection] sends a download of [url] on to.
+     *
+     * @param connection the connected connection
+     * @param url the address it was opened for
+     * @return the next address, or null when the answer is not a redirect, names no address, or names one of the
+     * other kind, an http address for an https one or back
+     * @throws IOException when the answer can not be read
+     */
+    private fun redirectTarget(connection: HttpURLConnection, url: URL): URL? {
+        if (connection.responseCode !in REDIRECT_STATUS_CODES) {
+            return null
+        }
+        val location = connection.getHeaderField("Location") ?: return null
+        val target = try {
+            URL(url, location)
+        } catch (e: MalformedURLException) {
+            return null
+        }
+        return if (target.protocol.equals(url.protocol, ignoreCase = true)) target else null
     }
 
     /**

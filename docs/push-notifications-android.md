@@ -114,8 +114,10 @@ and a link is not opened either.
 A notification's picture and large icon are downloaded before it is posted, for eight seconds at most; when they do
 not arrive in time, or are not pictures, the notification is posted without them. They are read from `http` and
 `https` addresses only, and a plain `http` address needs a network security configuration of your app that permits
-cleartext traffic to its host. A large icon that is not such an address is taken as the name of a drawable or mipmap
-resource of your app.
+cleartext traffic to its host. A redirect is followed up to five times, though not from `http` to `https` or back.
+With certificate or public key pinning, a picture on the SDK's own server is read only when the server passes the
+pins, also when a redirect leads there. A large icon that is not such an address is taken as the name of a drawable
+or mipmap resource of your app.
 `CountlyPush.setNotificationAccentColor` sets the notifications' accent colour; the system shows it opaque whatever
 alpha it is given.
 

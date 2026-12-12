@@ -176,6 +176,13 @@ shows how an app uses it. These things differ:
 - **A notification's sound** is its channel's. A sound named in the message is not applied: from Android 8.0 on the
   system ignores it.
 - **Pictures and large icons** are read from `http` and `https` addresses only.
+- **A redirect of a picture or a large icon** that leads to the SDK's own server is checked against that server's
+  pins. The Android SDK leaves redirects to the system's HTTP client, which reads such a one without the pins. As
+  that client, the SDK follows five redirects at most, and none between `http` and `https`.
+- **Whether Firebase's or Huawei's classes are there** is found out without initialising them. With the Android SDK
+  a class that fails to initialise ends the app at `CountlyPush.init`.
+- **The push activity's task** is named after the app, `<application ID>.CountlyPushActivity`. The Android SDK names
+  it `.CountlyPushActivity` in every app.
 - **A tapped button is recorded with its own index**, also when the server's message holds a button before it that
   could not be read. The Android SDK records the button's place among the ones it could read, which names another
   button on the server. A tap whose index names no button records nothing.
