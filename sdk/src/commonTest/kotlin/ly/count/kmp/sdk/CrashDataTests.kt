@@ -228,6 +228,32 @@ class CrashDataTests {
     }
 
     /** The changed fields as a number: the stack trace is the highest of the five bits, the fatal flag the lowest. */
+    /**
+     * The setters take collections that can not be changed, as an app written in Swift hands them in, and the crash
+     * data keeps a copy of each that can be.
+     */
+    @Test
+    fun setters_takeReadOnlyCollections_andKeepThemChangeable() {
+        val crashData = crashData()
+        val crashSegmentation: Map<String, Any?> = mapOf("a" to 1)
+        val crashMetrics: Map<String, Any?> = mapOf("m" to "1")
+        val breadcrumbs: List<String> = listOf("b")
+
+        crashData.setCrashSegmentation(crashSegmentation)
+        crashData.setCrashMetrics(crashMetrics)
+        crashData.setBreadcrumbs(breadcrumbs)
+        crashData.getCrashSegmentation()["c"] = 2
+        crashData.getCrashMetrics()["n"] = "2"
+        crashData.getBreadcrumbs().add("d")
+
+        assertEquals(mapOf<String, Any?>("a" to 1, "c" to 2), crashData.getCrashSegmentation())
+        assertEquals(mapOf<String, Any?>("m" to "1", "n" to "2"), crashData.getCrashMetrics())
+        assertEquals(listOf("b", "d"), crashData.getBreadcrumbs())
+        assertEquals(mapOf<String, Any?>("a" to 1), crashSegmentation)
+        assertEquals(mapOf<String, Any?>("m" to "1"), crashMetrics)
+        assertEquals(listOf("b"), breadcrumbs)
+    }
+
     private fun validateChanged(
         crashData: CrashData,
         stackTraceChanged: Boolean,

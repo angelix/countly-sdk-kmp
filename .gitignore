@@ -43,6 +43,9 @@ Pods/
 .swiftpm/
 .build/
 
+# The Swift package that Kotlin's Swift export generates from the SDK
+swift-package/SwiftPackage/
+
 # macOS / Windows / Linux
 .DS_Store
 Thumbs.db

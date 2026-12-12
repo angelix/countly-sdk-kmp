@@ -3,6 +3,7 @@
 
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -65,6 +66,16 @@ kotlin {
 
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
+
+    // The names the SDK has in a Swift API that Kotlin's Swift export generates from it: the module an app imports,
+    // and the package its names are not prefixed with.
+    export {
+        @OptIn(ExperimentalSwiftExportDsl::class)
+        swift {
+            moduleName = "Countly"
+            rootPackage = "ly.count.kmp.sdk"
+        }
+    }
 
     sourceSets {
         all {

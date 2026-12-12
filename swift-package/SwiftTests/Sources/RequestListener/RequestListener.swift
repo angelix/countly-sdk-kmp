@@ -1,0 +1,94 @@
+// A local HTTP listener for the Swift tests: it answers every request the way a Countly server that accepted it
+// does, and keeps what each request carried, so a test can wait for a request the SDK makes and read its parameters.
+import Foundation
+import Network
+
+public final class RequestListener: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "ly.count.kmp.swifttests.RequestListener")
+
+    /// The parameters of each request received, decoded; read and written on `queue`.
+    private var received: [String] = []
+
+    /// Starts listening on a free port of the loopback address.
+    public init() throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        let started = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready, .failed, .cancelled: started.signal()
+            default: break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
+        listener.start(queue: queue)
+        _ = started.wait(timeout: .now() + 5)
+        guard listener.port != nil else { throw NWError.posix(.EADDRNOTAVAIL) }
+    }
+
+    /// The server URL to give the SDK.
+    public var url: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+    /// The parameters of the requests received so far that contain `text`, waiting up to `timeout` for the first.
+    public func requests(containing text: String, timeout: TimeInterval = 10) async -> [String] {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            let matching = queue.sync { received.filter { $0.contains(text) } }
+            if !matching.isEmpty || Date() >= deadline { return matching }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
+    /// Stops listening; requests made afterwards find no server.
+    public func stop() {
+        listener.cancel()
+    }
+
+    private func serve(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        read(connection, buffered: Data())
+    }
+
+    /// Reads until the request's head and the body its Content-Length announces are complete, then answers.
+    private func read(_ connection: NWConnection, buffered: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, isComplete, error in
+            guard let self else { return }
+            var buffer = buffered
+            if let data { buffer.append(data) }
+            if let request = Self.completeRequest(in: buffer) {
+                self.received.append(request)
+                self.answer(connection)
+            } else if isComplete || error != nil {
+                connection.cancel()
+            } else {
+                self.read(connection, buffered: buffer)
+            }
+        }
+    }
+
+    /// The decoded parameters of the request in `buffer`: its query and its body, or nil while it is incomplete.
+    private static func completeRequest(in buffer: Data) -> String? {
+        guard let headEnd = buffer.range(of: Data("\r\n\r\n".utf8)) else { return nil }
+        let head = String(decoding: buffer[..<headEnd.lowerBound], as: UTF8.self)
+        let lines = head.components(separatedBy: "\r\n")
+        let contentLength = lines.dropFirst().compactMap { line -> Int? in
+            let parts = line.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2, parts[0].lowercased() == "content-length" else { return nil }
+            return Int(parts[1].trimmingCharacters(in: .whitespaces))
+        }.first ?? 0
+        let body = buffer[headEnd.upperBound...]
+        guard body.count >= contentLength else { return nil }
+        let target = lines.first?.split(separator: " ").dropFirst().first.map(String.init) ?? ""
+        let query = target.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+        let parameters = [query, String(decoding: body.prefix(contentLength), as: UTF8.self)].filter { !$0.isEmpty }.joined(separator: "&")
+        return parameters.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? parameters
+    }
+
+    private func answer(_ connection: NWConnection) {
+        let body = #"{"result":"Success"}"#
+        let response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+    }
+}

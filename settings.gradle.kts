@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 rootProject.name = "countly-sdk-kmp"
 
 include(":sdk")
+include(":swift-package")
