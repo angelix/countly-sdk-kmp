@@ -11,7 +11,7 @@ it adds `suspend` functions and flows for Kotlin callers.
 | Platform | Kotlin targets | Requirements |
 |---|---|---|
 | Android | `android` | minSdk 26 (Android 8.0) |
-| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15 |
+| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15; iOS 18 for the [Swift API](docs/swift-api.md) |
 | JVM (desktop and server) | `jvm` | Java 17 |
 
 The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
@@ -111,6 +111,9 @@ fun startCountly() {
     Countly.sharedInstance().init(config)
 }
 ```
+
+On iOS 18 and later, an app written in Swift can call the SDK itself, without Kotlin code of its own. It adds this
+repository as a Swift package, with the branch `swift-package`: [The Swift API](docs/swift-api.md) shows how.
 
 ### JVM
 
@@ -287,6 +290,7 @@ this repository.
   [JVM](docs/getting-started-jvm.md)
 - Push notifications on [Android](docs/push-notifications-android.md) and [iOS](docs/push-notifications-ios.md)
 - [Kotlin additions](docs/kotlin-additions.md): `suspend` functions and flows
+- [The Swift API](docs/swift-api.md): calling the SDK from Swift, on iOS 18 and later
 - [Differences from the Android SDK](docs/differences-from-android-sdk.md)
 - The API reference: `./gradlew :sdk:dokkaGenerate` writes it to `sdk/build/dokka/html`
 - [Changelog](CHANGELOG.md)

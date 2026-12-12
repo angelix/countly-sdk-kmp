@@ -12,7 +12,7 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 | Android SDK | This SDK |
 |---|---|
 | `Map<String, Object>` segmentation and properties | `Map<String, Any?>` |
-| `String[]` | `Array<String>` |
+| `String[]` | `Array<String>`, and beside each function that takes one a form that takes a `List<String>`, which Kotlin and Swift see and Java does not |
 | `Exception` parameters, as in `recordHandledException` | `Throwable` |
 | `org.json.JSONObject` and `JSONArray` in feedback widget data (`getFeedbackWidgetData`, `RetrieveFeedbackWidgetData`, `reportFeedbackWidgetManually`) | kotlinx.serialization `JsonObject` and `JsonArray` |
 | Remote config values holding JSON: `JSONObject`, `JSONArray`, `JSONObject.NULL` | `JsonObject`, `JsonArray`, `JsonNull` |
@@ -45,6 +45,12 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
+- **The `rating` of a widget's result.** `reportFeedbackWidgetManually` takes a whole number of any type as the
+  `rating` of an NPS or rating widget, `9L` and `9.0` as well as `9`, and reports it as an integer. The Android SDK
+  reports the result only when the rating is an `Integer`. A number with a fraction, or one that an `Int` can not
+  hold, is refused as there.
+- **`CrashData`'s setters** copy the map or list they are given, where the Android SDK keeps the one given: changing
+  that map or list afterwards does not change the crash. They take read-only maps and lists as well.
 - **The dumps of native crashes.** They are reported oldest first, and a named instance warns that it leaves them
   only when there are some. The Android SDK reports them in the order the file system lists them, and a named
   instance warns at every init.

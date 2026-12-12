@@ -6,6 +6,7 @@ package ly.count.kmp.sdk
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.jvm.JvmSynthetic
 
 /** The request queue module of an SDK instance; the app reaches it through [RequestQueue]. */
 public class ModuleRequestQueue internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -520,6 +521,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
          *
          * @return true when anything was written; false when nothing was waiting to be written, or outside explicit storage mode
          */
+        @JvmSynthetic
         public suspend fun esWriteCachesToPersistenceAndWait(): Boolean = withContext(_cly.backgroundDispatcher) {
             var writePerformed = false
             esWriteCachesToPersistence { writePerformed = it }

@@ -7,6 +7,7 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlin.jvm.JvmSynthetic
 
 /**
  * The settings a Countly instance is initialised with. Create one, set what the app needs through
@@ -351,6 +352,15 @@ public open class CountlyConfig() {
     }
 
     /**
+     * Sets which features have consent at init, in case consent is required, from a list of their names.
+     *
+     * @param featureNames the names of the features consent is given to at init
+     * @return Returns the same config object for convenient linking
+     */
+    @JvmSynthetic
+    public fun setConsentEnabled(featureNames: List<String>): CountlyConfig = setConsentEnabled(featureNames.toTypedArray())
+
+    /**
      * Give consent to all features
      *
      * @return Returns the same config object for convenient linking
@@ -442,6 +452,15 @@ public open class CountlyConfig() {
     }
 
     /**
+     * Allows public key pinning, as the form that takes an array does, with the SSL public keys in a list.
+     *
+     * @param certificates List of SSL public keys
+     * @return Returns the same config object for convenient linking
+     */
+    @JvmSynthetic
+    public fun enablePublicKeyPinning(certificates: List<String>): CountlyConfig = enablePublicKeyPinning(certificates.toTypedArray())
+
+    /**
      * Allows certificate pinning.
      * Supply list of SSL certificates (base64-encoded strings between "-----BEGIN CERTIFICATE-----" and "-----END CERTIFICATE-----";
      * line breaks in them are ignored) along with server URL starting with "https://". Countly will only accept connections to the server
@@ -456,6 +475,15 @@ public open class CountlyConfig() {
         certificatePinningCertificates = certificates
         return this
     }
+
+    /**
+     * Allows certificate pinning, as the form that takes an array does, with the SSL certificates in a list.
+     *
+     * @param certificates List of SSL certificates
+     * @return Returns the same config object for convenient linking
+     */
+    @JvmSynthetic
+    public fun enableCertificatePinning(certificates: List<String>): CountlyConfig = enableCertificatePinning(certificates.toTypedArray())
 
     /**
      * Set if Countly SDK should ignore app crawlers
@@ -478,6 +506,15 @@ public open class CountlyConfig() {
         this.appCrawlerNames = appCrawlerNames
         return this
     }
+
+    /**
+     * The app crawler names that should be ignored, as a list.
+     *
+     * @param appCrawlerNames the names to be ignored
+     * @return Returns the same config object for convenient linking
+     */
+    @JvmSynthetic
+    public fun setAppCrawlerNames(appCrawlerNames: List<String>): CountlyConfig = setAppCrawlerNames(appCrawlerNames.toTypedArray())
 
     /**
      * Set the threshold for event grouping. Event count that is bellow the

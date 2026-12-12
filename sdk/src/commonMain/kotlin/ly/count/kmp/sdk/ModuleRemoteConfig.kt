@@ -21,6 +21,7 @@ import ly.count.kmp.sdk.internal.json.JSONException
 import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.resume
+import kotlin.jvm.JvmSynthetic
 
 /** The remote config and A/B testing of an SDK instance; the app reaches it through [RemoteConfig]. */
 public class ModuleRemoteConfig internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -605,7 +606,26 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          * Downloads every remote config value except those of [keysToOmit], every value when it is null or empty, and
          * returns what [RCDownloadCallback] would hear.
          */
+        @JvmSynthetic
         public suspend fun downloadOmittingKeys(keysToOmit: Array<String>?): RCDownloadResult = awaitDownload { downloadOmittingKeys(keysToOmit, it) }
+
+        /**
+         * Downloads every remote config value except those of the keys in the list [keysToOmit], every value when the
+         * list is empty.
+         *
+         * @param callback This is called when the operation concludes
+         */
+        @JvmSynthetic
+        public fun downloadOmittingKeys(keysToOmit: List<String>, callback: RCDownloadCallback?) {
+            downloadOmittingKeys(keysToOmit.toTypedArray(), callback)
+        }
+
+        /**
+         * Downloads every remote config value except those of the keys in the list [keysToOmit], every value when the
+         * list is empty, and returns what [RCDownloadCallback] would hear.
+         */
+        @JvmSynthetic
+        public suspend fun downloadOmittingKeys(keysToOmit: List<String>): RCDownloadResult = downloadOmittingKeys(keysToOmit.toTypedArray())
 
         /**
          * Manual remote config call that will initiate a download of only the given remote config keys.
@@ -638,7 +658,26 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          * Downloads the remote config values of [keysToInclude], every value when it is null or empty, and returns
          * what [RCDownloadCallback] would hear.
          */
+        @JvmSynthetic
         public suspend fun downloadSpecificKeys(keysToInclude: Array<String>?): RCDownloadResult = awaitDownload { downloadSpecificKeys(keysToInclude, it) }
+
+        /**
+         * Downloads the remote config values of the keys in the list [keysToInclude], every value when the list is
+         * empty.
+         *
+         * @param callback This is called when the operation concludes
+         */
+        @JvmSynthetic
+        public fun downloadSpecificKeys(keysToInclude: List<String>, callback: RCDownloadCallback?) {
+            downloadSpecificKeys(keysToInclude.toTypedArray(), callback)
+        }
+
+        /**
+         * Downloads the remote config values of the keys in the list [keysToInclude], every value when the list is
+         * empty, and returns what [RCDownloadCallback] would hear.
+         */
+        @JvmSynthetic
+        public suspend fun downloadSpecificKeys(keysToInclude: List<String>): RCDownloadResult = downloadSpecificKeys(keysToInclude.toTypedArray())
 
         /**
          * Manual remote config call that will initiate a download of all available remote config keys.
@@ -663,6 +702,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
         }
 
         /** Downloads every remote config value and returns what [RCDownloadCallback] would hear. */
+        @JvmSynthetic
         public suspend fun downloadAllKeys(): RCDownloadResult = awaitDownload { downloadAllKeys(it) }
 
         /**
@@ -754,6 +794,12 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             }
         }
 
+        /** Enrolls the user into the A/B tests of the keys in the list [keys]. */
+        @JvmSynthetic
+        public fun enrollIntoABTestsForKeys(keys: List<String>) {
+            enrollIntoABTestsForKeys(keys.toTypedArray())
+        }
+
         /**
          * Removes user from A/B tests for the given keys. If no key provided would remove the user from all tests.
          *
@@ -772,6 +818,12 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
 
                 exitABTestsForKeysInternal(keys ?: arrayOf())
             }
+        }
+
+        /** Takes the user out of the A/B tests of the keys in the list [keys], out of every test when the list is empty. */
+        @JvmSynthetic
+        public fun exitABTestsForKeys(keys: List<String>) {
+            exitABTestsForKeys(keys.toTypedArray())
         }
 
         /**
@@ -892,6 +944,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          *
          * This call is not meant for production. It should only be used to facilitate testing of A/B test experiments.
          */
+        @JvmSynthetic
         public suspend fun testingDownloadVariantInformation(): RCVariantResult = awaitVariant { downloadVariantInformation(it, false) }
 
         /**
@@ -911,6 +964,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          *
          * This call is not meant for production. It should only be used to facilitate testing of A/B test experiments.
          */
+        @JvmSynthetic
         public suspend fun testingDownloadExperimentInformation(): RCVariantResult = awaitVariant { downloadVariantInformation(it, true) }
 
         /**
@@ -935,6 +989,7 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
          * @param keyName - key value retrieved from the fetched variants
          * @param variantName - name of the variant for the key to enroll
          */
+        @JvmSynthetic
         public suspend fun testingEnrollIntoVariant(keyName: String?, variantName: String): RCVariantResult = awaitVariant { enrollIntoVariant(keyName, variantName, it) }
 
         /**

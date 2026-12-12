@@ -1,0 +1,50 @@
+# Publishes the SDK's Swift package on every commit to main: checks that the Swift API holds the SDK's functions, runs
+# the Swift tests on a simulator, and replaces the only commit of the branch swift-package with the release package.
+# Apps add https://github.com/angelix/countly-sdk-kmp as a package dependency, with the branch swift-package.
+name: Publish Swift package
+
+on:
+  push:
+    branches: [main]
+
+# One publication at a time: a run that is publishing finishes before the next one starts.
+concurrency:
+  group: swift-package
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Swift export and the simulator need macOS.
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      # To push the branch that holds the package.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The token that can write is handed to the last step only, and not kept in the clone for the steps between.
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Check that the Swift API holds the SDK's functions
+        run: ./gradlew :swift-package:check
+
+      - name: Run the Swift tests
+        run: swift-package/run-swift-tests.sh
+
+      - name: Export the release package
+        run: ./gradlew :swift-package:exportReleaseSwiftPackage
+
+      - name: Publish the package to its branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          swift-package/publish-package-branch.sh "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" swift-package "${GITHUB_SHA}"

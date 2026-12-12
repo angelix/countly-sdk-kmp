@@ -120,11 +120,13 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun disableViewRestartForManualRecording ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableAutomaticViewShortNames ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableAutomaticViewTracking ()Lly/count/kmp/sdk/CountlyConfig;
+	public final synthetic fun enableCertificatePinning (Ljava/util/List;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableCertificatePinning ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableClearStoredDeviceId ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableExplicitStorageMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControlHybridMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final synthetic fun enablePublicKeyPinning (Ljava/util/List;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enablePublicKeyPinning ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRemoteConfigAutomaticTriggers ()Lly/count/kmp/sdk/CountlyConfig;
@@ -137,8 +139,10 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun getExperimental ()Lly/count/kmp/sdk/ConfigExperimental;
 	public final fun getSdkInternalLimits ()Lly/count/kmp/sdk/ConfigSdkInternalLimits;
 	public final fun giveAllConsents ()Lly/count/kmp/sdk/CountlyConfig;
+	public final synthetic fun setAppCrawlerNames (Ljava/util/List;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setAppCrawlerNames ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setAppKey (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final synthetic fun setConsentEnabled (Ljava/util/List;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setConsentEnabled ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setDeviceId (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setDirectAttribution (Ljava/lang/String;Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
@@ -354,13 +358,17 @@ public final class ly/count/kmp/sdk/ModuleConsent : ly/count/kmp/sdk/ModuleBase 
 
 public final class ly/count/kmp/sdk/ModuleConsent$Consent {
 	public final fun checkAllConsent ()V
+	public final synthetic fun createFeatureGroup (Ljava/lang/String;Ljava/util/List;)V
 	public final fun createFeatureGroup (Ljava/lang/String;[Ljava/lang/String;)V
 	public final fun getConsent (Ljava/lang/String;)Z
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final synthetic fun giveConsent (Ljava/util/List;)V
 	public final fun giveConsent ([Ljava/lang/String;)V
 	public final fun giveConsentAll ()V
+	public final synthetic fun removeConsent (Ljava/util/List;)V
 	public final fun removeConsent ([Ljava/lang/String;)V
 	public final fun removeConsentAll ()V
+	public final synthetic fun setConsent (Ljava/util/List;Z)V
 	public final fun setConsent ([Ljava/lang/String;Z)V
 	public final fun setConsentFeatureGroup (Ljava/lang/String;Z)V
 }
@@ -432,9 +440,9 @@ public final class ly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget {
 }
 
 public final class ly/count/kmp/sdk/ModuleFeedback$Feedback {
-	public final fun getAvailableFeedbackWidgets (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun getAvailableFeedbackWidgets (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAvailableFeedbackWidgets (Lly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgets;)V
-	public final fun getFeedbackWidgetData (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun getFeedbackWidgetData (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getFeedbackWidgetData (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lly/count/kmp/sdk/ModuleFeedback$RetrieveFeedbackWidgetData;)V
 	public final fun reportFeedbackWidgetManually (Lly/count/kmp/sdk/ModuleFeedback$CountlyFeedbackWidget;Lkotlinx/serialization/json/JsonObject;Ljava/util/Map;)V
 }
@@ -508,13 +516,19 @@ public final class ly/count/kmp/sdk/ModuleRemoteConfig$Companion {
 
 public final class ly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig {
 	public final fun clearAll ()V
-	public final fun downloadAllKeys (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun downloadAllKeys (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun downloadAllKeys (Lly/count/kmp/sdk/RCDownloadCallback;)V
-	public final fun downloadOmittingKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun downloadOmittingKeys (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun downloadOmittingKeys (Ljava/util/List;Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final synthetic fun downloadOmittingKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun downloadOmittingKeys ([Ljava/lang/String;Lly/count/kmp/sdk/RCDownloadCallback;)V
-	public final fun downloadSpecificKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun downloadSpecificKeys (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun downloadSpecificKeys (Ljava/util/List;Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final synthetic fun downloadSpecificKeys ([Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun downloadSpecificKeys ([Ljava/lang/String;Lly/count/kmp/sdk/RCDownloadCallback;)V
+	public final synthetic fun enrollIntoABTestsForKeys (Ljava/util/List;)V
 	public final fun enrollIntoABTestsForKeys ([Ljava/lang/String;)V
+	public final synthetic fun exitABTestsForKeys (Ljava/util/List;)V
 	public final fun exitABTestsForKeys ([Ljava/lang/String;)V
 	public final fun getAllValuesAndEnroll ()Ljava/util/Map;
 	public final fun getCachedValues ()Lkotlinx/coroutines/flow/StateFlow;
@@ -524,11 +538,11 @@ public final class ly/count/kmp/sdk/ModuleRemoteConfig$RemoteConfig {
 	public final fun getValues ()Ljava/util/Map;
 	public final fun registerDownloadCallback (Lly/count/kmp/sdk/RCDownloadCallback;)V
 	public final fun removeDownloadCallback (Lly/count/kmp/sdk/RCDownloadCallback;)V
-	public final fun testingDownloadExperimentInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun testingDownloadExperimentInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun testingDownloadExperimentInformation (Lly/count/kmp/sdk/RCVariantCallback;)V
-	public final fun testingDownloadVariantInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun testingDownloadVariantInformation (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun testingDownloadVariantInformation (Lly/count/kmp/sdk/RCVariantCallback;)V
-	public final fun testingEnrollIntoVariant (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun testingEnrollIntoVariant (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun testingEnrollIntoVariant (Ljava/lang/String;Ljava/lang/String;Lly/count/kmp/sdk/RCVariantCallback;)V
 	public final fun testingGetAllExperimentInfo ()Ljava/util/Map;
 	public final fun testingGetAllVariants ()Ljava/util/Map;
@@ -547,7 +561,7 @@ public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
 	public final fun eraseWrongAppKeyRequests ()V
 	public final fun esWriteCachesToPersistence ()V
 	public final fun esWriteCachesToPersistence (Lly/count/kmp/sdk/ExplicitStorageCallback;)V
-	public final fun esWriteCachesToPersistenceAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final synthetic fun esWriteCachesToPersistenceAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flushQueues ()V
 	public final fun ifShouldIgnoreCrawlers ()Z
 	public final fun isDeviceAppCrawler ()Z

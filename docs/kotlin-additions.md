@@ -1,7 +1,9 @@
 # Kotlin additions
 
 The SDK keeps the Android SDK's API, callbacks included, so code written against the Android SDK reads the same here.
-For Kotlin callers it adds `suspend` functions and flows next to that API. They replace nothing.
+For Kotlin callers it adds `suspend` functions and flows next to that API. They replace nothing. Java does not see the
+`suspend` functions, so a call such as `downloadAllKeys(null)` in Java code names the callback form, as it does with
+the Android SDK.
 
 ## Suspend functions
 

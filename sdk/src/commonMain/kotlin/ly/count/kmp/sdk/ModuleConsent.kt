@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.concurrent.Volatile
+import kotlin.jvm.JvmSynthetic
 
 /** The consent module of an SDK instance; the app reaches it through [Consent]. */
 public class ModuleConsent internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -352,6 +353,12 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
             }
         }
 
+        /** Removes the consent of the features the list [featureNames] names. */
+        @JvmSynthetic
+        public fun removeConsent(featureNames: List<String>) {
+            removeConsent(featureNames.toTypedArray())
+        }
+
         /** Gives consent to every feature. */
         public fun giveConsentAll() {
             synchronized(_cly.lock) {
@@ -374,6 +381,12 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
             }
         }
 
+        /** Gives consent to the features the list [featureNames] names. */
+        @JvmSynthetic
+        public fun giveConsent(featureNames: List<String>) {
+            giveConsent(featureNames.toTypedArray())
+        }
+
         /** Gives or removes, by [isConsentGiven], the consent of the features named [featureNames]. */
         public fun setConsent(featureNames: Array<String>?, isConsentGiven: Boolean) {
             L.i("[Countly] setConsent")
@@ -383,6 +396,12 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
                 }
                 setConsentInternal(featureNames, isConsentGiven, ConsentChangeSource.ChangeConsentCall)
             }
+        }
+
+        /** Gives or removes, by [isConsentGiven], the consent of the features the list [featureNames] names. */
+        @JvmSynthetic
+        public fun setConsent(featureNames: List<String>, isConsentGiven: Boolean) {
+            setConsent(featureNames.toTypedArray(), isConsentGiven)
         }
 
         /** Gives or removes, by [isConsentGiven], the consent of the features in the group named [groupName]. */
@@ -409,6 +428,12 @@ public class ModuleConsent internal constructor(cly: Countly, config: CountlyCon
                 }
                 groupedFeatures[groupName] = features
             }
+        }
+
+        /** Groups the features the list [features] names under [groupName], for [setConsentFeatureGroup]. */
+        @JvmSynthetic
+        public fun createFeatureGroup(groupName: String?, features: List<String>) {
+            createFeatureGroup(groupName, features.toTypedArray())
         }
     }
 

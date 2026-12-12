@@ -26,6 +26,11 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
 - Signal crashes on iOS: a signal that ends the app, as a bad memory access sends one, is reported as a fatal crash,
   as the iOS SDK reports it. Crash reports on iOS carry the binary images of their stack trace, which the server
   needs to turn its addresses into names.
+- A Swift API on iOS 18 and later, which Kotlin's Swift export generates: the module `swift-package` builds the SDK
+  as a Swift package, which every commit to `main` publishes on the branch `swift-package`, and an app that exports a
+  Kotlin module of its own gets the SDK as the Swift module `Countly`.
+  Each function that takes an `Array<String>` of names also takes a `List<String>`, the form Swift can call.
+  [The Swift API](docs/swift-api.md) lists what does not come through Swift export yet.
 
 Not supported yet: widget and star-rating presentation, and content and journeys.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

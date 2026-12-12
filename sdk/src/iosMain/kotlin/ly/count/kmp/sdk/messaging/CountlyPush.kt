@@ -21,13 +21,11 @@ import platform.Foundation.NSURL
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
-import platform.UserNotifications.UNAuthorizationOptions
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationDefaultActionIdentifier
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionNone
-import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationResponse
 import kotlin.concurrent.Volatile
 
@@ -140,11 +138,11 @@ public object CountlyPush {
     /**
      * Asks the user for the permission to show notifications, and sends the token once the user answered.
      *
-     * @param options what to ask for; 0 asks for badge, sound and alert
+     * @param options what to ask for, the raw value of `UNAuthorizationOptions`; 0 asks for badge, sound and alert
      * @param completion told the user's answer. It is also told when nothing was asked, without push consent or
      * before the push code is initialized: that the permission was not granted
      */
-    public fun askForNotificationPermission(options: UNAuthorizationOptions, completion: ((granted: Boolean, error: NSError?) -> Unit)?) {
+    public fun askForNotificationPermission(options: ULong, completion: ((granted: Boolean, error: NSError?) -> Unit)?) {
         guarded("askForNotificationPermission") {
             L.i("[CountlyPush, askForNotificationPermission] notification permission requested, options: [$options], completionProvided: [${completion != null}]")
 
@@ -185,13 +183,14 @@ public object CountlyPush {
      * To be called from the notification centre delegate's `userNotificationCenter(_:willPresent:withCompletionHandler:)`.
      *
      * @param notification the notification that arrived while the app is in the foreground
-     * @return what to present for it; null when it is not Countly's
+     * @return what to present for it, the raw value of `UNNotificationPresentationOptions`; null when it is not
+     * Countly's
      */
-    public fun willPresent(notification: UNNotification): UNNotificationPresentationOptions? =
+    public fun willPresent(notification: UNNotification): ULong? =
         presentationOptions(notification.request.content.userInfo)
 
     /** [willPresent] for a notification with the user info [userInfo]. */
-    internal fun presentationOptions(userInfo: Map<Any?, *>): UNNotificationPresentationOptions? =
+    internal fun presentationOptions(userInfo: Map<Any?, *>): ULong? =
         guarded("willPresent", null) {
             val config = configFor("willPresent") ?: return null
             L.d("[CountlyPush, willPresent] notification received while the app is in the foreground, showNotificationsInForeground: [${config.showNotificationsInForeground}]")

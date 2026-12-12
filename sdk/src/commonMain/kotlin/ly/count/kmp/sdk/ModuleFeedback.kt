@@ -11,6 +11,7 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import ly.count.kmp.sdk.internal.json.toJSONObject
 import ly.count.kmp.sdk.internal.json.toJsonObject
 import kotlin.coroutines.resume
+import kotlin.jvm.JvmSynthetic
 
 /** The feedback widgets of an SDK instance; the app reaches them through [Feedback]. */
 public class ModuleFeedback internal constructor(cly: Countly, config: CountlyConfig) : ModuleBase(cly, config) {
@@ -257,12 +258,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
                     }
 
                     //check rating data type
-                    val ratingValue = result["rating"]
-                    if (ratingValue !is Int) {
+                    val ratingValue = integerOf(result["rating"])
+                    if (ratingValue == null) {
                         L.w("Provided NPS widget 'rating' field is not an integer, result can't be reported")
                         healthTracker.recordLogCode("w700")
                         return
                     }
+                    result["rating"] = ratingValue
 
                     //check rating value range
                     if (ratingValue < 0 || ratingValue > 10) {
@@ -288,12 +290,13 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
                     }
 
                     //check rating data type
-                    val ratingValue = result["rating"]
-                    if (ratingValue !is Int) {
+                    val ratingValue = integerOf(result["rating"])
+                    if (ratingValue == null) {
                         L.w("Provided Rating widget 'rating' field is not an integer, result can't be reported")
                         healthTracker.recordLogCode("w700")
                         return
                     }
+                    result["rating"] = ratingValue
 
                     //check rating value range
                     if (ratingValue < 1 || ratingValue > 5) {
@@ -363,6 +366,18 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
         eventProvider.recordEventInternal(usedEventKey, segm, 1, 0.0, 0.0, null, null)
     }
 
+    /**
+     * The integer [value] stands for: an Int, or a number of another type without a fraction that an Int can hold, as
+     * a number an app written in Swift writes out reaches the SDK as a Double. Null for anything else.
+     */
+    private fun integerOf(value: Any?): Int? {
+        if (value is Int) {
+            return value
+        }
+        val number = (value as? Number)?.toDouble() ?: return null
+        return if (number % 1.0 == 0.0 && number >= Int.MIN_VALUE && number <= Int.MAX_VALUE) number.toInt() else null
+    }
+
     /** Tells the app's widget list [callback] the widgets, or why they could not be retrieved, as [callApp] says. */
     private fun report(callback: RetrieveFeedbackWidgets, widgets: List<CountlyFeedbackWidget>?, error: String?) {
         callApp(callback, "A feedback callback") { it.onFinished(widgets, error) }
@@ -402,6 +417,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          * Get a list of available feedback widgets for this device ID, and return what [RetrieveFeedbackWidgets]
          * would hear: the widgets, or why they could not be retrieved.
          */
+        @JvmSynthetic
         public suspend fun getAvailableFeedbackWidgets(): FeedbackWidgetsResult = suspendCancellableCoroutine { continuation ->
             getAvailableFeedbackWidgets(
                 object : RetrieveFeedbackWidgets, ResumesACoroutine {
@@ -430,6 +446,7 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          *
          * @param widgetInfo the widget, as the widget list gave it
          */
+        @JvmSynthetic
         public suspend fun getFeedbackWidgetData(widgetInfo: CountlyFeedbackWidget?): FeedbackWidgetDataResult = suspendCancellableCoroutine { continuation ->
             val told = retrieveWidgetData(
                 widgetInfo,
@@ -463,7 +480,8 @@ public class ModuleFeedback internal constructor(cly: Countly, config: CountlyCo
          *
          * @param widgetInfo the widget, as the widget list gave it
          * @param widgetData the widget's data, as [getFeedbackWidgetData] gave it, to check the widget against
-         * @param widgetResult the widget's result: a "rating" integer for an NPS or rating widget, and the answers
+         * @param widgetResult the widget's result: a "rating" for an NPS or rating widget, which is an integer or a
+         * whole number of another type, and the answers
          */
         public fun reportFeedbackWidgetManually(widgetInfo: CountlyFeedbackWidget?, widgetData: JsonObject?, widgetResult: Map<String, Any?>?) {
             synchronized(_cly.lock) {

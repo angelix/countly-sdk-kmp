@@ -44,6 +44,9 @@ public class CrashData internal constructor(
     /**
      * Get metrics of a crash
      *
+     * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
+     * map that can be changed to Swift. A crash filter written in Swift replaces the metrics with [setCrashMetrics].
+     *
      * @return the metrics of the crash, which can be changed in place
      */
     public fun getCrashMetrics(): MutableMap<String, Any?> = crashMetrics
@@ -51,11 +54,11 @@ public class CrashData internal constructor(
     /**
      * Set metrics of a crash. Null metrics are ignored.
      *
-     * @param crashMetrics of a crash
+     * @param crashMetrics of a crash, which are copied
      */
-    public fun setCrashMetrics(crashMetrics: MutableMap<String, Any?>?) {
+    public fun setCrashMetrics(crashMetrics: Map<String, Any?>?) {
         if (crashMetrics != null) {
-            this.crashMetrics = crashMetrics
+            this.crashMetrics = crashMetrics.toMutableMap()
         }
     }
 
@@ -93,6 +96,9 @@ public class CrashData internal constructor(
     /**
      * Get the segmentation of the crash.
      *
+     * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
+     * map that can be changed to Swift. A crash filter written in Swift replaces the segmentation with [setCrashSegmentation].
+     *
      * @return the segmentation of the crash, which can be changed in place
      */
     public fun getCrashSegmentation(): MutableMap<String, Any?> = crashSegmentation
@@ -100,16 +106,19 @@ public class CrashData internal constructor(
     /**
      * Set the segmentation of the crash. A null segmentation is ignored.
      *
-     * @param crashSegmentation the segmentation of the crash.
+     * @param crashSegmentation the segmentation of the crash, which is copied.
      */
-    public fun setCrashSegmentation(crashSegmentation: MutableMap<String, Any?>?) {
+    public fun setCrashSegmentation(crashSegmentation: Map<String, Any?>?) {
         if (crashSegmentation != null) {
-            this.crashSegmentation = crashSegmentation
+            this.crashSegmentation = crashSegmentation.toMutableMap()
         }
     }
 
     /**
      * Get the breadcrumbs of the crash.
+     *
+     * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
+     * list that can be changed to Swift. A crash filter written in Swift replaces the breadcrumbs with [setBreadcrumbs].
      *
      * @return the breadcrumbs of the crash, oldest first, which can be changed in place
      */
@@ -118,14 +127,14 @@ public class CrashData internal constructor(
     /**
      * Set the breadcrumbs of the crash. Null breadcrumbs are ignored.
      *
-     * @param breadcrumbs the breadcrumbs of the crash.
+     * @param breadcrumbs the breadcrumbs of the crash, which are copied.
      */
-    public fun setBreadcrumbs(breadcrumbs: MutableList<String>?) {
+    public fun setBreadcrumbs(breadcrumbs: List<String>?) {
         if (breadcrumbs == null) {
             return
         }
 
-        this.breadcrumbs = breadcrumbs
+        this.breadcrumbs = breadcrumbs.toMutableList()
     }
 
     /** Compares each field with the one this crash data was made with, and keeps which of them changed. */
