@@ -53,7 +53,7 @@ port of the iOS SDK's `CountlyPushNotifications`, and `notification-service-ios`
 
 | File | Left out |
 |---|---|
-| `Countly.java` | `contents()` and the content hooks; push: `CONSENT_BROADCAST` and `CountlyMessagingMode`; the native crash dump checks |
+| `Countly.java` | `contents()` and the content hooks; push: `CONSENT_BROADCAST` and `CountlyMessagingMode` |
 | `CountlyConfig.java` | The content, web view and star-rating settings; `setCustomSSLSocketFactory` |
 | `ConfigurationProvider.java` | The content and journey members |
 | `ModuleConfiguration.java` | Applying the content settings, which are read and ignored |
@@ -61,7 +61,7 @@ port of the iOS SDK's `CountlyPushNotifications`, and `notification-service-ios`
 | `ConnectionProcessor.java` | `TrafficStats` socket tagging |
 | `MetricProvider.java` | The `Context` parameters and `getDisplayMetrics` |
 | `ModuleConsent.java` | The push consent broadcast, in whose place the push code is told inside the SDK, and the content trigger on consent changes |
-| `ModuleCrash.java` | Native crash dumps and the content trigger on a crash |
+| `ModuleCrash.java` | The content trigger on a crash |
 | `ModuleDeviceId.java` | Resuming the content zone after temporary ID mode |
 | `ModuleEvents.java` | The content triggers of events |
 | `ModuleFeedback.java` | Presenting widgets (`presentFeedbackWidget`, `presentNPS`, `presentSurvey`, `presentRating`, `FeedbackCallback`) and the global content segmentation of widget events |

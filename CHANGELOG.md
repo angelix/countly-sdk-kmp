@@ -22,6 +22,7 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
   rules: the APNs token, notifications in the foreground, recorded taps and their links, and a Swift file for the
   app's notification service extension that adds a notification's buttons and picture. Tried on an emulator and a
   simulator, not yet with a message sent through a push service: each guide lists what was not verified.
+- Native crashes on Android: the dumps that Countly's `sdk-native` library writes are reported at the next start.
 
-Not supported yet: widget and star-rating presentation, content and journeys, and native crashes.
+Not supported yet: widget and star-rating presentation, content and journeys, and signal crashes on iOS.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

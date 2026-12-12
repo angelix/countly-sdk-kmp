@@ -133,6 +133,9 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   type apart, so such a thread can filter with the new list as the old type: a whitelist read as a blacklist.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
+- **The dumps of native crashes.** They are reported in the order of their file names, and a named instance warns
+  that it leaves them only when there are some. The Android SDK reports them in the order the file system lists
+  them, and a named instance warns at every init.
 - **Remote config downloads given empty key arrays.** They replace the stored values, as a download of every value
   does. The Android SDK keeps the stored values the answer no longer has, while telling the callback the update was
   full.
@@ -304,7 +307,7 @@ compile.
 - **Content and journeys**: `contents()`, its `ModuleContent.Content` and `ModuleContent`, the config's `content` settings (`ConfigContent`),
   `ContentCallback`, `ContentStatus`, `ContentUrlHandler`, `setWebviewDisplayOption` with `WebViewDisplayOption`,
   `WebViewPageLoadedListener` and `disableWebView`. The server's content settings are read and ignored.
-- **Native crashes**: NDK crashes on Android and signal crashes on iOS. Kotlin, Java and Objective-C exceptions are
-  reported.
+- **Signal crashes on iOS.** Kotlin and Objective-C exceptions are reported, and on Android the dumps of native
+  (NDK) crashes.
 - **Automatic view tracking on iOS.**
 - **A Swift API**: iOS apps call the SDK from their shared Kotlin code.

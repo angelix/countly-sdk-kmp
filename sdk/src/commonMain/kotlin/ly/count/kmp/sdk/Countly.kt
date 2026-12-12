@@ -1725,7 +1725,8 @@ public class Countly internal constructor() {
 
         /**
          * The instance registered under [name], created on first use; the shared instance for a null or empty
-         * name. Each named instance keeps its own storage, device ID and request queue.
+         * name. Each named instance keeps its own storage, device ID and request queue. The dumps of native crashes
+         * are the process's and not an instance's, so the shared instance reports them and a named one leaves them.
          */
         public fun instance(name: String?): Countly {
             val key = registryKey(name)

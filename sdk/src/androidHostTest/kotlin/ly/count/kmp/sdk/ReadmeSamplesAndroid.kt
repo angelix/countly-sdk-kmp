@@ -1,7 +1,8 @@
 // The Kotlin samples of README.md and the Android guides that use Android's classes, each as the documentation shows
 // it, so the Android test compilation checks them against the SDK's API. Nothing calls them; DocumentationSnippetsTest
 // checks that every Kotlin block of the documentation is in a ReadmeSamples file. The push guide's samples use
-// Firebase's classes, which stand-ins in this source set take the place of.
+// Firebase's classes and the native crashes sample uses the class of Countly's sdk-native library, which stand-ins
+// in this source set take the place of.
 @file:Suppress("unused")
 
 package ly.count.kmp.sdk
@@ -15,6 +16,7 @@ import android.content.res.Configuration
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import ly.count.android.sdknative.CountlyNative
 import ly.count.kmp.sdk.messaging.CountlyConfigPush
 import ly.count.kmp.sdk.messaging.CountlyPush
 
@@ -52,6 +54,11 @@ private class ExampleActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         Countly.sharedInstance().onConfigurationChanged(newConfig)
     }
+}
+
+/** Shown in docs/getting-started-android.md. */
+private fun nativeCrashesSample(applicationContext: Context) {
+    CountlyNative.initNative(applicationContext)
 }
 
 /** Stands for an app's splash screen, which the automatic view tracking sample leaves out. */
