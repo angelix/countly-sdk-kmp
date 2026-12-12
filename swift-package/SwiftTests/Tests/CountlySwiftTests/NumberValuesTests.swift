@@ -29,7 +29,9 @@ final class NumberValuesTests: SdkTestCase {
         countly.requestQueue().attemptToSendStoredRequests()
 
         let request = await listener.requests(containing: "nps-widget", timeout: 5).first ?? ""
-        XCTAssertTrue(request.contains(#""rating":9,"comment":"works""#), "the rating is not sent as an integer: \(request)")
+        // A Swift dictionary has no order, so the rating is followed by the comment or ends the segmentation.
+        let integerRating = request.range(of: #""rating":9[,}]"#, options: .regularExpression)
+        XCTAssertNotNil(integerRating, "the rating is not sent as an integer: \(request)")
     }
 
     /// A number the SDK hands out as a value of any type is an Int32, an Int64 when it is beyond an Int32, or a
