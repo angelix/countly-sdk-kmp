@@ -107,10 +107,13 @@ The next time the app starts, the SDK finds the dumps at `init`, reports each as
 - **Which instance**: only the default instance, `Countly.sharedInstance()`, reports the dumps, since the library
   writes the dumps of the whole process to the one folder. An app that initialises named instances only keeps its
   dumps on the disk, and each named instance that finds some logs a warning.
-- **Limits**: a dump of more than 3 MB is removed and not reported, and so is a dump that finds more than about
-  1 MB of requests waiting to be sent. A dump's report is as large as the dump and a third, and the SDK reads and
+- **Order**: the dumps are reported oldest first.
+- **Limits**: a dump of more than 3 MB is removed and not reported. A dump that finds more than about 1 MB of
+  requests waiting to be sent is not reported at that start: the newest such dump stays in the folder for a later
+  start, and the others are removed. A dump's report is as large as the dump and a third, and the SDK reads and
   writes its request queue whole, so an app that crashes at each start, before anything is sent, would otherwise fill
-  the queue with its dumps until it has no memory left to start with. Such an app reports the first of its crashes.
+  the queue with its dumps until it has no memory left to start with. Such an app reports the first of its crashes,
+  and the last of them once its requests are sent.
 - `enableCrashReporting()` is not needed for it. When the server's settings turn crash reporting off, the dumps are
   left where they are.
 

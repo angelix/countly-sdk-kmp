@@ -68,6 +68,23 @@ class NativeCrashDumpTests {
         countly.halt()
     }
 
+    /** The crashes are reported in the order they happened, whatever names the catcher gave their dumps. */
+    @Test
+    fun dumps_areReportedOldestFirst() = runCountlyTest {
+        val now = System.currentTimeMillis()
+        writeDump("a.dmp", "newest").setLastModified(now - 1_000)
+        writeDump("b.dmp", "oldest").setLastModified(now - 3_000)
+        writeDump("c.dmp", "between").setLastModified(now - 2_000)
+
+        val countly = Countly().init(config())
+
+        assertEquals(
+            listOf(dumpText("oldest"), dumpText("between"), dumpText("newest")),
+            crashReports(countly).map { it.getString("_error") },
+        )
+        countly.halt()
+    }
+
     /** A dump is one line of text, which the length a stack trace line is cut to must not cut. */
     @Test
     fun dumpLongerThanAStackTraceLine_isSentWhole() = runCountlyTest {
@@ -189,14 +206,49 @@ class NativeCrashDumpTests {
     /**
      * An app that crashes at each start leaves a dump each time and sends nothing. The request queue is read and
      * written whole, so the dumps would fill it until the app has no memory left to start with: a dump joins the queue
-     * only while little waits in it.
+     * only while little waits in it. Of the dumps that do not join it, the newest stays on the disk for a later start,
+     * so the crash the app ended with last is not lost with the others.
      */
     @Test
-    fun dumpThatFindsMuchWaitingInTheQueue_isRemovedAndNotReported() = runCountlyTest {
+    fun ofTheDumpsThatFindMuchWaitingInTheQueue_onlyTheNewestStays() = runCountlyTest {
+        val now = System.currentTimeMillis()
         val first = "d".repeat(800 * 1024)
-        writeDump("dump1.dmp", first)
-        writeDump("dump2.dmp", "e".repeat(800 * 1024))
-        writeDump("dump3.dmp", "dump3")
+        writeDump("dump1.dmp", first).setLastModified(now - 3_000)
+        writeDump("dump3.dmp", "e".repeat(800 * 1024)).setLastModified(now - 2_000)
+        val newest = writeDump("dump2.dmp", "newest").apply { setLastModified(now - 1_000) }
+
+        val countly = Countly().init(config())
+
+        assertEquals(listOf(dumpText(first)), crashReports(countly).map { it.getString("_error") })
+        assertEquals(listOf(newest), dumpFolder.listFiles().orEmpty().toList())
+        countly.halt()
+    }
+
+    /** The dump that stayed is reported by the start that finds room for it in the queue. */
+    @Test
+    fun dumpThatStayed_isReportedOnceTheQueueHasRoom() = runCountlyTest {
+        val now = System.currentTimeMillis()
+        writeDump("dump1.dmp", "d".repeat(800 * 1024)).setLastModified(now - 2_000)
+        writeDump("dump2.dmp", "stayed").setLastModified(now - 1_000)
+        val first = Countly().init(config())
+        assertEquals(1, crashReports(first).size)
+        //halt erases the queue, which has room again as a queue that was sent has
+        first.halt()
+
+        val countly = Countly().init(config())
+
+        assertEquals(listOf(dumpText("stayed")), crashReports(countly).map { it.getString("_error") })
+        assertEquals(emptyList(), dumpFolder.listFiles().orEmpty().toList())
+        countly.halt()
+    }
+
+    /** A dump too large to report is never the one that stays: no later start would report it either. */
+    @Test
+    fun dumpOverTheSizeLimit_thatFindsMuchWaitingInTheQueue_isRemoved() = runCountlyTest {
+        val now = System.currentTimeMillis()
+        val first = "d".repeat(800 * 1024)
+        writeDump("dump1.dmp", first).setLastModified(now - 2_000)
+        writeDump("dumpLarge.dmp", "c".repeat(3 * 1024 * 1024 + 1)).setLastModified(now - 1_000)
 
         val countly = Countly().init(config())
 

@@ -10,7 +10,8 @@ private const val NATIVE_CRASH_FOLDER_NAME = "CrashDumps"
 internal actual fun nativeCrashDumps(context: PlatformContext?): List<NativeCrashDump> {
     val cacheDir = context?.context?.cacheDir ?: return emptyList()
     val folder = File(cacheDir, COUNTLY_FOLDER_NAME + File.separator + NATIVE_CRASH_FOLDER_NAME)
-    return folder.listFiles().orEmpty().sortedBy { it.name }.map { NativeCrashDumpFile(it) }
+    //by name where two were written at the same time, so the order is the same at every start
+    return folder.listFiles().orEmpty().sortedWith(compareBy<File>({ it.lastModified() }, { it.name })).map { NativeCrashDumpFile(it) }
 }
 
 /** A dump that is the file [file]. */

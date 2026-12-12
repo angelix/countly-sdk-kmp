@@ -18,5 +18,8 @@ internal interface NativeCrashDump {
     fun delete()
 }
 
-/** The dumps of native crashes that wait on the disk, by name; none where the platform has no native crash catcher. */
+/**
+ * The dumps of native crashes that wait on the disk, the oldest first; none where the platform has no native crash
+ * catcher.
+ */
 internal expect fun nativeCrashDumps(context: PlatformContext?): List<NativeCrashDump>

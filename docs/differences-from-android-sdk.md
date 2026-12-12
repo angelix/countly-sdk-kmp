@@ -45,6 +45,16 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
+- **The dumps of native crashes.** They are reported oldest first, and a named instance warns that it leaves them
+  only when there are some. The Android SDK reports them in the order the file system lists them, and a named
+  instance warns at every init.
+- **Limits on the dumps of native crashes.** A dump of more than 3 MB is removed unreported. A dump that finds more
+  than about 1 MB waiting in the request queue is not reported at that start: the newest such dump stays on the disk
+  for a later start, and the others are removed. Each dump that is reported is removed before its report is made.
+  The Android SDK queues every dump, whatever its size and however many wait. An app that crashes natively at each
+  start sends nothing, so each start adds a dump to the queue, which this SDK reads and writes whole: without the
+  limits a sample app ran out of memory in `init` that way, at every start from then on. Whether the Android SDK
+  ends the same way was not tried.
 
 ## Bugs of the Android SDK
 
@@ -133,14 +143,6 @@ Where the Android SDK 26.8.1 has a bug, the SDK does what the Android SDK docume
   type apart, so such a thread can filter with the new list as the old type: a whitelist read as a blacklist.
 - **Crash reporting turned off by the behavior settings.** Uncaught exceptions are then not reported either, as
   recorded ones are not. The Android SDK still reports them while its handler is in place.
-- **The dumps of native crashes.** They are reported in the order of their file names, and a named instance warns
-  that it leaves them only when there are some. The Android SDK reports them in the order the file system lists
-  them, and a named instance warns at every init.
-- **Native crashes at every start.** A dump of more than 3 MB is removed unreported, and so is a dump that finds more
-  than about 1 MB waiting in the request queue; each dump is removed before its report is made. The Android SDK
-  queues every dump, whatever its size and however many wait. An app that crashes natively at each start sends
-  nothing, so each start adds a dump to the queue, which is read and written whole, until the app runs out of memory
-  in `init`, at every start from then on.
 - **Remote config downloads given empty key arrays.** They replace the stored values, as a download of every value
   does. The Android SDK keeps the stored values the answer no longer has, while telling the callback the update was
   full.

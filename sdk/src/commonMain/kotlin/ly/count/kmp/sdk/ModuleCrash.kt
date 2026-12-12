@@ -21,7 +21,8 @@ private const val MAX_NATIVE_CRASH_DUMP_BYTES = 3 * 1024 * 1024
 /**
  * How many characters may wait in the request queue for the dump of a native crash still to join it. An app that
  * crashes at each start leaves a dump each time and sends nothing, and the queue is read and written whole: its dumps
- * would fill it until the app has no memory left to start with.
+ * would fill it until the app has no memory left to start with. Of the dumps that do not join the queue, the newest
+ * stays on the disk for a later start.
  */
 private const val NATIVE_CRASH_REQUEST_QUEUE_ROOM = 1024 * 1024
 
@@ -145,9 +146,9 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
     }
 
     /**
-     * Reports the dumps of native crashes that wait on the disk, and removes them. The app's native crash catcher
-     * writes the dumps of a process to one place, whichever instances the app uses, so only the default instance
-     * reports them: a named one would send them all to its own server under its own app key.
+     * Reports the dumps of native crashes that wait on the disk, the oldest first, and removes them. The app's native
+     * crash catcher writes the dumps of a process to one place, whichever instances the app uses, so only the default
+     * instance reports them: a named one would send them all to its own server under its own app key.
      */
     private fun checkForNativeCrashDumps() {
         L.d("[ModuleCrash] Checking for native crash dumps")
@@ -167,10 +168,23 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
 
         L.d("[ModuleCrash] Found [${dumps.size}] native crash dumps")
 
-        for (dump in dumps) {
-            val bytes = readNativeCrashDump(dump)
+        //the dump that stays on the disk for a later start: the newest of those that find no room in the request queue
+        var dumpLeftWaiting: NativeCrashDump? = null
 
-            //Always drop the dump, including when consent is missing: keeping it would need a cache with its own
+        for (dump in dumps) {
+            L.d("[ModuleCrash] Recording native crash dump: [${dump.name}]")
+
+            val isReported = isNativeCrashDumpReported(dump)
+            if (isReported && storageProvider.getRequestQueueRaw().length > NATIVE_CRASH_REQUEST_QUEUE_ROOM) {
+                L.w("[ModuleCrash] Leaving the native crash dump [${dump.name}] for a later start: too much waits in the request queue for a dump to join it")
+                dumpLeftWaiting?.delete()
+                dumpLeftWaiting = dump
+                continue
+            }
+
+            val bytes = if (isReported) readNativeCrashDump(dump) else null
+
+            //Drop the dump, including when consent is missing: keeping it would need a cache with its own
             //retention policy, and a dump is the raw memory of the process, which is not left on the device waiting
             //for a consent that may never come. It is dropped before its report is made, so a report that fails to
             //be made does not fail again at every start.
@@ -183,28 +197,23 @@ public class ModuleCrash internal constructor(cly: Countly, config: CountlyConfi
         }
     }
 
-    /**
-     * The bytes of [dump] when it is to be reported. Null without consent, for a dump too large to report, when too
-     * much waits in the request queue for a dump to join it, and when the dump can not be read.
-     */
-    private fun readNativeCrashDump(dump: NativeCrashDump): ByteArray? {
-        L.d("[ModuleCrash] Recording native crash dump: [${dump.name}]")
-
+    /** Whether [dump] is one to report: not without consent, and not when it is too large to report. */
+    private fun isNativeCrashDumpReported(dump: NativeCrashDump): Boolean {
         //check for consent
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.crashes)) {
-            return null
+            return false
         }
 
         if (dump.size > MAX_NATIVE_CRASH_DUMP_BYTES) {
             L.w("[ModuleCrash] Dropping the native crash dump [${dump.name}]: its [${dump.size}] bytes are more than the [$MAX_NATIVE_CRASH_DUMP_BYTES] a report carries")
-            return null
+            return false
         }
 
-        if (storageProvider.getRequestQueueRaw().length > NATIVE_CRASH_REQUEST_QUEUE_ROOM) {
-            L.w("[ModuleCrash] Dropping the native crash dump [${dump.name}]: too much waits in the request queue for a dump to join it")
-            return null
-        }
+        return true
+    }
 
+    /** The bytes of [dump]; null when the dump can not be read. */
+    private fun readNativeCrashDump(dump: NativeCrashDump): ByteArray? {
         //read bytes
         return try {
             dump.readBytes()
