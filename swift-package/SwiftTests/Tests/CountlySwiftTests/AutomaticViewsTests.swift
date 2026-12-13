@@ -1,5 +1,6 @@
 // Automatic view tracking with view controllers written in Swift: a controller that appears while the app is active
-// is recorded as a view, under the name the controller gives its view when it has the function for it. The tests call
+// is recorded as a view, under the name the controller gives its view when it has the function for it; the SDK keeps
+// no controller alive; and the SDK's viewDidAppear and viewDidDisappear run the methods they replaced. The tests call
 // viewDidAppear on the controllers, as UIKit does, and post the system's notifications of the app's state.
 //
 // The SDK knows the app's state and its screen in front for the whole process. So each test has a launch screen
@@ -26,6 +27,13 @@ private final class PresentedPageSheet: UIViewController {
 }
 
 final class AutomaticViewsTests: SdkTestCase {
+    override func setUpWithError() throws {
+        // The SDK replaces viewDidAppear and viewDidDisappear at the first launchApp of the process, and the
+        // counting of the calls that reach the replaced methods has to be in place before that.
+        ReplacedMethodCalls.begin()
+        try super.setUpWithError()
+    }
+
     override func tearDown() {
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
         super.tearDown()
@@ -100,7 +108,7 @@ final class AutomaticViewsTests: SdkTestCase {
     /// The SDK takes the names of a controller that appears and keeps nothing of the controller, so the controller
     /// is released as the app lets it go.
     @MainActor
-    func testWhileTracking_aControllerThatAppearedAndDisappearedIsReleasedAsTheAppLetsItGo() {
+    func testWhileTracking_aControllerThatAppearedAndDisappearedIsReleasedAsTheAppLetsItGo() async {
         launchApp()
 
         weak var controller: UIViewController?
@@ -112,11 +120,14 @@ final class AutomaticViewsTests: SdkTestCase {
         }
 
         XCTAssertNil(controller)
+        let started = await viewsStarted(upTo: "Cart")
+        XCTAssertEqual(started, ["Launch", "Cart"])
     }
 
-    /// The SDK remembers which controller presented a page sheet, and keeps neither of the two alive.
+    /// The SDK remembers which controller presented a page sheet until the sheet disappears, when it brings back the
+    /// presenter's view, and keeps neither of the two alive.
     @MainActor
-    func testWhileTracking_aPageSheetAndTheControllerThatPresentedItAreReleasedAsTheAppLetsThemGo() {
+    func testWhileTracking_aPageSheetThatDisappearedAndItsPresenterAreReleasedAsTheAppLetsThemGo() async {
         launchApp()
 
         weak var presenter: UIViewController?
@@ -135,5 +146,80 @@ final class AutomaticViewsTests: SdkTestCase {
 
         XCTAssertNil(presenter)
         XCTAssertNil(sheet)
+        appears(UIViewController(), titled: "Done")
+        let started = await viewsStarted(upTo: "Done")
+        XCTAssertEqual(started, ["Launch", "Cart", "Options", "Cart", "Done"])
+    }
+
+    /// While a page sheet is in view the SDK knows the sheet and its presenter, and keeps neither alive: an app may
+    /// let go of both without the sheet disappearing first.
+    @MainActor
+    func testWhileTracking_aPageSheetInViewAndItsPresenterAreReleasedAsTheAppLetsThemGo() async {
+        launchApp()
+
+        weak var presenter: UIViewController?
+        weak var sheet: UIViewController?
+        autoreleasepool {
+            let cart = UIViewController()
+            let options = PresentedPageSheet()
+            options.presenter = cart
+            options.modalPresentationStyle = .pageSheet
+            presenter = cart
+            sheet = options
+            appears(cart, titled: "Cart")
+            appears(options, titled: "Options")
+        }
+
+        XCTAssertNil(presenter)
+        XCTAssertNil(sheet)
+        let started = await viewsStarted(upTo: "Options")
+        XCTAssertEqual(started, ["Launch", "Cart", "Options"])
+    }
+
+    /// The SDK's viewDidAppear runs the method it replaced: once, on the controller and with the flag it was called
+    /// with.
+    @MainActor
+    func testAControllerThatAppears_reachesTheMethodTheSdkReplaced() async {
+        launchApp()
+        XCTAssertTrue(ReplacedMethodCalls.areBeneathTheSdk, "the SDK replaced the methods before the counting began")
+        let cart = UIViewController()
+        cart.title = "Cart"
+        ReplacedMethodCalls.recorded.removeAll()
+
+        cart.viewDidAppear(true)
+
+        let didAppear = #selector(UIViewController.viewDidAppear(_:))
+        XCTAssertEqual(
+            ReplacedMethodCalls.recorded,
+            [ReplacedMethodCall(controller: ObjectIdentifier(cart), selector: didAppear, animated: true)]
+        )
+        let started = await viewsStarted(upTo: "Cart")
+        XCTAssertEqual(started, ["Launch", "Cart"])
+    }
+
+    /// The SDK's viewDidDisappear runs the method it replaced: once, on the controller and with the flag it was called
+    /// with. The controller is a page sheet, at whose disappearance the SDK brings back the presenter's view.
+    @MainActor
+    func testAControllerThatDisappears_reachesTheMethodTheSdkReplaced() async {
+        launchApp()
+        XCTAssertTrue(ReplacedMethodCalls.areBeneathTheSdk, "the SDK replaced the methods before the counting began")
+        let cart = UIViewController()
+        let options = PresentedPageSheet()
+        options.presenter = cart
+        options.modalPresentationStyle = .pageSheet
+        appears(cart, titled: "Cart")
+        appears(options, titled: "Options")
+        ReplacedMethodCalls.recorded.removeAll()
+
+        options.viewDidDisappear(true)
+
+        let didDisappear = #selector(UIViewController.viewDidDisappear(_:))
+        XCTAssertEqual(
+            ReplacedMethodCalls.recorded,
+            [ReplacedMethodCall(controller: ObjectIdentifier(options), selector: didDisappear, animated: true)]
+        )
+        appears(UIViewController(), titled: "Done")
+        let started = await viewsStarted(upTo: "Done")
+        XCTAssertEqual(started, ["Launch", "Cart", "Options", "Cart", "Done"])
     }
 }
