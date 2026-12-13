@@ -43,6 +43,12 @@ class TestProxy {
     /** Runs before a plain request is answered, with its request line; a test can hold the answer back here. */
     var beforeAnswer: suspend (requestLine: String) -> Unit = {}
 
+    /**
+     * When set, the proxy connects to no host, as one that cannot reach it: a SOCKS5 connect is answered with
+     * "connection refused", and an HTTP request for another host with 502.
+     */
+    var refusesToConnect = false
+
     /** Starts listening and returns the port. */
     suspend fun start(): Int {
         val server = aSocket(selector).tcp().bind("127.0.0.1", 0)
@@ -106,6 +112,11 @@ class TestProxy {
         val portBytes = input.readByteArray(2)
         val port = ((portBytes[0].toInt() and 0xff) shl 8) or (portBytes[1].toInt() and 0xff)
         record("socks5 $host port $port")
+        if (refusesToConnect) {
+            //connection refused, bound to 0.0.0.0:0
+            output.writeByteArray(byteArrayOf(SOCKS_VERSION, 5, 0, 1, 0, 0, 0, 0, 0, 0))
+            return
+        }
         //succeeded, bound to 0.0.0.0:0
         output.writeByteArray(byteArrayOf(SOCKS_VERSION, 0, 0, 1, 0, 0, 0, 0, 0, 0))
 
@@ -126,7 +137,7 @@ class TestProxy {
 
             val target = requestLine.substringAfter(' ').substringBefore(' ')
             when {
-                requestLine.startsWith("CONNECT ") -> {
+                requestLine.startsWith("CONNECT ") || (refusesToConnect && target.startsWith("http://")) -> {
                     output.writeStringUtf8("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                     return
                 }

@@ -1,7 +1,8 @@
 // Tests that the platform's HTTP engine sends through the proxy it is given: a SOCKS proxy is handed the server's
 // host name unresolved, an HTTP proxy gets http requests whole and is asked to connect for https, a redirect stays
-// on the proxy, and without a proxy a request goes straight to its server. A request on its way ends as it would
-// have when its engine is closed for another route. They run against a proxy on 127.0.0.1.
+// on the proxy, and without a proxy a request goes straight to its server. A request whose proxy cannot be reached,
+// or does not connect it, fails, and its server hears nothing. A request on its way ends as it would have when its
+// engine is closed for another route. They run against a proxy on 127.0.0.1.
 package ly.count.kmp.sdk
 
 import io.ktor.client.HttpClient
@@ -26,7 +27,13 @@ class ProxyEngineTests {
     //a name that no resolver answers, so a request for it succeeds only when a proxy is asked for it
     private val host = "sdk-test-host.invalid"
 
+    //a name that no resolver answers, as the host of a proxy that cannot be found
+    private val unknownProxyHost = "sdk-test-proxy.invalid"
+
     private val proxy = TestProxy()
+
+    //what a request reaches when it goes past its proxy
+    private val server = TestProxy()
     private val clients = mutableListOf<HttpClient>()
     private val engines = mutableListOf<HttpClientEngine>()
 
@@ -35,12 +42,16 @@ class ProxyEngineTests {
         clients.forEach { it.close() }
         engines.forEach { it.close() }
         proxy.stop()
+        server.stop()
     }
 
-    /** Runs [test] with the port of the started proxy, off the test scheduler: the engine and the proxy work in real time. */
-    private fun runWithProxy(test: suspend (port: Int) -> Unit) = runTest {
-        withContext(Dispatchers.Default) { test(proxy.start()) }
+    /** Runs [test] off the test scheduler: the engine and the proxy work in real time. */
+    private fun runInRealTime(test: suspend () -> Unit) = runTest {
+        withContext(Dispatchers.Default) { test() }
     }
+
+    /** Runs [test] in real time with the port of the started proxy. */
+    private fun runWithProxy(test: suspend (port: Int) -> Unit) = runInRealTime { test(proxy.start()) }
 
     /** A client on the platform's engine that sends through [proxy], or without a proxy when it is null. */
     private fun client(proxy: ProxyAddress?): HttpClient {
@@ -60,6 +71,68 @@ class ProxyEngineTests {
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    /** A port of 127.0.0.1 that nothing listens on: one a listener had and gave back. */
+    private suspend fun closedPort(): Int {
+        val listener = TestProxy()
+        return listener.start().also { listener.stop() }
+    }
+
+    /**
+     * Checks that a GET of the server fails through [through] and that nothing connected to the server: an engine
+     * whose proxy cannot be reached, or does not connect it, does not connect to the server itself.
+     *
+     * The server is named and not given by its address: on iOS a SOCKS proxy is not asked for an address of the
+     * device itself (127.0.0.0/8, ::1, 0.0.0.0) or of its link (169.254.0.0/16), a request for one goes straight.
+     */
+    private suspend fun assertNothingGoesStraight(through: ProxyAddress) {
+        val status = status(client(through), "http://localhost:${server.start()}/i?a=1")
+
+        assertNull(status)
+        assertEquals(emptyList(), server.askedByConnection())
+    }
+
+    @Test
+    fun socksProxy_nothingListens_nothingGoesStraight() = runInRealTime {
+        assertNothingGoesStraight(ProxyAddress(ProxyAddress.Kind.SOCKS, "127.0.0.1", closedPort()))
+    }
+
+    @Test
+    fun httpProxy_nothingListens_nothingGoesStraight() = runInRealTime {
+        assertNothingGoesStraight(ProxyAddress(ProxyAddress.Kind.HTTP, "127.0.0.1", closedPort()))
+    }
+
+    @Test
+    fun socksProxy_hostIsNotFound_nothingGoesStraight() = runInRealTime {
+        assertNothingGoesStraight(ProxyAddress(ProxyAddress.Kind.SOCKS, unknownProxyHost, 9050))
+    }
+
+    @Test
+    fun httpProxy_hostIsNotFound_nothingGoesStraight() = runInRealTime {
+        assertNothingGoesStraight(ProxyAddress(ProxyAddress.Kind.HTTP, unknownProxyHost, 8118))
+    }
+
+    /** A SOCKS proxy that cannot reach the host answers the connect with an error, as Tor does without a circuit. */
+    @Test
+    fun socksProxy_refusesToConnect_nothingGoesStraight() = runWithProxy { port ->
+        proxy.refusesToConnect = true
+
+        assertNothingGoesStraight(ProxyAddress(ProxyAddress.Kind.SOCKS, "127.0.0.1", port))
+
+        val asked = proxy.asked()
+        assertTrue(asked.isNotEmpty() && asked.all { it.startsWith("socks5 name localhost port ") }, asked.toString())
+    }
+
+    /** An HTTP proxy that cannot reach the host answers with an error of its own; the request ends with that answer. */
+    @Test
+    fun httpProxy_refusesToConnect_nothingGoesStraight() = runWithProxy { port ->
+        proxy.refusesToConnect = true
+
+        val status = status(httpProxyClient(port), "http://localhost:${server.start()}/i?a=1")
+
+        assertEquals(502, status)
+        assertEquals(emptyList(), server.askedByConnection())
     }
 
     @Test
