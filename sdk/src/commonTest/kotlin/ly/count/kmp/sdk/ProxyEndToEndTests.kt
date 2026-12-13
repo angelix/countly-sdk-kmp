@@ -1,6 +1,7 @@
 // Tests an SDK instance that sends on the platform's own HTTP engine through a proxy on 127.0.0.1: the proxy of the
-// config carries the request queue, with the server's host name handed to a SOCKS proxy unresolved, and a proxy set
-// while the instance runs carries what was held until then.
+// config carries the request queue, with the server's host name handed to a SOCKS proxy unresolved, a proxy set
+// while the instance runs carries what was held until then, and with an onion URL a SOCKS proxy is asked for the
+// onion name alone.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.Dispatchers
@@ -28,16 +29,18 @@ class ProxyEndToEndTests {
     private suspend fun startProxy(): Int = withContext(Dispatchers.Default) { proxy.start() }
 
     /**
-     * An instance for the server http://[host] on the platform's engine, with the proxy [proxyText], that fetches no
-     * server configuration and sends no health check, so that the requests of a test are the only ones.
+     * An instance for the server http://[host] on the platform's engine, with the proxy [proxyText] and the onion URL
+     * [onionUrl], that fetches no server configuration and sends no health check, so that the requests of a test are
+     * the only ones.
      */
-    private fun TestScope.initCountly(proxyText: String): Countly {
+    private fun TestScope.initCountly(proxyText: String, onionUrl: String? = null): Countly {
         val config = TestUtils.createBaseConfig(testScheduler)
             .setServerURL("http://$host")
             .enableManualSessionControl()
             .disableSDKBehaviorSettingsUpdates()
             .disableHealthCheck()
             .setProxy(proxyText)
+            .setServerURLOnion(onionUrl)
         config.httpEngineOverride = null
         val countly = Countly().init(config)
         runCurrent()
@@ -64,6 +67,22 @@ class ProxyEndToEndTests {
         val asked = proxy.asked()
         assertEquals(2, asked.size, asked.toString())
         assertEquals("socks5 name $host port 80", asked[0])
+        assertTrue(asked[1].startsWith("http GET /i?") && "&k=first&" in asked[1], asked.toString())
+        countly.halt()
+    }
+
+    /** The engine hands the onion name to the SOCKS proxy as it is: nothing on the device is asked what the name stands for. */
+    @Test
+    fun socksProxyWithAnOnionUrl_asksTheProxyForTheOnionName() = runCountlyTest {
+        val port = startProxy()
+        val countly = initCountly("socks5://127.0.0.1:$port", onionUrl = "http://sdktestonionaddress.onion")
+
+        countly.requestQueue().addDirectRequest(mapOf("k" to "first"))
+        awaitQueueSent(countly)
+
+        val asked = proxy.asked()
+        assertEquals(2, asked.size, asked.toString())
+        assertEquals("socks5 name sdktestonionaddress.onion port 80", asked[0])
         assertTrue(asked[1].startsWith("http GET /i?") && "&k=first&" in asked[1], asked.toString())
         countly.halt()
     }
