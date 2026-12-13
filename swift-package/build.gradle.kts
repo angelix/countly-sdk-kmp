@@ -33,7 +33,7 @@ kotlin {
 
 // Compares the SDK's ABI dump with the Swift API of the debug package, by the count of functions of each name: a
 // function of the SDK that Swift export left out fails the build, and so does one it generated as unavailable.
-val checkSwiftApi by tasks.registering {
+val checkSwiftApi = tasks.register("checkSwiftApi") {
     group = "verification"
     description = "Checks that the Swift API of the debug package holds every function of the SDK's ABI dump."
     dependsOn("exportDebugSwiftPackage")
