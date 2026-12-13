@@ -16,12 +16,12 @@ internal object IosAutomaticViews {
     /** How many instances track views automatically. */
     private val trackingInstances = atomic(0)
 
-    /** Has this object hear of the controllers that appear and disappear while an instance tracks; a test counts the calls. */
+    /** Has this object hear the screen of each controller that appears while an instance tracks; a test counts the calls. */
     internal var replaceMethods: () -> Unit = {
         CLYObserveViewControllers({ trackingInstances.value > 0 }) { viewName, classNames -> report(iosScreen(viewName, classNames)) }
     }
 
-    /** Reads the screen of the controller the app shows on top, on the main thread; a test names its own. */
+    /** Reads the screen of the controller the app shows on top, called on the main thread; a test names its own. */
     internal var frontScreenReader: () -> IosScreen? = {
         var front: IosScreen? = null
         CLYScreenInFront { viewName, classNames -> front = iosScreen(viewName, classNames) }

@@ -2,8 +2,8 @@
 # view controller appear and disappear, as the Countly iOS SDK does, by replacing UIViewController's viewDidAppear:
 # and viewDidDisappear: through the Objective-C runtime, names the view of each controller, and tells Kotlin the
 # names. Kotlin holds an object of UIKit until its next garbage collection, which would keep each screen of the app
-# alive for seconds after the app let it go, so the SDK's Kotlin code is handed no view controller: it passes blocks
-# and receives strings.
+# alive for seconds after the app let it go, so the SDK's Kotlin code holds no view controller: it passes blocks and
+# receives strings. Its tests hand controllers in, and get the controller on top back from CLYTopOf.
 #
 # The functions take and return blocks, strings and untyped objects only, and the header filter matches no header.
 # So the library holds these four functions and nothing of UIKit, whichever Xcode builds it: a class of UIKit in a
@@ -11,6 +11,8 @@
 language = Objective-C
 package = ly.count.kmp.sdk.internal.uikit
 headerFilter = ly/count/kmp/sdk/**
+# The code below uses the classes of UIKit.
+linkerOpts = -framework UIKit
 ---
 #import <UIKit/UIKit.h>
 #import <objc/message.h>
@@ -85,10 +87,10 @@ static id _Nullable CLYTopOf(id _Nullable root) {
 }
 
 /*
- * Tells `found` the screen of the view controller the app shows on top, on the main thread. The controller is the
- * one on top of the root controller of the app's key window: the key window of a scene that is active in the
- * foreground, else any key window, else the first window of an active scene. `found` hears nothing when the app has
- * no window, as early in launch.
+ * Tells `found` the screen of the view controller the app shows on top. It reads UIKit, so its caller is on the main
+ * thread. The controller is the one on top of the root controller of the app's key window: the key window of a scene
+ * that is active in the foreground, else any key window, else the first window of an active scene. `found` hears
+ * nothing when the app has no window, as early in launch.
  */
 static void CLYScreenInFront(CLYScreenBlock _Nonnull found) {
     /* a process that UIKit did not start as an app, such as a test, has no application */
