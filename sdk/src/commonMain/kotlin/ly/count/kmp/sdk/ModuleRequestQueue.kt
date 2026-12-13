@@ -576,6 +576,9 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
          * an HTTP proxy, `socks5://host:port` a SOCKS5 proxy, null or a blank text none. While the text is none of
          * these, nothing is sent and the requests stay stored. A request on its way when the proxy changes ends
          * as it would have. The change is not stored: the next init uses the proxy of its config.
+         *
+         * Through a SOCKS5 proxy the requests go to the onion URL of the config, when it has one, see
+         * [CountlyConfig.setServerURLOnion].
          */
         public fun setProxy(proxy: String?) {
             synchronized(_cly.lock) {

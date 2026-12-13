@@ -46,6 +46,8 @@ it adds `suspend` functions and flows for Kotlin callers.
   through flows.
 - **A Swift API**: on iOS 18 and later an app written in Swift calls the SDK itself, through a Swift package that
   Kotlin's Swift export generates.
+- **Privacy options**: an HTTP or SOCKS5 proxy for every request, an onion server URL for Tor, and a timestamp
+  offset that hides the device's clock. [Privacy options](docs/privacy.md) describes them.
 - **And more**: location, attribution, feedback widget data, certificate and public key pinning, and more than one
   SDK instance in an app.
 
@@ -329,6 +331,7 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 | Feedback widgets: listing, data, manual reporting | Yes | Yes | Yes |
 | Orientation tracking | Yes | Yes | Not applicable |
 | Certificate and public key pinning | Yes | Yes | Yes |
+| Proxy, onion server URL and timestamp offset | Yes | Yes | Yes |
 | Multiple SDK instances | Yes | Yes | Yes |
 | Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
 | Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
@@ -354,6 +357,7 @@ this repository.
   [JVM](docs/getting-started-jvm.md)
 - Push notifications on [Android](docs/push-notifications-android.md) and [iOS](docs/push-notifications-ios.md)
 - [Kotlin additions](docs/kotlin-additions.md): `suspend` functions and flows
+- [Privacy options](docs/privacy.md): a proxy, Tor and the onion URL, the timestamp offset
 - [The Swift API](docs/swift-api.md): calling the SDK from Swift, on iOS 18 and later
 - [Differences from the Android SDK](docs/differences-from-android-sdk.md)
 - The API reference: `./gradlew :sdk:dokkaGenerate` writes it to `sdk/build/dokka/html`

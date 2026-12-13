@@ -355,7 +355,8 @@ public open class CountlyConfig() {
     /**
      * Sends every request of the SDK through a proxy: `host:port` or `http://host:port` names an HTTP proxy,
      * `socks5://host:port` a SOCKS5 proxy, which is handed the server's host name to resolve. Null or a blank text
-     * means no proxy.
+     * means no proxy. Through a SOCKS5 proxy the requests go to the onion URL, when one is set, see
+     * [setServerURLOnion].
      *
      * While the text is none of these, nothing is sent: the requests stay stored and go out once a proxy that can
      * be read, or none, is set. An app whose proxy is not known yet can hold its requests that way.

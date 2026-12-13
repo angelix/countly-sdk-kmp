@@ -169,6 +169,50 @@ private fun fluentConfigInApplySample() {
     Countly.sharedInstance().events().recordEvent("signup", mapOf("plan" to "pro", "trial_days" to 14))
 }
 
+/** Shown in docs/privacy.md. */
+private fun proxySample() {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .setProxy("socks5://127.0.0.1:9050")
+    Countly.sharedInstance().init(config)
+}
+
+/** Shown in docs/privacy.md. */
+private fun proxyWhileRunningSample() {
+    val requestQueue = Countly.sharedInstance().requestQueue()
+    requestQueue.setProxy("http://proxy.example:8080")
+    val proxy = requestQueue.getProxy() // the text as it was set
+    requestQueue.setProxy(null) // no proxy
+}
+
+/** Shown in docs/privacy.md. */
+private fun onionUrlSample(torSocksPort: Int) {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .setServerURLOnion("http://youronionaddress.onion")
+        .setProxy("tor is starting") // names no proxy, so nothing is sent yet
+    Countly.sharedInstance().init(config)
+
+    // once Tor listens for SOCKS connections
+    Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPort")
+}
+
+/** Shown in docs/privacy.md. */
+private fun timestampOffsetSample(offsetMs: Long, nextDeviceId: String, nextOffsetMs: Long) {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .setTimestampOffset(offsetMs)
+    Countly.sharedInstance().init(config)
+
+    // a device ID that starts as another user, with an offset of its own
+    Countly.sharedInstance().deviceId().changeWithoutMerge(nextDeviceId, nextOffsetMs)
+}
+
+/** Shown in docs/privacy.md. */
+private fun withoutCarrierSample() {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .setMetricProvider(object : MetricProvider {
+            override fun getCarrier() = ""
+        })
+}
+
 /** Stands for the app's own code that the crash sample calls. */
 private fun loadProfile() {
 }
