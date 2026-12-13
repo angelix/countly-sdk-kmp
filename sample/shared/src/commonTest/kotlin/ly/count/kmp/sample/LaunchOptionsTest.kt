@@ -1,5 +1,5 @@
-// Tests for the sample's launch options: the server, app key, autorun switch, native crash switch and view tour
-// switch a launch can carry, read from the process arguments the desktop and iOS apps receive.
+// Tests for the sample's launch options: the server, app key, proxy, autorun switch, native crash switch and view
+// tour switch a launch can carry, read from the process arguments the desktop and iOS apps receive.
 package ly.count.kmp.sample
 
 import kotlin.test.Test
@@ -14,13 +14,31 @@ class LaunchOptionsTest {
     @Test
     fun readsEveryOption() {
         val options = parseLaunchOptions(
-            listOf("--server", "http://localhost:8080", "--app-key", "key-1", "--autorun", "--native-crash", "--view-tour"),
+            listOf(
+                "--server", "http://localhost:8080", "--app-key", "key-1", "--proxy", "socks5://127.0.0.1:9050",
+                "--autorun", "--native-crash", "--view-tour",
+            ),
         )
 
         assertEquals(
-            LaunchOptions(serverUrl = "http://localhost:8080", appKey = "key-1", autorun = true, nativeCrash = true, viewTour = true),
+            LaunchOptions(
+                serverUrl = "http://localhost:8080",
+                appKey = "key-1",
+                autorun = true,
+                nativeCrash = true,
+                viewTour = true,
+                proxy = "socks5://127.0.0.1:9050",
+            ),
             options,
         )
+    }
+
+    /** An empty proxy is a value of its own: it replaces a saved proxy with none. */
+    @Test
+    fun emptyProxy_isRead() {
+        val options = parseLaunchOptions(listOf("--proxy", "", "--autorun"))
+
+        assertEquals(LaunchOptions(serverUrl = null, appKey = null, autorun = true, nativeCrash = false, proxy = ""), options)
     }
 
     @Test

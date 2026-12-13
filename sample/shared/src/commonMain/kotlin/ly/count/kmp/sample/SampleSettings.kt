@@ -1,5 +1,5 @@
-// The sample's setup form values: the server and app to report to and how to start the SDK, kept
-// between launches in a key-value store and checked before the SDK starts.
+// The sample's setup form values: the server and app to report to, how to start the SDK and the proxy
+// to send through, kept between launches in a key-value store and checked before the SDK starts.
 package ly.count.kmp.sample
 
 import com.russhwolf.settings.Settings
@@ -7,13 +7,14 @@ import com.russhwolf.settings.Settings
 /** The server URL each platform's sample suggests on its first launch. */
 expect val defaultServerUrl: String
 
-/** What the setup form holds. A blank [deviceId] lets the SDK generate one. */
+/** What the setup form holds. A blank [deviceId] lets the SDK generate one, and a blank [proxy] means none. */
 data class SampleSettings(
     val serverUrl: String,
     val appKey: String,
     val deviceId: String,
     val requireConsent: Boolean,
     val loggingEnabled: Boolean,
+    val proxy: String,
 )
 
 /** Keeps the setup form's values in [settings] between launches. */
@@ -25,6 +26,7 @@ class SettingsStore(private val settings: Settings) {
         deviceId = settings.getString(DEVICE_ID, ""),
         requireConsent = settings.getBoolean(REQUIRE_CONSENT, false),
         loggingEnabled = settings.getBoolean(LOGGING_ENABLED, true),
+        proxy = settings.getString(PROXY, ""),
     )
 
     /** Saves [value] for the next launch. */
@@ -34,6 +36,7 @@ class SettingsStore(private val settings: Settings) {
         settings.putString(DEVICE_ID, value.deviceId)
         settings.putBoolean(REQUIRE_CONSENT, value.requireConsent)
         settings.putBoolean(LOGGING_ENABLED, value.loggingEnabled)
+        settings.putString(PROXY, value.proxy)
     }
 
     private companion object {
@@ -42,6 +45,7 @@ class SettingsStore(private val settings: Settings) {
         const val DEVICE_ID = "deviceId"
         const val REQUIRE_CONSENT = "requireConsent"
         const val LOGGING_ENABLED = "loggingEnabled"
+        const val PROXY = "proxy"
     }
 }
 

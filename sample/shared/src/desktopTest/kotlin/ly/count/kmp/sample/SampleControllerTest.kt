@@ -38,6 +38,7 @@ class SampleControllerTest {
         deviceId = "",
         requireConsent = false,
         loggingEnabled = false,
+        proxy = "",
     )
 
     @AfterTest
@@ -86,6 +87,49 @@ class SampleControllerTest {
 
         assertEquals("device-7", controller.deviceIdState.value?.id)
         assertEquals(DeviceIdType.DEVELOPER_SUPPLIED, controller.deviceIdState.value?.type)
+    }
+
+    @Test
+    fun start_withAProxy_givesItToTheSdk() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.start(settings.copy(proxy = "socks5://127.0.0.1:9"))
+
+        assertEquals("socks5://127.0.0.1:9", Countly.sharedInstance().requestQueue().getProxy())
+    }
+
+    @Test
+    fun start_withABlankProxy_setsNone() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.start(settings.copy(proxy = " "))
+
+        assertNull(Countly.sharedInstance().requestQueue().getProxy())
+    }
+
+    @Test
+    fun setProxy_changesTheRunningSdksProxy_andNotesWhatTheSdkReports() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        controller.start(settings)
+
+        controller.setProxy("not ready")
+
+        assertEquals("not ready", Countly.sharedInstance().requestQueue().getProxy())
+        assertEquals("[Sample] The SDK's proxy: not ready", lastNote(controller))
+
+        controller.setProxy("")
+
+        assertNull(Countly.sharedInstance().requestQueue().getProxy())
+        assertEquals("[Sample] The SDK's proxy: none", lastNote(controller))
+    }
+
+    @Test
+    fun setProxy_beforeStart_isRefused() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+
+        controller.setProxy("127.0.0.1:9")
+
+        assertTrue(lastNote(controller).contains("Start the SDK first"))
     }
 
     @Test
@@ -164,6 +208,27 @@ class SampleControllerTest {
         assertEquals("launch-key", store.load().appKey)
         assertEquals(defaultServerUrl, store.load().serverUrl)
         assertFalse(controller.running.value)
+    }
+
+    @Test
+    fun launch_withAProxy_savesItAndStartsWithIt() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings()).apply { save(settings) }
+
+        controller.launch(LaunchOptions(serverUrl = null, appKey = null, autorun = true, nativeCrash = false, proxy = "127.0.0.1:9"), store)
+
+        assertEquals("127.0.0.1:9", store.load().proxy)
+        assertEquals("127.0.0.1:9", Countly.sharedInstance().requestQueue().getProxy())
+    }
+
+    @Test
+    fun launch_withoutAProxy_keepsTheSavedOne() = runTest(UnconfinedTestDispatcher()) {
+        val controller = SampleController(backgroundScope) { it.setStorageDirectory(storage.path) }
+        val store = SettingsStore(MapSettings()).apply { save(settings.copy(proxy = "127.0.0.1:9")) }
+
+        controller.launch(LaunchOptions(serverUrl = null, appKey = null, autorun = false, nativeCrash = false), store)
+
+        assertEquals("127.0.0.1:9", store.load().proxy)
     }
 
     /** The desktop has no native code of the sample's to crash in: the launch starts the SDK and says so. */
