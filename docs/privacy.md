@@ -21,11 +21,23 @@ The proxy is a text:
 |---|---|
 | `socks5://host:port` | A SOCKS5 proxy. It is handed the server's host name, so the device looks no name up itself. |
 | `http://host:port` or `host:port` | An HTTP proxy. A request to an `https` server passes through it as a tunnel. |
-| null or a blank text | No proxy. |
+| null or a blank text | No proxy of the app's: requests go the way the device's network settings send them. |
 | Any other text | Nothing is sent, see [Holding requests](#holding-requests). |
 
 The host is a name, an IPv4 address or an IPv6 address in brackets, and the port, 1 to 65535, has to be there. A
 proxy that asks for a user name and a password is not supported.
+
+A proxy that cannot be reached, or that answers that it cannot connect, fails the request: the SDK does not send
+without its proxy. Two things depend on the platform:
+
+- **A server on the device itself, on iOS.** iOS does not ask a SOCKS5 proxy for a server whose URL gives an
+  address of the device itself (`127.0.0.0/8`, `::1`, `0.0.0.0`) or of its link (`169.254.0.0/16`): a request to
+  one goes straight. A server that the URL names, or one at any other address, goes through the proxy.
+- **The user name a SOCKS5 proxy can ask for, on Android and the JVM.** There the platform offers a SOCKS5 proxy
+  to log in with a user name and a password, and a proxy that takes the offer is sent a user name with an empty
+  password: the text `root` on Android, the name of the operating system's account on the JVM. Tor takes the offer
+  unless its SOCKS port has the `PreferSOCKSNoAuth` flag, and keeps streams with different logins on different
+  circuits. iOS does not make the offer.
 
 The proxy can be changed while the SDK runs:
 
@@ -51,12 +63,23 @@ it:
 ### Holding requests
 
 While the proxy text is not one the SDK can read as a proxy, nothing is sent. Requests stay stored, within the
-limits of the request queue, and go out once a proxy that can be read, or none, is set. Calls that wait for the
-server's answer, such as a remote config download, end with an error. The SDK logs an error when it is given such a
-text, without the text itself.
+limits of the request queue, and go out once a proxy that can be read, or none, is set. What the SDK fetches and
+sends by itself at its start waits in the same way and goes out then: the behavior settings, the remote config
+values when automatic downloads are on, and the health check. Calls that wait for the server's answer, such as a
+remote config download the app asks for, end with an error. The SDK logs an error when it is given such a text,
+without the text itself.
 
 An app that must not send before its proxy is known uses this: it starts the SDK with a text that names no proxy,
 and sets the proxy when it has one.
+
+### What was tried
+
+With the [sample app](../sample/README.md), a logging proxy on the same machine and a local server, on an Android
+emulator and on an iOS simulator: every request arrived through the HTTP proxy and through the SOCKS5 proxy, which
+was handed the server's name, and nothing arrived while the proxy text named no proxy. On the iOS simulator the
+system's resolver was asked for no name while requests went through either kind of proxy. The tests of the SDK
+cover a proxy that is not there, one whose host is not found and one that refuses to connect, on the JVM, on the
+Android host and on the iOS simulator. Not tried: a phone, and Tor itself.
 
 ## Tor and the onion URL
 
@@ -77,7 +100,8 @@ Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPo
   goes to the server URL. A proxy change moves the stored requests with it.
 - Without an onion URL, a SOCKS5 proxy sends to the server URL.
 - The onion URL names the same server as the server URL: a proxy change sends the server nothing and downloads
-  nothing again. `changeServerUrl` changes the server URL and leaves the onion URL.
+  nothing again, apart from what waited while nothing could be sent, see [Holding requests](#holding-requests).
+  `changeServerUrl` changes the server URL and leaves the onion URL.
 - The onion URL is an `http` or `https` URL; `init` throws an `IllegalArgumentException` for any other text. Null or
   a blank text means none.
 - With certificate or public key pinning the onion URL has to be `https`, as the server URL has to be, and `init`
@@ -102,12 +126,20 @@ Countly.sharedInstance().deviceId().changeWithoutMerge(nextDeviceId, nextOffsetM
 - **What moves:** the timestamp, hour and day of week of requests and events, the time inside the IDs of events and
   views, the start and end of performance traces, the times of the log lines and of the connection test report the
   server asks for, and the times the app gives: those of past events, of network traces and of the app's start.
-- **What does not:** the time zone, and every duration.
+- **What does not:** the time zone, every duration, and the dump of a native crash on Android, which holds the
+  time it was written.
 - The offset is zero or more milliseconds. A negative one is ignored with a warning, and a time that would move
   before 1970 is sent as zero.
 - `changeWithoutMerge(deviceId, timestampOffsetMs)` makes the offset the next ID's: what was recorded under the
-  current ID is sent with the current offset. A call that changes no ID changes no offset. When it ends temporary
-  ID mode, the requests held there keep the times they were given, so that ID has times under both offsets.
+  current ID is sent with the current offset. A call that changes no ID changes no offset.
+- With an offset the next ID starts apart from the current one: the views that are open end under the current ID,
+  the timed events that are running are cancelled, and no event of the next ID names an event or a view from
+  before the change. `changeWithoutMerge(deviceId)` without an offset keeps all of these, as the Android SDK does.
+- What the two IDs share is what describes the device: its metrics, the address its requests come from, and the
+  push token, which is the same when it is registered for the next ID. A performance trace, or a session the app
+  controls itself, that runs across the change goes on and is reported under the next ID with its whole duration.
+- When the call ends temporary ID mode, nothing is ended or cancelled, and the requests held there keep the times
+  they were given, so that ID has times under both offsets.
 - The SDK does not store the offset: give the config the offset in force at every start.
 - `setRequestDropAgeHours` measures a stored request's age on the moved clock. A request stored under one offset
   and checked under a smaller one counts as older by the difference, and under a larger one as younger.

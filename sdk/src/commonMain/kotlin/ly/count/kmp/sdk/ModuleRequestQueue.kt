@@ -593,8 +593,10 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         /**
          * Sends the stored requests and every later request through [proxy]: `host:port` or `http://host:port` names
          * an HTTP proxy, `socks5://host:port` a SOCKS5 proxy, null or a blank text none. While the text is none of
-         * these, nothing is sent and the requests stay stored. A request on its way when the proxy changes ends
-         * as it would have. The change is not stored: the next init uses the proxy of its config.
+         * these, nothing is sent and the requests stay stored. A change that ends such a time also fetches the
+         * behavior settings, downloads the remote config values when automatic downloads are on, and sends the
+         * health check unless it was sent. A request on its way when the proxy changes ends as it would have. The
+         * change is not stored: the next init uses the proxy of its config.
          *
          * Through a SOCKS5 proxy the requests go to the onion URL of the config, when it has one, see
          * [CountlyConfig.setServerURLOnion].

@@ -359,7 +359,8 @@ public open class CountlyConfig() {
      * [setServerURLOnion].
      *
      * While the text is none of these, nothing is sent: the requests stay stored and go out once a proxy that can
-     * be read, or none, is set. An app whose proxy is not known yet can hold its requests that way.
+     * be read, or none, is set, and so do the fetch of the behavior settings, the automatic download of the remote
+     * config values and the health check. An app whose proxy is not known yet can hold its requests that way.
      *
      * The proxy can be changed while the SDK runs, with `Countly.sharedInstance().requestQueue().setProxy(...)`.
      *
