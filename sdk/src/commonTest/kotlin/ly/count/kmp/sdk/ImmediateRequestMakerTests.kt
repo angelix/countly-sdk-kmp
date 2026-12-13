@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 
 class ImmediateRequestMakerTests {
     private val server = TestServer()
-    private val httpClient = createHttpClient(server.engine, HttpClientSettings(30_000))
+    private val routes = routesTo(server.engine)
     private val logLock = SynchronizedObject()
     private val logLines = mutableListOf<Pair<ModuleLog.LogLevel, String>>()
     private val log = ModuleLog().apply { SetListener { message, level -> synchronized(logLock) { logLines += level to message } } }
@@ -30,11 +30,11 @@ class ImmediateRequestMakerTests {
     private val requestInfo = FixedRequestInfoProvider(requestSalt = "salt")
 
     private fun processor(headers: Map<String, String>? = null): ConnectionProcessor =
-        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), DefaultsConfigurationProvider(), requestInfo, httpClient, headers, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
+        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), DefaultsConfigurationProvider(), requestInfo, routes, headers, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
 
     @AfterTest
     fun tearDown() {
-        httpClient.close()
+        routes.close()
     }
 
     /** Makes an immediate request and returns what its callback received. */

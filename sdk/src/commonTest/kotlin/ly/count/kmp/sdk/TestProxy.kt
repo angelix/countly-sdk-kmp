@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
  * `http <request line>` for an HTTP request, be it sent to a proxy, through a SOCKS tunnel or straight to this
  * port. A plain request is answered with 200 and a success body, one whose path ends in `/redirect` with a redirect
  * to `/i`, and a `CONNECT` with 502. A TLS handshake through a SOCKS tunnel is not answered: the connection closes.
+ * The body of a request is not read, so tests send requests without one.
  */
 class TestProxy {
     private val selector = SelectorManager(Dispatchers.Default)
@@ -38,6 +39,9 @@ class TestProxy {
     private val lock = SynchronizedObject()
     private val connections = mutableListOf<MutableList<String>>()
     private var server: ServerSocket? = null
+
+    /** Runs before a plain request is answered, with its request line; a test can hold the answer back here. */
+    var beforeAnswer: suspend (requestLine: String) -> Unit = {}
 
     /** Starts listening and returns the port. */
     suspend fun start(): Int {
@@ -127,7 +131,10 @@ class TestProxy {
                     return
                 }
                 target.endsWith("/redirect") -> output.writeStringUtf8("HTTP/1.1 302 Found\r\nLocation: /i\r\nContent-Length: 0\r\n\r\n")
-                else -> output.writeStringUtf8("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${SUCCESS_BODY.length}\r\n\r\n$SUCCESS_BODY")
+                else -> {
+                    beforeAnswer(requestLine)
+                    output.writeStringUtf8("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${SUCCESS_BODY.length}\r\n\r\n$SUCCESS_BODY")
+                }
             }
             requestLine = input.readLine()
         }

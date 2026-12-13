@@ -684,25 +684,25 @@ public class Countly internal constructor() {
     }
 
     /**
-     * The request queue of this init, sending through its own HTTP client on its own scope. Both outlive the
-     * instance's teardown until the queue's running processor ends, so that it can send what the teardown queued.
+     * The request queue of this init, sending on its own routes on its own scope. Both outlive the instance's
+     * teardown until the queue's running processor ends, so that it can send what the teardown queued.
      */
     private fun createConnectionQueue(config: CountlyConfig, pins: CertificatePins?): ConnectionQueue {
         val queueScope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
         val settings = HttpClientSettings(config.requestTimeoutMillis(), pins)
         val engineOverride = config.httpEngineOverride
-        val engine = engineOverride ?: createPlatformHttpEngine(settings)
-        val httpClient = createHttpClient(engine, settings)
+        //an engine the config gave serves every route and belongs to the config
+        val routes = if (engineOverride != null) {
+            Routes(settings, { engineOverride }, closesEngines = false, config.proxy, L)
+        } else {
+            Routes(settings, ::createPlatformHttpEngine, closesEngines = true, config.proxy, L)
+        }
 
-        val queue = ConnectionQueue(queueScope, httpClient)
+        val queue = ConnectionQueue(queueScope, routes)
         connectionQueue = queue
         certificatePins = pins
         connectionQueueRelease = {
-            httpClient.close()
-            //an engine the config gave belongs to the config
-            if (engineOverride == null) {
-                engine.close()
-            }
+            routes.close()
             queueScope.cancel()
         }
         return queue

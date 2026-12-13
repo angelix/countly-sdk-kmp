@@ -4,7 +4,6 @@
 // requests, and runs the actions that wait for the queue to be sent.
 package ly.count.kmp.sdk
 
-import io.ktor.client.HttpClient
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -18,10 +17,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
- * The request queue of one SDK instance. Its processors run on [scope] and send with [httpClient]. The
- * instance sets every provider before it queues a request.
+ * The request queue of one SDK instance. Its processors run on [scope] and send on the route in force in [routes].
+ * The instance sets every provider before it queues a request.
  */
-internal class ConnectionQueue(private val scope: CoroutineScope, internal val httpClient: HttpClient) : RequestQueueProvider {
+internal class ConnectionQueue(private val scope: CoroutineScope, internal val routes: Routes) : RequestQueueProvider {
     internal var L: ModuleLog = ModuleLog()
 
     /** The time of the instance the queue belongs to, which stamps every request; the clock's until the instance sets its own. */
@@ -825,6 +824,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
                 L.i("[ConnectionQueue] tick, currently backed off, skipping tick")
                 return
             }
+            if (routes.current.client == null) {
+                L.i("[ConnectionQueue] tick, the proxy cannot be used, skipping tick")
+                return
+            }
 
             val rqEmpty = isRequestQueueEmpty() // this is a heavy operation, do it only once. Why heavy? reading storage
             val ongoingProcessor = processorJob
@@ -876,7 +879,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
             deviceIdProvider,
             configProvider,
             requestInfoProvider,
-            httpClient,
+            routes,
             requestHeaderCustomValues,
             L,
             healthTracker,
@@ -889,6 +892,18 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         processor.reportedTime = reportedTime
         return processor
     }
+
+    /**
+     * Sends every request from now on through the proxy [proxyText] names, or through none when it is null or blank,
+     * and starts sending what is stored. While the text cannot be read as a proxy, nothing is sent.
+     */
+    override fun setProxy(proxyText: String?) {
+        if (routes.setProxy(proxyText)) {
+            tick()
+        }
+    }
+
+    override fun getProxy(): String? = routes.current.proxyText
 
     /** Skips ticks for the backoff duration after a slow answer, then ticks again. */
     private fun startBackoff() {

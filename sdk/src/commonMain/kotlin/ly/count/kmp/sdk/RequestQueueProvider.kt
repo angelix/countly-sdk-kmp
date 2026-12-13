@@ -96,6 +96,12 @@ internal interface RequestQueueProvider {
 
     fun tick()
 
+    /** Sets the proxy the instance sends through, as the text an app gives; a change starts sending what is stored. */
+    fun setProxy(proxyText: String?)
+
+    /** The proxy text in force, as it was set. */
+    fun getProxy(): String?
+
     fun createConnectionProcessor(): ConnectionProcessor
 
     fun prepareRemoteConfigRequest(keysInclude: String?, keysExclude: String?, preparedMetrics: String, autoEnroll: Boolean): String

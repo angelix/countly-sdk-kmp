@@ -15,6 +15,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertNull
@@ -23,7 +24,7 @@ import kotlin.uuid.Uuid
 
 class ConnectionProcessorTests {
     private val server = TestServer()
-    private val httpClient = createHttpClient(server.engine, HttpClientSettings(30_000))
+    private val routes = routesTo(server.engine)
     private val logLines = mutableListOf<Pair<ModuleLog.LogLevel, String>>()
     private val log = ModuleLog().apply { SetListener { message, level -> logLines += level to message } }
     private val store = CountlyStore(InMemoryKeyValueStorage(), log)
@@ -35,13 +36,13 @@ class ConnectionProcessorTests {
     private var backoffCalls = 0
 
     private fun processor(serverURL: String = "http://server", headers: Map<String, String>? = null): ConnectionProcessor =
-        ConnectionProcessor(serverURL, store, deviceIdProvider, configProvider, requestInfo, httpClient, headers, log, healthTracker, { backoffCalls++ }, callbacks)
+        ConnectionProcessor(serverURL, store, deviceIdProvider, configProvider, requestInfo, routes, headers, log, healthTracker, { backoffCalls++ }, callbacks)
 
     private fun checksum(data: String, salt: String? = TEST_SALT) = UtilsNetworking.sha256Hash(data + salt, ModuleLog())
 
     @AfterTest
     fun tearDown() {
-        httpClient.close()
+        routes.close()
         restoreSystemTime()
     }
 
@@ -126,6 +127,19 @@ class ConnectionProcessorTests {
         val timeouts = processor().buildServerRequest("a=1", null).builder.getCapabilityOrNull(HttpTimeoutCapability)!!
         assertEquals(5_000L, timeouts.connectTimeoutMillis)
         assertEquals(5_000L, timeouts.socketTimeoutMillis)
+    }
+
+    /** While the proxy of the route in force cannot be used, no request is built: each kind of request refuses with the reason. */
+    @Test
+    fun unusableProxy_noRequestIsBuilt() = runTest {
+        val cp = processor()
+        routes.setProxy("not ready")
+        val refusal = "the proxy cannot be used, the request is not sent"
+
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildServerRequest("a=1", null) }.message)
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildPreflightRequest("http://server/page") }.message)
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.probe("http://server/i", 1_000, withCustomHeaders = true) {} }.message)
+        assertEquals(emptyList(), server.received)
     }
 
     /**

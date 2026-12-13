@@ -53,7 +53,7 @@ class ConnectionQueueTests {
     /** A queue that is not set up refuses requests, and says what it is missing. */
     @Test
     fun checkInternalState_refusesAQueueThatIsNotSetUp() = runTest(env.dispatcher) {
-        val queue = ConnectionQueue(env.scope, env.httpClient).apply { L = env.log }
+        val queue = ConnectionQueue(env.scope, env.routes).apply { L = env.log }
 
         assertFalse(queue.checkInternalState())
         queue.baseInfoProvider = FixedBaseInfoProvider("", SERVER_URL)
@@ -84,7 +84,7 @@ class ConnectionQueueTests {
     /** With certificate or public key pins the server URL has to start with "https", as changing the server URL asks. */
     @Test
     fun checkInternalState_pinsNeedAnHttpsServer() = runTest(env.dispatcher) {
-        val queue = ConnectionQueue(env.scope, env.httpClient).apply {
+        val queue = ConnectionQueue(env.scope, env.routes).apply {
             L = env.log
             storageProvider = env.store
             baseInfoProvider = FixedBaseInfoProvider(APP_KEY, "http://server.count.ly")

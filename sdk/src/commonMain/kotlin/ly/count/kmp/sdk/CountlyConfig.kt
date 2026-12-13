@@ -168,6 +168,9 @@ public open class CountlyConfig() {
 
     // How far back the instance moves every time it sends, in milliseconds (0 means the times are the clock's)
     internal var timestampOffsetMs: Long = 0L
+
+    // The proxy the instance sends through, as the app gave it (null means none)
+    internal var proxy: String? = null
     internal var sdkBehaviorSettings: String? = null
     internal var backOffMechanismEnabled: Boolean = true
     internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
@@ -343,6 +346,24 @@ public open class CountlyConfig() {
      */
     public fun setTimestampOffset(offsetMs: Long): CountlyConfig {
         this.timestampOffsetMs = offsetMs
+        return this
+    }
+
+    /**
+     * Sends every request of the SDK through a proxy: `host:port` or `http://host:port` names an HTTP proxy,
+     * `socks5://host:port` a SOCKS5 proxy, which is handed the server's host name to resolve. Null or a blank text
+     * means no proxy.
+     *
+     * While the text is none of these, nothing is sent: the requests stay stored and go out once a proxy that can
+     * be read, or none, is set. An app whose proxy is not known yet can hold its requests that way.
+     *
+     * The proxy can be changed while the SDK runs, with `Countly.sharedInstance().requestQueue().setProxy(...)`.
+     *
+     * @param proxy the proxy as a text, or null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setProxy(proxy: String?): CountlyConfig {
+        this.proxy = proxy
         return this
     }
 

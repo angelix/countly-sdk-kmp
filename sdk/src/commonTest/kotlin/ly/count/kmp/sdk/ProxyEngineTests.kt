@@ -1,15 +1,21 @@
 // Tests that the platform's HTTP engine sends through the proxy it is given: a SOCKS proxy is handed the server's
 // host name unresolved, an HTTP proxy gets http requests whole and is asked to connect for https, a redirect stays
-// on the proxy, and without a proxy a request goes straight to its server. They run against a proxy on 127.0.0.1.
+// on the proxy, and without a proxy a request goes straight to its server. A request on its way ends as it would
+// have when its engine is closed for another route. They run against a proxy on 127.0.0.1.
 package ly.count.kmp.sdk
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,6 +113,35 @@ class ProxyEngineTests {
 
         assertEquals(listOf("http GET http://$host/redirect HTTP/1.1", "http GET http://$host/i HTTP/1.1"), proxy.asked())
         assertEquals(200, status)
+    }
+
+    /**
+     * A route is replaced while its request waits for the answer: closing the client and the engine of the route
+     * lets the request end as it would have.
+     */
+    @Test
+    fun routeChange_letsTheRequestOnItsWayEnd() = runWithProxy { port ->
+        val routes = Routes(HttpClientSettings(5_000), ::createPlatformHttpEngine, closesEngines = true, null, ModuleLog())
+        val answer = CompletableDeferred<Unit>()
+        proxy.beforeAnswer = { answer.await() }
+        try {
+            coroutineScope {
+                val status = async { routes.current.client!!.get("http://127.0.0.1:$port/i").status.value }
+                withTimeout(5_000) {
+                    while (proxy.asked().isEmpty()) {
+                        delay(10)
+                    }
+                }
+
+                assertTrue(routes.setProxy("socks5://127.0.0.1:$port"))
+                answer.complete(Unit)
+
+                assertEquals(200, status.await())
+                assertEquals(listOf("http GET /i HTTP/1.1"), proxy.asked())
+            }
+        } finally {
+            routes.close()
+        }
     }
 
     /** The redirected request goes through the tunnel of the first or through one of its own, never past the proxy. */

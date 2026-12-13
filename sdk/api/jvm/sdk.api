@@ -158,6 +158,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setMetricOverride (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setProxy (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setPushIntentAddMetadata (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
@@ -560,11 +561,13 @@ public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
 	public final fun esWriteCachesToPersistence (Lly/count/kmp/sdk/ExplicitStorageCallback;)V
 	public final synthetic fun esWriteCachesToPersistenceAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flushQueues ()V
+	public final fun getProxy ()Ljava/lang/String;
 	public final fun ifShouldIgnoreCrawlers ()Z
 	public final fun isDeviceAppCrawler ()Z
 	public final fun isHttpPostForced ()Z
 	public final fun overwriteAppKeys ()V
 	public final fun recordMetrics (Ljava/util/Map;)V
+	public final fun setProxy (Ljava/lang/String;)V
 }
 
 public final class ly/count/kmp/sdk/ModuleSessions : ly/count/kmp/sdk/ModuleBase {

@@ -568,6 +568,27 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         }
 
         /**
+         * Sends the stored requests and every later request through [proxy]: `host:port` or `http://host:port` names
+         * an HTTP proxy, `socks5://host:port` a SOCKS5 proxy, null or a blank text none. While the text is none of
+         * these, nothing is sent and the requests stay stored. A request on its way when the proxy changes ends
+         * as it would have. The change is not stored: the next init uses the proxy of its config.
+         */
+        public fun setProxy(proxy: String?) {
+            synchronized(_cly.lock) {
+                L.i("[RequestQueue] setProxy, Calling setProxy")
+                if (isLiveHandle("[RequestQueue] setProxy")) {
+                    requestQueueProvider.setProxy(proxy)
+                }
+            }
+        }
+
+        /** The proxy in force, as the text it was set with, also when that text cannot be used; null when none was set. */
+        public fun getProxy(): String? = synchronized(_cly.lock) {
+            L.v("[RequestQueue] Calling 'getProxy'")
+            requestQueueProvider.getProxy()
+        }
+
+        /**
          * Sends every later request with [appKey]; the stored requests keep the key they were created with, see
          * [overwriteAppKeys] and [eraseWrongAppKeyRequests]. The new app gets the consent state. The change is not
          * stored: the next init uses the app key of its config. A null or empty key is ignored.

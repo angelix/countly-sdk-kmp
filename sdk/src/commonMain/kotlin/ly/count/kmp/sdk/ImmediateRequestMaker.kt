@@ -68,7 +68,7 @@ internal class ImmediateRequestMaker(
             }
 
             request = cp.buildServerRequest(requestData, customEndpoint)
-            val response = cp.send(request.builder)
+            val response = cp.send(request)
 
             if (response.statusCode >= 400) {
                 L.d("[ImmediateRequestMaker] Encountered problem while making a immediate server request, :[${response.body}]")
