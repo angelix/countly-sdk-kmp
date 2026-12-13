@@ -13,6 +13,15 @@ internal class ReportedTime {
     @Volatile
     var offsetMs: Long = 0L
 
+    /** Makes [offsetMs] the instance's offset. A negative value is ignored, with a warning that begins with [logPrefix]. */
+    fun takeOffset(offsetMs: Long, L: ModuleLog, logPrefix: String) {
+        if (offsetMs < 0) {
+            L.w("$logPrefix The timestamp offset [$offsetMs] is negative and is ignored")
+            return
+        }
+        this.offsetMs = offsetMs
+    }
+
     /** [wallMs], a reading of the clock, as the instance reports it. A moved time before the epoch reads as zero. */
     fun shifted(wallMs: Long): Long = maxOf(0L, wallMs - offsetMs)
 

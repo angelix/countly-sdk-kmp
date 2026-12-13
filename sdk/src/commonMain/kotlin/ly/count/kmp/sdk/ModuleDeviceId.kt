@@ -247,14 +247,9 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
 
     /** Makes [timestampOffsetMs] the instance's timestamp offset; null leaves the offset as it is, and so does a negative value. */
     private fun applyTimestampOffset(timestampOffsetMs: Long?) {
-        if (timestampOffsetMs == null) {
-            return
+        if (timestampOffsetMs != null) {
+            _cly.reportedTime.takeOffset(timestampOffsetMs, L, "[ModuleDeviceId]")
         }
-        if (timestampOffsetMs < 0) {
-            L.w("[ModuleDeviceId] The timestamp offset [$timestampOffsetMs] is negative and is ignored")
-            return
-        }
-        _cly.reportedTime.offsetMs = timestampOffsetMs
     }
 
     /** Changes the device ID to [deviceId] and has the server merge the user's data under the current ID into it. */

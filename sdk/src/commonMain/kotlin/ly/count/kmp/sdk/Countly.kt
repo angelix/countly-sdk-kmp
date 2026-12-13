@@ -332,12 +332,8 @@ public class Countly internal constructor() {
         this.config = config
 
         //before anything of this init reads the time it reports
-        if (config.timestampOffsetMs < 0) {
-            L.w("[Init] The timestamp offset [${config.timestampOffsetMs}] is negative and is ignored")
-            reportedTime.offsetMs = 0L
-        } else {
-            reportedTime.offsetMs = config.timestampOffsetMs
-        }
+        reportedTime.offsetMs = 0L
+        reportedTime.takeOffset(config.timestampOffsetMs, L, "[Init]")
 
         resolveInternalLimits(config.sdkInternalLimits)
 
