@@ -391,6 +391,7 @@ public final class ly/count/kmp/sdk/ModuleDeviceId : ly/count/kmp/sdk/ModuleBase
 public final class ly/count/kmp/sdk/ModuleDeviceId$DeviceId {
 	public final fun changeWithMerge (Ljava/lang/String;)V
 	public final fun changeWithoutMerge (Ljava/lang/String;)V
+	public final fun changeWithoutMerge (Ljava/lang/String;J)V
 	public final fun enableTemporaryIdMode ()V
 	public final fun getID ()Ljava/lang/String;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;

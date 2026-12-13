@@ -1,6 +1,7 @@
 // Tests for the timestamp offset of an SDK instance: every time the instance sends is moved back by the offset
 // (requests, events, the time inside event and view IDs, performance traces, past events), durations and the time
-// zone are not, the request age check reads the moved clock, and one instance's offset does not reach another.
+// zone are not, the request age check reads the moved clock, one instance's offset does not reach another, and a
+// device ID change without merge can name the offset of the next ID.
 package ly.count.kmp.sdk
 
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -22,13 +23,14 @@ class TimestampOffsetTests {
         restoreSystemTime()
     }
 
-    /** An instance with manual sessions from the base config, changed by [configure], with the test clock in use. */
+    /** An instance with manual sessions from the base config for [deviceId], changed by [configure], with the test clock in use. */
     private fun TestScope.initCountly(
         server: TestServer = TestServer(StandardTestDispatcher(testScheduler)),
+        deviceId: String? = TestUtils.commonDeviceId,
         configure: CountlyConfig.() -> Unit = {},
     ): Countly {
         clock.install()
-        val config = TestUtils.createBaseConfig(testScheduler, server).enableManualSessionControl()
+        val config = TestUtils.createBaseConfig(testScheduler, server, deviceId).enableManualSessionControl()
         config.configure()
         return Countly().init(config)
     }
@@ -232,6 +234,139 @@ class TimestampOffsetTests {
 
         assertEquals(1, server.received.count { it.params["marker"] == "old" })
         assertTrue(TestUtils.getCurrentRQ(countly).isEmpty())
+        countly.halt()
+    }
+
+    /** Checks that every request [countly]'s queue holds under [deviceId] is moved back by [offsetMs], and that there are [count] of them. */
+    private fun assertRequestsMoved(countly: Countly, deviceId: String, offsetMs: Long, count: Int) {
+        val requests = TestUtils.getCurrentRQ(countly).filter { it["device_id"] == deviceId }
+        assertEquals(count, requests.size, "requests under [$deviceId]: $requests")
+        for (request in requests) {
+            assertMoved(offsetMs, request.getValue("timestamp").toLong(), "the request $request")
+        }
+    }
+
+    /** What was recorded under the previous ID goes out with the previous offset, what follows under the next ID with the given one. */
+    @Test
+    fun changeWithoutMerge_previousIdKeepsItsOffset_nextIdTakesTheGivenOne() = runCountlyTest {
+        val countly = initCountly { setTimestampOffset(hourMs) }
+        countly.events().recordEvent("before")
+
+        countly.deviceId().changeWithoutMerge("next", 2 * hourMs)
+        countly.requestQueue().addDirectRequest(mapOf("marker" to "after"))
+
+        assertEquals("next", countly.deviceId().getID())
+        assertEquals(2 * hourMs, countly.reportedTime.offsetMs)
+        assertRequestsMoved(countly, TestUtils.commonDeviceId, hourMs, 1)
+        val before = JSONArray(TestUtils.getCurrentRQ(countly, "&events=").single().getValue("events")).getJSONObject(0)
+        assertMoved(hourMs, before.getLong("timestamp"), "the event recorded before the change")
+        assertRequestsMoved(countly, "next", 2 * hourMs, 1)
+        countly.halt()
+    }
+
+    /** An offset of zero is an offset: the next ID's times are the clock's. */
+    @Test
+    fun changeWithoutMerge_zeroOffset_stopsMovingTheTimes() = runCountlyTest {
+        val countly = initCountly { setTimestampOffset(hourMs) }
+
+        countly.deviceId().changeWithoutMerge("next", 0)
+        countly.requestQueue().addDirectRequest(mapOf("marker" to "after"))
+
+        assertEquals(0L, countly.reportedTime.offsetMs)
+        assertRequestsMoved(countly, "next", 0, 1)
+        countly.halt()
+    }
+
+    /** The change without an offset leaves the instance's offset as it is. */
+    @Test
+    fun changeWithoutMerge_withoutAnOffset_leavesTheOffset() = runCountlyTest {
+        val countly = initCountly { setTimestampOffset(hourMs) }
+
+        countly.deviceId().changeWithoutMerge("next")
+        countly.requestQueue().addDirectRequest(mapOf("marker" to "after"))
+
+        assertEquals(hourMs, countly.reportedTime.offsetMs)
+        assertRequestsMoved(countly, "next", hourMs, 1)
+        countly.halt()
+    }
+
+    /** A call that changes no ID changes no offset: the same ID, an empty one, none. */
+    @Test
+    fun changeWithoutMerge_idThatChangesNothing_leavesTheOffset() = runCountlyTest {
+        val countly = initCountly { setTimestampOffset(hourMs) }
+
+        countly.deviceId().changeWithoutMerge(TestUtils.commonDeviceId, 2 * hourMs)
+        countly.deviceId().changeWithoutMerge("", 2 * hourMs)
+        countly.deviceId().changeWithoutMerge(null, 2 * hourMs)
+
+        assertEquals(TestUtils.commonDeviceId, countly.deviceId().getID())
+        assertEquals(hourMs, countly.reportedTime.offsetMs)
+        countly.halt()
+    }
+
+    /** In temporary ID mode, asking for the temporary ID again changes nothing, the offset included. */
+    @Test
+    fun changeWithoutMerge_temporaryIdInTemporaryMode_leavesTheOffset() = runCountlyTest {
+        val countly = initCountly(deviceId = null) {
+            enableTemporaryDeviceIdMode()
+            setTimestampOffset(hourMs)
+        }
+        assertTrue(countly.moduleDeviceId!!.isTemporaryIdEnabled())
+
+        countly.deviceId().changeWithoutMerge(DeviceId.temporaryCountlyDeviceId, 2 * hourMs)
+
+        assertTrue(countly.moduleDeviceId!!.isTemporaryIdEnabled())
+        assertEquals(hourMs, countly.reportedTime.offsetMs)
+        countly.halt()
+    }
+
+    /**
+     * Leaving temporary ID mode: the requests held under the temporary ID keep the times they were stamped with and
+     * get the ID, and everything made for the ID from then on, the requests of the change itself included, is
+     * moved by the given offset.
+     */
+    @Test
+    fun changeWithoutMerge_leavingTemporaryMode_appliesTheOffset() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+        val countly = initCountly(server, deviceId = null) {
+            enableTemporaryDeviceIdMode()
+            setTimestampOffset(hourMs)
+        }
+        assertTrue(countly.moduleDeviceId!!.isTemporaryIdEnabled())
+        countly.requestQueue().addDirectRequest(mapOf("marker" to "held"))
+        runCurrent()
+        assertTrue(server.received.none { it.params["marker"] == "held" }, "nothing is sent in temporary ID mode")
+
+        countly.deviceId().changeWithoutMerge("real", 2 * hourMs)
+        countly.requestQueue().addDirectRequest(mapOf("marker" to "after"))
+        runCurrent()
+
+        assertEquals(2 * hourMs, countly.reportedTime.offsetMs)
+        val underTheId = server.received.filter { it.params["device_id"] == "real" }
+        assertMoved(hourMs, underTheId.single { it.params["marker"] == "held" }.params.getValue("timestamp").toLong(), "the held request")
+        val madeForTheId = underTheId.filter { it.params["marker"] != "held" }
+        assertTrue(madeForTheId.any { it.params["marker"] == "after" }, madeForTheId.map { it.path + "?" + it.query }.toString())
+        assertTrue(madeForTheId.size > 1, "the change's own requests reached the server: " + madeForTheId.map { it.path })
+        for (request in madeForTheId) {
+            assertMoved(2 * hourMs, request.params.getValue("timestamp").toLong(), "the request to ${request.path}")
+        }
+        countly.halt()
+    }
+
+    /** A negative offset is not an offset: the ID changes and the instance's offset stays. */
+    @Test
+    fun changeWithoutMerge_negativeOffset_changesTheIdOnly() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = initCountly {
+            setLogListener(log)
+            setTimestampOffset(hourMs)
+        }
+
+        countly.deviceId().changeWithoutMerge("next", -5)
+
+        assertEquals("next", countly.deviceId().getID())
+        assertEquals(hourMs, countly.reportedTime.offsetMs)
+        assertTrue(log.has(ModuleLog.LogLevel.Warning, "[ModuleDeviceId] The timestamp offset [-5] is negative and is ignored"), log.messages(ModuleLog.LogLevel.Warning).toString())
         countly.halt()
     }
 

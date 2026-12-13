@@ -147,9 +147,10 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
     /**
      * Changes the device ID to [deviceId] without merging the user's data on the server: the events recorded so far
      * are sent under the current ID and the consent of every feature is removed. [DeviceId.temporaryCountlyDeviceId]
-     * enters temporary ID mode.
+     * enters temporary ID mode. A [timestampOffsetMs] that is not null becomes the instance's timestamp offset once
+     * everything of the current ID is queued and before the next ID is set; a call that changes no ID leaves it.
      */
-    internal fun changeDeviceIdWithoutMergeInternal(deviceId: String) {
+    internal fun changeDeviceIdWithoutMergeInternal(deviceId: String, timestampOffsetMs: Long? = null) {
         if (deviceId.isEmpty()) {
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMergeInternal, provided device ID can't be empty string")
             healthTracker.recordLogCode("w601")
@@ -173,6 +174,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             // because of the previous check, we know that the new type is a different one
             // we just call our method for exiting it
             // we don't end the session, we just update the device ID and connection queue
+            applyTimestampOffset(timestampOffsetMs)
             exitTemporaryIdMode(deviceId)
             return
         }
@@ -229,6 +231,8 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the consent module is gone, not removing consent")
         }
 
+        applyTimestampOffset(timestampOffsetMs)
+
         if (deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
             // entering temp ID mode
             deviceIdInstance.enterTempIDMode()
@@ -239,6 +243,18 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         publishDeviceIdState()
 
         _cly.notifyDeviceIdChange(true)
+    }
+
+    /** Makes [timestampOffsetMs] the instance's timestamp offset; null leaves the offset as it is, and so does a negative value. */
+    private fun applyTimestampOffset(timestampOffsetMs: Long?) {
+        if (timestampOffsetMs == null) {
+            return
+        }
+        if (timestampOffsetMs < 0) {
+            L.w("[ModuleDeviceId] The timestamp offset [$timestampOffsetMs] is negative and is ignored")
+            return
+        }
+        _cly.reportedTime.offsetMs = timestampOffsetMs
     }
 
     /** Changes the device ID to [deviceId] and has the server merge the user's data under the current ID into it. */
@@ -347,6 +363,23 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
          * events recorded so far are sent under the current ID, and the consent of every feature is removed.
          */
         public fun changeWithoutMerge(deviceId: String?) {
+            requestChangeWithoutMerge(deviceId, null)
+        }
+
+        /**
+         * Changes the device ID without merging the user's data on the server, as [changeWithoutMerge] with the ID
+         * alone does, and makes [timestampOffsetMs] the instance's timestamp offset from the new ID on: what is sent
+         * under the current ID keeps the current offset. A call that changes no ID changes no offset.
+         *
+         * @param timestampOffsetMs milliseconds, zero or more, see [CountlyConfig.setTimestampOffset]. With a negative
+         * value the ID changes and the offset stays as it is
+         */
+        public fun changeWithoutMerge(deviceId: String?, timestampOffsetMs: Long) {
+            requestChangeWithoutMerge(deviceId, timestampOffsetMs)
+        }
+
+        /** The change without merge an app asks for; [timestampOffsetMs] is the offset of the next ID, or null to keep the current one. */
+        private fun requestChangeWithoutMerge(deviceId: String?, timestampOffsetMs: Long?) {
             synchronized(_cly.lock) {
                 L.d("[DeviceId] Calling 'changeDeviceIdWithoutMerge'")
                 if (!isLiveHandle("[DeviceId] changeWithoutMerge")) {
@@ -359,7 +392,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
                     return
                 }
 
-                changeDeviceIdWithoutMergeInternal(deviceId)
+                changeDeviceIdWithoutMergeInternal(deviceId, timestampOffsetMs)
             }
         }
 

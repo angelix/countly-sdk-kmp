@@ -417,6 +417,7 @@ final class ly.count.kmp.sdk/ModuleDeviceId : ly.count.kmp.sdk/ModuleBase { // l
 
         final fun changeWithMerge(kotlin/String?) // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.changeWithMerge|changeWithMerge(kotlin.String?){}[0]
         final fun changeWithoutMerge(kotlin/String?) // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.changeWithoutMerge|changeWithoutMerge(kotlin.String?){}[0]
+        final fun changeWithoutMerge(kotlin/String?, kotlin/Long) // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.changeWithoutMerge|changeWithoutMerge(kotlin.String?;kotlin.Long){}[0]
         final fun enableTemporaryIdMode() // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.enableTemporaryIdMode|enableTemporaryIdMode(){}[0]
         final fun getID(): kotlin/String // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.getID|getID(){}[0]
         final fun getType(): ly.count.kmp.sdk/DeviceIdType // ly.count.kmp.sdk/ModuleDeviceId.DeviceId.getType|getType(){}[0]

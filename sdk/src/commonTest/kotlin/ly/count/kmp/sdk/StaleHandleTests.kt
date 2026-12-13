@@ -267,8 +267,9 @@ class StaleHandleTests {
             requestQueue = it.requestQueue()
         }
 
-        assertIgnored(countly, 15) {
+        assertIgnored(countly, 16) {
             deviceId.changeWithoutMerge("other")
+            deviceId.changeWithoutMerge("other", 5L)
             deviceId.changeWithMerge("other")
             deviceId.setID("other")
             deviceId.enableTemporaryIdMode()
@@ -284,6 +285,7 @@ class StaleHandleTests {
             requestQueue.changeServerUrl("https://other.count.ly")
             requestQueue.changeAppKey("other_app_key")
             assertEquals(TestUtils.commonDeviceId, countly.deviceId().getID())
+            assertEquals(0L, countly.reportedTime.offsetMs)
         }
     }
 }
