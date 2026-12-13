@@ -326,7 +326,8 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
             return
         }
 
-        L.d("[ModuleViews] View [${vd.viewName}], id:[${vd.viewID}] is getting closed, reporting duration: [${UtilsTime.monotonicTimeSeconds() - vd.viewStartTimeSeconds}] s, current timestamp: [${UtilsTime.currentTimestampSeconds()}]")
+        //a line can be gathered for the server, so it names the time as the instance reports it
+        L.d("[ModuleViews] View [${vd.viewName}], id:[${vd.viewID}] is getting closed, reporting duration: [${UtilsTime.monotonicTimeSeconds() - vd.viewStartTimeSeconds}] s, current timestamp: [${_cly.reportedTime.clockMs() / 1000}]")
 
         if (!consentProvider.getConsent(Countly.CountlyFeatureNames.views)) {
             L.v("[ModuleViews] stopViewWithIDInternal, no consent given for views, ignoring call")

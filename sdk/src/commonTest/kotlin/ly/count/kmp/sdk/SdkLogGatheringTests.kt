@@ -920,6 +920,36 @@ class SdkLogGatheringTests {
     }
 
     /**
+     * A line names no time of the unmoved clock while the instance has a timestamp offset: the text of a line is
+     * uploaded as it is, so a time in it is the moved one.
+     */
+    @Test
+    fun logGathering_noLineNamesTheUnmovedTime() = runCountlyTest {
+        val clock = TestClock(1_700_000_000_000L)
+        clock.install()
+        //the settings carry a time of the server's own, which a line quotes with them
+        answerSettings(gatheringResponse(false, logGatheringMaxBufferedLines).timestamp(1_500_000_000_000L))
+        val appStart = clock.nowMs - 2000
+        val config = config().setTimestampOffset(3_600_000L)
+        config.apm.enableAppStartTimeTracking().enableManualAppLoadedTrigger().setAppStartTimestampOverride(appStart)
+        val countly = Countly().init(config)
+        runCurrent()
+
+        countly.apm().setAppIsLoaded()
+        val viewId = countly.views().startView("screen")
+        countly.views().stopViewWithID(viewId)
+        countly.events().recordEvent("event")
+        uploadEverythingGathered(countly)
+
+        val lines = uploadedLines()
+        assertSomeLineContains(lines, "is getting closed")
+        assertSomeLineContains(lines, "Calling 'recordAppStart'")
+        //the clock's seconds, which its milliseconds begin with, and those of the app start two seconds before
+        assertNoLineContains(lines, "1700000000", "1699999998")
+        countly.halt()
+    }
+
+    /**
      * Long lines complete a batch by their characters before they reach the batch size, so a batch goes out without a
      * flush and nothing is dropped, even when the batch size in lines would never fit in the buffer.
      */
