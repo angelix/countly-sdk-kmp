@@ -27,8 +27,11 @@ import kotlin.time.Clock
  * initialise it with [init], and reach each feature through its accessor, such as [consent] or [deviceId].
  */
 public class Countly internal constructor() {
+    /** The time this instance reports: the clock, moved back by the instance's timestamp offset. */
+    internal val reportedTime = ReportedTime()
+
     /** The instance's logger. */
-    public val L: ModuleLog = ModuleLog()
+    public val L: ModuleLog = ModuleLog().also { it.reportedTime = reportedTime }
 
     /** Guards the instance's state: init, teardown and every call the app makes through a feature's accessor. */
     internal val lock = SynchronizedObject()
@@ -326,6 +329,14 @@ public class Countly internal constructor() {
 
         this.config = config
 
+        //before anything of this init reads the time it reports
+        if (config.timestampOffsetMs < 0) {
+            L.w("[Init] The timestamp offset [${config.timestampOffsetMs}] is negative and is ignored")
+            reportedTime.offsetMs = 0L
+        } else {
+            reportedTime.offsetMs = config.timestampOffsetMs
+        }
+
         resolveInternalLimits(config.sdkInternalLimits)
 
         //Take this instance's own copy of the resolved limits. From here on the SDK reads and writes
@@ -380,6 +391,7 @@ public class Countly internal constructor() {
             //push belongs to the default instance, so only its store reads and writes the push storage
             if (storageNamespace.isEmpty()) config.pushStorageOverride ?: createPushStorage(context!!) else null,
         ).also { config.countlyStore = it }
+        store.reportedTime = reportedTime
         countlyStore = store
 
         if (config.pcc != null) {
@@ -422,12 +434,12 @@ public class Countly internal constructor() {
 
         if (config.safeEventIDGenerator == null) {
             //if we didn't override this for a test
-            config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
+            config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal(reportedTime.clockMs()) }
         }
 
         if (config.safeViewIDGenerator == null) {
             //if we didn't override this for a test
-            config.safeViewIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
+            config.safeViewIDGenerator = SafeIDGenerator { Utils.safeRandomVal(reportedTime.clockMs()) }
         }
 
         if (config.immediateRequestGenerator == null) {
@@ -590,6 +602,7 @@ public class Countly internal constructor() {
 
         //initialize networking queues
         queue.L = L
+        queue.reportedTime = reportedTime
         queue.healthTracker = healthTracker
         queue.configProvider = config.configProvider!!
         queue.consentProvider = consentProvider

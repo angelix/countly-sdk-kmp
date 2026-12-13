@@ -17,21 +17,21 @@ internal object Utils {
     fun isNotNullOrEmpty(str: String?): Boolean = !isNullOrEmpty(str)
 
     /**
-     * A random value: eight base64 characters of six crypto-safe random bytes, followed by the
-     * current time in milliseconds.
+     * A random value: eight base64 characters of six crypto-safe random bytes, followed by [timestamp], the
+     * current time in milliseconds as the instance the value is for reports it.
      */
-    fun safeRandomVal(): String {
-        val timestamp = UtilsTime.clock.now().toEpochMilliseconds()
+    fun safeRandomVal(timestamp: Long): String {
         // The first six bytes of a random UUID are all random, drawn from the platform's secure generator.
         val value = Uuid.random().toByteArray().copyOf(6)
         return Base64.Default.encode(value) + timestamp
     }
 
     /**
-     * True if [request] carries a timestamp older than [dropAgeHours] hours. A request without a
-     * readable timestamp, or a drop age that is not positive, never counts as too old.
+     * True if [request] carries a timestamp older than [dropAgeHours] hours at [nowMs], the current time as the
+     * instance that stamped the request reports it. A request without a readable timestamp, or a drop age that
+     * is not positive, never counts as too old.
      */
-    fun isRequestTooOld(request: String, dropAgeHours: Int, messagePrefix: String, L: ModuleLog): Boolean {
+    fun isRequestTooOld(request: String, dropAgeHours: Int, nowMs: Long, messagePrefix: String, L: ModuleLog): Boolean {
         if (dropAgeHours <= 0) {
             L.v("$messagePrefix isRequestTooOld, No request drop age set. Request will bypass age checks")
             return false
@@ -53,7 +53,7 @@ internal object Utils {
         }
 
         // calculate the threshold timestamp by subtracting dropAgeHours from the current time
-        val thresholdTimestampMs = UtilsTime.wallClockMs() - dropAgeHours * 3_600_000L // 1 hour = 3600000 milliseconds
+        val thresholdTimestampMs = nowMs - dropAgeHours * 3_600_000L // 1 hour = 3600000 milliseconds
 
         // check if the request's timestamp is older than the threshold
         val result = requestTimestampMs < thresholdTimestampMs

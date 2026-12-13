@@ -23,6 +23,9 @@ import kotlin.uuid.Uuid
  */
 internal class ConnectionQueue(private val scope: CoroutineScope, internal val httpClient: HttpClient) : RequestQueueProvider {
     internal var L: ModuleLog = ModuleLog()
+
+    /** The time of the instance the queue belongs to, which stamps every request; the clock's until the instance sets its own. */
+    internal var reportedTime: ReportedTime = ReportedTime()
     internal lateinit var storageProvider: StorageProvider
     internal lateinit var baseInfoProvider: BaseInfoProvider
     internal lateinit var configProvider: ConfigurationProvider
@@ -525,6 +528,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         }
     }
 
+    /** The start and end of a trace, readings of the clock, as the fields the instance reports them in. */
+    private fun traceTimes(startMs: Long, endMs: Long): String =
+        "\"stz\": " + reportedTime.shifted(startMs) + ", \"etz\": " + reportedTime.shifted(endMs)
+
     override fun sendAPMCustomTrace(key: String, durationMs: Long, startMs: Long, endMs: Long, customMetrics: String) {
         if (!checkInternalState()) {
             return
@@ -541,7 +548,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &apm={"type":"device","name":"forLoopProfiling_1","apm_metrics":{"duration": 10, "memory": 200}, "stz": 1584698900, "etz": 1584699900}
         // &timestamp=1584698900&count=1
 
-        val apmData = "{\"type\":\"device\",\"name\":" + jsonString(key) + ", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":" + jsonString(key) + ", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -576,7 +583,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &timestamp=1584698900&count=1
 
         val apmMetrics = "{\"response_time\": " + responseTimeMs + ", \"response_payload_size\":" + responsePayloadSize + ", \"response_code\":" + responseCode + ", \"request_payload_size\":" + requestPayloadSize + "}"
-        val apmData = "{\"type\":\"network\",\"name\":" + jsonString(networkTraceKey) + ", \"apm_metrics\":" + apmMetrics + ", \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"network\",\"name\":" + jsonString(networkTraceKey) + ", \"apm_metrics\":" + apmMetrics + ", " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -600,7 +607,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         //https://abc.count.ly/i?app_key=xyz&device_id=pts911&apm={"type":"device","name":"app_start","apm_metrics":{"duration": 15000}, "stz": 1584698900, "etz": 1584699900}
         // &timestamp=1584698900&count=1
 
-        val apmData = "{\"type\":\"device\",\"name\":\"app_start\", \"apm_metrics\":{\"duration\": " + durationMs + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":\"app_start\", \"apm_metrics\":{\"duration\": " + durationMs + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -624,7 +631,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
         val eventName = if (recordForegroundTime) "app_in_foreground" else "app_in_background"
 
-        val apmData = "{\"type\":\"device\",\"name\":\"" + eventName + "\", \"apm_metrics\":{\"duration\": " + durationMs + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":\"" + eventName + "\", \"apm_metrics\":{\"duration\": " + durationMs + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -639,7 +646,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     /** The parameters every request carries, for [deviceId]. */
     internal fun prepareCommonRequestData(deviceId: String): String {
-        val instant = UtilsTime.getCurrentInstant()
+        val instant = reportedTime.getCurrentInstant()
 
         return prepareCommonRequestDataShort(instant, deviceId) +
             "&hour=" + instant.hour +
@@ -648,7 +655,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     }
 
     /** The parameters every request carries, without the hour, day of week and time zone. */
-    internal fun prepareCommonRequestDataShort(): String = prepareCommonRequestDataShort(UtilsTime.getCurrentInstant(), deviceIdProvider.getDeviceId())
+    internal fun prepareCommonRequestDataShort(): String = prepareCommonRequestDataShort(reportedTime.getCurrentInstant(), deviceIdProvider.getDeviceId())
 
     private fun prepareCommonRequestDataShort(instant: UtilsTime.Instant, deviceId: String): String =
         "app_key=" + UtilsNetworking.urlEncodeString(baseInfoProvider.getAppKey()) +
@@ -879,6 +886,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         processor.pcc = pcc
         processor.stopRequested = { processorStop.isSet }
         processor.baseInfoProvider = baseInfoProvider
+        processor.reportedTime = reportedTime
         return processor
     }
 

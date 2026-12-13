@@ -141,6 +141,10 @@ public class ModuleLog {
     @Volatile
     private var requestQueueProvider: RequestQueueProvider? = null
 
+    /** The time of the instance the logger belongs to, on which a gathered line's time is reported; the clock's until the instance sets its own. */
+    @Volatile
+    internal var reportedTime: ReportedTime = ReportedTime()
+
     /** The scope of the instance, which the deliveries run on; null while there is no instance to deliver for. */
     @Volatile
     private var deliveryScope: CoroutineScope? = null
@@ -710,7 +714,7 @@ public class ModuleLog {
 
         val count = gatheredLines.batchLineCount(logGatherBatchSize)
         val taken = gatheredLines.first(count)
-        val batch = LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, taken), taken, droppedLogLineCount, deviceIdProvider?.getDeviceId())
+        val batch = LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, taken, reportedTime), taken, droppedLogLineCount, deviceIdProvider?.getDeviceId())
         gatheredLines.removeFirst(count)
         //the loss is reported once, with the batch that follows it
         droppedLogLineCount = 0
@@ -793,7 +797,7 @@ public class ModuleLog {
             return null
         }
         val lines = gatheredLines.first(gatheredLines.size)
-        return LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, lines), lines, droppedLogLineCount, deviceIdProvider?.getDeviceId())
+        return LogBatch(gatherId, buildLogBatchPayload(gatherId, droppedLogLineCount, lines, reportedTime), lines, droppedLogLineCount, deviceIdProvider?.getDeviceId())
     }
 
     /** Hands the last batch of a stopped gather to the request queue, once. The lines are gone if the queue refuses it. */
@@ -1032,11 +1036,11 @@ public class ModuleLog {
             return if (keyEnd < 0) null else InternalEvents.consents[msg.substring(key, keyEnd)]
         }
 
-        private fun buildLogBatchPayload(gatherId: String, dropped: Int, batch: List<LogLine>): String {
+        private fun buildLogBatchPayload(gatherId: String, dropped: Int, batch: List<LogLine>, reportedTime: ReportedTime): String {
             val payloadLines = JSONArray()
             for (line in batch) {
                 val payloadLine = JSONObject()
-                payloadLine.put(keyLineTimestamp, line.timestamp)
+                payloadLine.put(keyLineTimestamp, reportedTime.shifted(line.timestamp))
                 payloadLine.put(keyLineLevel, line.level.toString())
                 payloadLine.put(keyLineMessage, line.message)
                 payloadLines.put(payloadLine)

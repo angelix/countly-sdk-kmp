@@ -630,7 +630,8 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         }
 
         /**
-         * Record a network request that has ended
+         * Record a network request that has ended. The two timestamps are times of the device's clock: with a
+         * timestamp offset set, they are sent moved back by the offset, as the SDK's own times are.
          *
          * @param networkTraceKey key that identifies the network trace
          * @param responseCode returned response code

@@ -58,6 +58,10 @@ internal class ConnectionProcessor(
     @Volatile
     internal var baseInfoProvider: BaseInfoProvider? = null
 
+    /** Set by the queue that builds this processor: the time of its instance, on which the age of a request is told and a multipart boundary is made. */
+    @Volatile
+    internal var reportedTime: ReportedTime = ReportedTime()
+
     /** A request to the server, built and not yet sent, and whether its body is gzip-compressed. */
     internal class ServerRequest(val builder: HttpRequestBuilder, val compressed: Boolean)
 
@@ -234,7 +238,7 @@ internal class ConnectionProcessor(
      * [requestData] decoded, then the checksum of the decoded data and the salt.
      */
     private fun multipartBody(requestData: String): OutgoingContent {
-        val boundary = UtilsTime.wallClockMs().toString(16) // Just generate some unique random value as the boundary
+        val boundary = reportedTime.clockMs().toString(16) // Just generate some unique random value as the boundary
         val form = Buffer()
         for (param in requestData.split("&")) {
             if (param.isEmpty()) {
@@ -332,7 +336,7 @@ internal class ConnectionProcessor(
             //------------------------
             val pccTsStartOldRCheck = UtilsTime.getNanoTime()
             L.i("[ConnectionProcessor] Checking if the request is older than:[${requestInfoProvider.getRequestDropAgeHours()}] hours")
-            val isRequestOld = Utils.isRequestTooOld(requestData, requestInfoProvider.getRequestDropAgeHours(), "[ConnectionProcessor]", L)
+            val isRequestOld = Utils.isRequestTooOld(requestData, requestInfoProvider.getRequestDropAgeHours(), reportedTime.clockMs(), "[ConnectionProcessor]", L)
             pcc?.TrackCounterTimeNs("ConnectionProcessorRun_02_NetworkOldReq", UtilsTime.getNanoTime() - pccTsStartOldRCheck)
 
             //------------------------
@@ -537,7 +541,7 @@ internal class ConnectionProcessor(
             // FLAG 1
             if (storedRequestCount <= storageProvider.maxRequestQueueSize * configProvider.getBOMRQPercentage()) {
                 // FLAG 2
-                if (!Utils.isRequestTooOld(requestData, configProvider.getBOMRequestAge(), "[ConnectionProcessor] backoff", L)) {
+                if (!Utils.isRequestTooOld(requestData, configProvider.getBOMRequestAge(), reportedTime.clockMs(), "[ConnectionProcessor] backoff", L)) {
                     // FLAG 3
                     result = true
                     healthTracker.logBackoffRequest()

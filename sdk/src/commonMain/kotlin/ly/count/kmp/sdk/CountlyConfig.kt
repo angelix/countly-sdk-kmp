@@ -165,6 +165,9 @@ public open class CountlyConfig() {
 
     // Requests older than this value in hours would be dropped (0 means this feature is disabled)
     internal var dropAgeHours: Int = 0
+
+    // How far back the instance moves every time it sends, in milliseconds (0 means the times are the clock's)
+    internal var timestampOffsetMs: Long = 0L
     internal var sdkBehaviorSettings: String? = null
     internal var backOffMechanismEnabled: Boolean = true
     internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
@@ -326,6 +329,20 @@ public open class CountlyConfig() {
      */
     public fun setRequestDropAgeHours(dropAgeHours: Int): CountlyConfig {
         this.dropAgeHours = dropAgeHours
+        return this
+    }
+
+    /**
+     * Moves every time the SDK sends back by [offsetMs], so that the server does not learn the device's clock: the
+     * timestamp, hour and day of week of requests and events, the time inside event and view IDs, the start and end
+     * of performance traces, and the times the app gives for past events, network traces and the app start. The
+     * time zone and durations are not changed.
+     *
+     * @param offsetMs milliseconds, zero or more. A negative value is ignored
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setTimestampOffset(offsetMs: Long): CountlyConfig {
+        this.timestampOffsetMs = offsetMs
         return this
     }
 

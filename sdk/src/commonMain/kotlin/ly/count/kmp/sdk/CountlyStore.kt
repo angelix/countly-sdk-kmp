@@ -84,6 +84,10 @@ internal class CountlyStore(
     internal var dropAgeHours: Int = 0
         private set
 
+    /** The time of the instance the store belongs to, on which the age of a request is told; the clock's until the instance sets its own. */
+    @Volatile
+    internal var reportedTime: ReportedTime = ReportedTime()
+
     /**
      * When true, a full request queue drops all overflowing requests at once (plus one slot), instead
      * of at most [REQUEST_REMOVAL_LOOP_LIMIT] per added request.
@@ -373,7 +377,7 @@ internal class CountlyStore(
         val iterator = requestList.iterator()
         while (iterator.hasNext()) {
             val request = iterator.next()
-            if (Utils.isRequestTooOld(request, dropAgeHours, "[CountlyStore]", L)) {
+            if (Utils.isRequestTooOld(request, dropAgeHours, reportedTime.clockMs(), "[CountlyStore]", L)) {
                 L.v("[CountlyStore] checkAndRemoveTooOldRequests, removing:$request")
                 iterator.remove()
                 removedRequests++

@@ -898,6 +898,27 @@ class SdkLogGatheringTests {
         countly.halt()
     }
 
+    /** A line's time is moved back by the instance's timestamp offset, also the time of a line logged before init. */
+    @Test
+    fun logGathering_lineTimesFollowTheTimestampOffset() = runCountlyTest {
+        TestClock(1_700_000_000_000L).install()
+        answerSettings(gatheringResponse(false, logGatheringMaxBufferedLines))
+        val countly = Countly()
+        countly.L.e("[ModuleEvents] line before init")
+        countly.init(config().setTimestampOffset(3_600_000L))
+        runCurrent()
+
+        countly.L.e("[ModuleEvents] line after init")
+        uploadEverythingGathered(countly)
+
+        val times = logBatches().flatMap { batch ->
+            val lines = batch.getJSONArray(ModuleLog.keyBatchLines)
+            (0 until lines.length()).map { lines.getJSONObject(it) }
+        }.filter { it.getString(ModuleLog.keyLineMessage).startsWith("[ModuleEvents] line ") }.map { it.getLong(ModuleLog.keyLineTimestamp) }
+        assertEquals(listOf(1_699_996_400_000L, 1_699_996_400_000L), times)
+        countly.halt()
+    }
+
     /**
      * Long lines complete a batch by their characters before they reach the batch size, so a batch goes out without a
      * flush and nothing is dropped, even when the batch size in lines would never fit in the buffer.

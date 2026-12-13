@@ -769,6 +769,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setSDKBehaviorSettings(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setSDKBehaviorSettings|setSDKBehaviorSettings(kotlin.String?){}[0]
     final fun setServerURL(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setServerURL|setServerURL(kotlin.String){}[0]
     final fun setShouldIgnoreAppCrawlers(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setShouldIgnoreAppCrawlers|setShouldIgnoreAppCrawlers(kotlin.Boolean){}[0]
+    final fun setTimestampOffset(kotlin/Long): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setTimestampOffset|setTimestampOffset(kotlin.Long){}[0]
     final fun setTrackOrientationChanges(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setTrackOrientationChanges|setTrackOrientationChanges(kotlin.Boolean){}[0]
     final fun setUpdateSessionTimerDelay(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUpdateSessionTimerDelay|setUpdateSessionTimerDelay(kotlin.Int){}[0]
     final fun setUseSerialExecutor(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setUseSerialExecutor|setUseSerialExecutor(kotlin.Boolean){}[0]

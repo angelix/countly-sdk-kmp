@@ -723,21 +723,34 @@ class ModuleConnectionTestTests {
         }
     }
 
-    /** A probe URL keeps the path prefix, tolerates trailing slashes, and joins the query correctly. */
+    /** A probe URL keeps the path prefix, tolerates trailing slashes, joins the query correctly, and ends with the time it is given. */
     @Test
     fun buildProbeUrl_resolvesAgainstConfiguredUrl() {
-        val plain = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/ping")
-        assertTrue(plain.startsWith("https://x.com/o/ping?ct=1&_="), plain)
+        val plain = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/ping", 17L)
+        assertEquals("https://x.com/o/ping?ct=1&_=17", plain)
 
-        val prefixed = ModuleConnectionTest.buildProbeUrl("https://x.com/countly/", "/o/ping")
-        assertTrue(prefixed.startsWith("https://x.com/countly/o/ping?ct=1&_="), prefixed)
+        val prefixed = ModuleConnectionTest.buildProbeUrl("https://x.com/countly/", "/o/ping", 17L)
+        assertEquals("https://x.com/countly/o/ping?ct=1&_=17", prefixed)
 
-        val doubleSlash = ModuleConnectionTest.buildProbeUrl("https://x.com/countly//", "o/ping")
-        assertTrue(doubleSlash.startsWith("https://x.com/countly/o/ping?ct=1&_="), doubleSlash)
+        val doubleSlash = ModuleConnectionTest.buildProbeUrl("https://x.com/countly//", "o/ping", 17L)
+        assertEquals("https://x.com/countly/o/ping?ct=1&_=17", doubleSlash)
 
-        val withQuery = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/sdk?method=rc")
-        assertTrue(withQuery.startsWith("https://x.com/o/sdk?method=rc&ct=1&_="), withQuery)
-        assertEquals(1, withQuery.count { it == '?' })
+        val withQuery = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/sdk?method=rc", 17L)
+        assertEquals("https://x.com/o/sdk?method=rc&ct=1&_=17", withQuery)
+    }
+
+    /** The report's time and the probes' cache buster are the clock moved back by the instance's timestamp offset. */
+    @Test
+    fun reportAndProbes_followTheTimestampOffset() = runCountlyTest {
+        TestClock(1_700_000_000_000L).install()
+        answerSettings("1")
+        val countly = Countly().init(config().setTimestampOffset(3_600_000L))
+        runCurrent()
+
+        assertEquals(1_699_996_400_000L, reports().single().getLong("ts"))
+        val cacheBusters = probes().map { it.params.getValue("_") }.toSet()
+        assertEquals(setOf("1699996400000"), cacheBusters)
+        countly.halt()
     }
 
     /** The flag is read once and removed, for every JSON shape the server might use. */

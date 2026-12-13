@@ -234,7 +234,7 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
         result.pathCount = row.paths.size
 
         for ((i, path) in row.paths.withIndex()) {
-            val url = buildProbeUrl(serverUrl, path)
+            val url = buildProbeUrl(serverUrl, path, _cly.reportedTime.clockMs())
             val outcome = transport.probe(url, perRequestTimeoutMs, cp, row.loadedByWebView)
             result.ms += outcome.ms
 
@@ -267,7 +267,7 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
     fun buildReport(rows: List<ResultRow>): String {
         val report = JSONObject()
         val results = JSONArray()
-        report.put("ts", UtilsTime.clock.now().toEpochMilliseconds())
+        report.put("ts", _cly.reportedTime.clockMs())
         val sdk = JSONObject()
         sdk.put("name", _cly.COUNTLY_SDK_NAME)
         sdk.put("version", _cly.COUNTLY_SDK_VERSION_STRING)
@@ -403,12 +403,12 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
             return "HTTP $status"
         }
 
-        /** Resolves a path against the configured URL (path prefix included) and appends the marker and cache buster. */
-        fun buildProbeUrl(serverUrl: String, path: String): String {
+        /** Resolves a path against the configured URL (path prefix included) and appends the marker and [nowMs] as the cache buster. */
+        fun buildProbeUrl(serverUrl: String, path: String, nowMs: Long): String {
             val base = serverUrl.trimEnd('/')
             val joined = if (path.startsWith("/")) base + path else "$base/$path"
             val separator = if (joined.contains("?")) "&" else "?"
-            return joined + separator + "ct=1&_=" + UtilsTime.clock.now().toEpochMilliseconds()
+            return joined + separator + "ct=1&_=" + nowMs
         }
 
         fun rowToJson(row: ResultRow): JSONObject {

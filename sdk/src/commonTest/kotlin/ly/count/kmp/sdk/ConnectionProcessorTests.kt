@@ -520,6 +520,25 @@ class ConnectionProcessorTests {
         }
     }
 
+    /** The boundary of a multipart form is the clock's reading as the instance reports it, moved back by its timestamp offset. */
+    @Test
+    fun picturePath_multipartBoundaryFollowsTheTimestampOffset() = runTest {
+        val picture = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "countly-test-${Uuid.random()}.png"
+        FileSystem.SYSTEM.write(picture) { write(byteArrayOf(1, 2, 3)) }
+        try {
+            TestClock(1_700_000_000_000L).install()
+            store.addRequest("app_key=k&picturePath=" + UtilsNetworking.urlEncodeString(picture.toString()), false)
+            val processor = processor()
+            processor.reportedTime = ReportedTime().also { it.offsetMs = 3_600_000L }
+
+            processor.run()
+
+            assertEquals("multipart/form-data; boundary=" + 1_699_996_400_000L.toString(16), server.received.single().headers.getValue("Content-Type"))
+        } finally {
+            FileSystem.SYSTEM.delete(picture)
+        }
+    }
+
     /** A picture that can not be read is left out, so the rest of the request still reaches the server. */
     @Test
     fun picturePath_unreadableFile_isLeftOut() = runTest {
