@@ -98,8 +98,8 @@ time, as the Countly iOS SDK does. It does so the first time automatic view trac
 the config or the server turned it on, and the methods stay replaced for the life of the process. Each runs the
 method it replaced first. While tracking is on for no instance, after a `halt` or when the server turned it off, that
 is all they do, and without automatic view tracking the SDK replaces no method. A controller whose own
-`viewDidAppear` does not call `super` is not seen. The SDK reads a controller's names as it appears and keeps
-nothing of the controller, which is deallocated as your app lets go of it.
+`viewDidAppear` does not call `super` is not seen. The SDK reads a controller's names as it appears and keeps no
+controller alive: each is deallocated as your app lets go of it.
 
 SwiftUI and Compose screens are not view controllers of their own: the SDK sees the controllers that host them. In
 the [sample app](../sample/README.md), whose one screen is a Compose screen inside a SwiftUI app, Compose's controller
@@ -115,8 +115,10 @@ With SwiftUI's own navigation the hosting controllers are these:
   the same for every such screen.
 - **A `sheet` or a `fullScreenCover`** is recorded under a class name that starts with
   `_TtGC7SwiftUI29PresentationHostingController`, whatever it shows. When it goes away no view starts for the
-  screen below it, whose view starts again when a controller next appears.
-- **Each tab of a `TabView`** is recorded as `SwiftUI.TabHostingController`.
+  screen below it: the view that ran goes on until another controller appears.
+- **A tab of a `TabView`** is recorded as `SwiftUI.TabHostingController`, whichever tab it is. A tab that holds a
+  `NavigationStack` is recorded by the stack's screen, after a moment as `SwiftUI.TabHostingController` when the
+  `TabView` first shows.
 - SwiftUI's navigation and tab bar controllers are left out, as UIKit's are, of which they are subclasses.
 
 Tried with the sample app's `--view-tour` launch option, as a Release build on an iOS 18.5 simulator against a local
