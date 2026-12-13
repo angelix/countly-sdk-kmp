@@ -279,6 +279,8 @@ public class Countly internal constructor() {
             config.serverURL = serverURL.dropLast(1) //removing trailing '/' from server url
         }
 
+        config.serverURLOnion = checkedServerURLOnion(config)
+
         if (config.appKey.isNullOrEmpty()) {
             throw IllegalArgumentException("valid appKey is required, but was provided either 'null' or empty String")
         }
@@ -665,6 +667,30 @@ public class Countly internal constructor() {
         limits.maxBreadcrumbCount = resolveLimit("maxBreadcrumbCount", limits.maxBreadcrumbCount, maxBreadcrumbCountDefault)
         limits.maxStackTraceLinesPerThread = resolveLimit("maxStackTraceLinesPerThread", limits.maxStackTraceLinesPerThread, maxStackTraceLinesPerThreadDefault)
         limits.maxStackTraceLineLength = resolveLimit("maxStackTraceLineLength", limits.maxStackTraceLineLength, maxStackTraceLineLengthDefault)
+    }
+
+    /**
+     * The onion URL of [config] as the instance uses it: null when none is set, and without a trailing '/'. Throws
+     * for one that is not an http or https URL, and for one that is not https while certificates or public keys are
+     * pinned: the pinned client sends over https only, so nothing could be sent to it.
+     */
+    private fun checkedServerURLOnion(config: CountlyConfig): String? {
+        val serverURLOnion = config.serverURLOnion
+        if (serverURLOnion.isNullOrBlank()) {
+            return null
+        }
+        if (!UtilsNetworking.isValidURL(serverURLOnion)) {
+            throw IllegalArgumentException("valid serverURLOnion is required when one is set")
+        }
+        val pinned = config.publicKeyPinningCertificates != null || config.certificatePinningCertificates != null
+        if (pinned && !serverURLOnion.trimStart().startsWith("https:", ignoreCase = true)) {
+            throw IllegalArgumentException("serverURLOnion must start with https once certificates or public keys are pinned")
+        }
+        if (serverURLOnion.endsWith('/')) {
+            L.v("[Init] Removing trailing '/' from provided onion server url")
+            return serverURLOnion.dropLast(1)
+        }
+        return serverURLOnion
     }
 
     /** The limit named [name]: [provided] raised to 1 with a w121 when it is below, or [defaultValue] when unset. */

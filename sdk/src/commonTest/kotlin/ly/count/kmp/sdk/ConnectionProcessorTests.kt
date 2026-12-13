@@ -61,6 +61,7 @@ class ConnectionProcessorTests {
         cp.baseInfoProvider = object : BaseInfoProvider {
             override fun getAppKey(): String = "key"
             override fun getServerURL(): String = serverURL
+            override fun getServerURLOnion(): String? = null
         }
         assertEquals("https://second", cp.getServerURL())
         serverURL = "https://third"
@@ -138,7 +139,7 @@ class ConnectionProcessorTests {
 
         assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildServerRequest("a=1", null) }.message)
         assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildPreflightRequest("http://server/page") }.message)
-        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.probe("http://server/i", 1_000, withCustomHeaders = true) {} }.message)
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.probe("http://server/i", 1_000, withCustomHeaders = true, routes.current) {} }.message)
         assertEquals(emptyList(), server.received)
     }
 

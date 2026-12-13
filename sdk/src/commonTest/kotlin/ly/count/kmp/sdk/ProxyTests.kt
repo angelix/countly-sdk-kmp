@@ -253,12 +253,19 @@ class ProxyTests {
         assertSame(route, countly.connectionQueue!!.routes.current)
     }
 
-    /** Routes on which every proxy setting has a server of its own, kept in [servers] by the proxy of the setting. */
-    private fun routesWithAServerEach(env: QueueTestEnvironment, servers: MutableMap<ProxyAddress?, TestServer>): Routes = Routes(
+    /**
+     * Routes, starting with the one for [proxyText], on which every proxy setting has a server of its own, kept in
+     * [servers] by the proxy of the setting. The engine of a server is closed with its route, so a test sets each
+     * setting once.
+     */
+    private fun routesWithAServerEach(env: QueueTestEnvironment, servers: MutableMap<ProxyAddress?, TestServer>, proxyText: String? = null): Routes = Routes(
         HttpClientSettings(30_000),
-        { settings -> servers.getOrPut(settings.proxy) { TestServer(env.dispatcher) }.engine },
+        { settings ->
+            check(settings.proxy !in servers) { "the engine for [${settings.proxy}] was closed with its route" }
+            TestServer(env.dispatcher).also { servers[settings.proxy] = it }.engine
+        },
         closesEngines = true,
-        null,
+        proxyText,
         env.log,
     )
 
@@ -327,6 +334,35 @@ class ProxyTests {
             assertEquals(listOf<String?>("first"), env.server.received.map { it.params["k"] })
             assertEquals(listOf<String?>("second"), env.storedParams().map { it["k"] })
             assertEquals(0, callbackRuns)
+            env.close()
+        }
+    }
+
+    /**
+     * A probe is sent on the route its URL was made for. When the proxy changed since, the client of that route is
+     * closed: the probe reaches the server of neither route, so an onion URL made for a SOCKS proxy never leaves
+     * on another way.
+     */
+    @Test
+    fun probeMadeBeforeAProxyChange_isSentOnNoOtherRoute() {
+        val env = QueueTestEnvironment()
+        runTest(env.dispatcher) {
+            val servers = LinkedHashMap<ProxyAddress?, TestServer>()
+            val routes = routesWithAServerEach(env, servers, "socks5://127.0.0.1:9050")
+            val queue = env.queue(routes)
+            val processor = queue.createConnectionProcessor()
+            val route = processor.routeInForce()
+            val url = route.urlToSendTo(QueueTestEnvironment.SERVER_URL, "http://serveronionaddress.onion") + "/o/ping"
+            assertEquals("http://serveronionaddress.onion/o/ping", url)
+
+            queue.setProxy(null)
+            val failure = runCatching { processor.probe(url, 1_000, withCustomHeaders = true, route) {} }.exceptionOrNull()
+
+            assertEquals(emptyList(), servers.getValue(null).received)
+            assertEquals(emptyList(), servers.getValue(socks).received)
+            assertIs<IllegalStateException>(failure)
+            assertFalse(failure is CancellationException, failure.toString())
+            routes.close()
             env.close()
         }
     }

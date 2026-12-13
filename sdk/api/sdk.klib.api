@@ -772,6 +772,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setRequiresConsent(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequiresConsent|setRequiresConsent(kotlin.Boolean){}[0]
     final fun setSDKBehaviorSettings(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setSDKBehaviorSettings|setSDKBehaviorSettings(kotlin.String?){}[0]
     final fun setServerURL(kotlin/String): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setServerURL|setServerURL(kotlin.String){}[0]
+    final fun setServerURLOnion(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setServerURLOnion|setServerURLOnion(kotlin.String?){}[0]
     final fun setShouldIgnoreAppCrawlers(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setShouldIgnoreAppCrawlers|setShouldIgnoreAppCrawlers(kotlin.Boolean){}[0]
     final fun setTimestampOffset(kotlin/Long): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setTimestampOffset|setTimestampOffset(kotlin.Long){}[0]
     final fun setTrackOrientationChanges(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setTrackOrientationChanges|setTrackOrientationChanges(kotlin.Boolean){}[0]

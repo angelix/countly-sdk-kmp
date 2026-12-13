@@ -165,6 +165,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setRequiresConsent (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setSDKBehaviorSettings (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setServerURL (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setServerURLOnion (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setShouldIgnoreAppCrawlers (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setTimestampOffset (J)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setTrackOrientationChanges (Z)Lly/count/kmp/sdk/CountlyConfig;

@@ -13,7 +13,16 @@ import kotlin.concurrent.Volatile
  * The proxy text in force as it was set, what it asks for, and the client that sends that way. There is no client
  * while the text cannot be read as a proxy: nothing is sent then.
  */
-internal class Route(val proxyText: String?, val setting: ProxySetting, val client: HttpClient?)
+internal class Route(val proxyText: String?, val setting: ProxySetting, val client: HttpClient?) {
+    /**
+     * Where a request on this route goes: to [onionUrl] when the server has one and the route is a SOCKS proxy, which
+     * reaches an onion service, and otherwise to [serverUrl].
+     */
+    fun urlToSendTo(serverUrl: String, onionUrl: String?): String {
+        val throughSocks = setting is ProxySetting.Through && setting.address.kind == ProxyAddress.Kind.SOCKS
+        return if (onionUrl != null && throughSocks) onionUrl else serverUrl
+    }
+}
 
 /**
  * Keeps the route in force, starting with the one for [proxyText]. Each route sends through an engine that

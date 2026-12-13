@@ -59,7 +59,7 @@ internal class ImmediateRequestMaker(
         L.v("[ImmediateRequestMaker] Starting request")
         var request: ConnectionProcessor.ServerRequest? = null
         try {
-            L.d("[ImmediateRequestMaker] delayed[$requestShouldBeDelayed] hasCallback[true] endpoint[$customEndpoint] request[$requestData] url[${cp.getServerURL()}]")
+            L.d("[ImmediateRequestMaker] delayed[$requestShouldBeDelayed] hasCallback[true] endpoint[$customEndpoint] request[$requestData] url[${cp.serverUrlOn(cp.routeInForce())}]")
 
             if (requestShouldBeDelayed) {
                 //used in cases after something has to be done after a device id change

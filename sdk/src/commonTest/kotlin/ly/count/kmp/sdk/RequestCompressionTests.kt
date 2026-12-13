@@ -263,6 +263,31 @@ class RequestCompressionTests {
         countly.halt()
     }
 
+    /**
+     * The onion URL names the server of the server URL, so what that server said about reading gzip holds on both: a
+     * proxy change leaves the grant, and a big request to the onion URL goes compressed.
+     */
+    @Test
+    fun compressionOn_proxyChangeKeepsTheGrant_alsoOnTheOnionUrl() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression().setServerURLOnion("http://sdktestonionaddress.onion"))
+        runCurrent()
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+
+        countly.requestQueue().setProxy("socks5://127.0.0.1:9050")
+        runCurrent()
+        addDirectRequest(countly, "big_through_socks", BIG_VALUE)
+
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        assertEquals(1, server.settingsRequests().size)
+        val request = server.received.single { it.params["marker"] == "big_through_socks" }
+        assertEquals("http://sdktestonionaddress.onion", request.server)
+        assertEquals("content_encoding=gzip", request.query)
+        assertTrue(request.gzipped)
+        countly.halt()
+    }
+
     /** A server whose settings answer has no "gzip" key gets plain requests, so servers that do not read gzip keep working. */
     @Test
     fun compressionOn_serverDoesNotSayGzip_requestsArePlain() = runCountlyTest {

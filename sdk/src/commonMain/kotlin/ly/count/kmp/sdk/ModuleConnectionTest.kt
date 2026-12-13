@@ -63,9 +63,10 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
          * @param url the whole URL to probe
          * @param timeoutMs the most the whole request may take, connecting and reading included
          * @param cp the instance's processor, which reaches the server the way the instance's requests do
+         * @param route the route [url] was made for, which the probe is sent on
          * @param loadedByWebView whether a web view loads [url], which is then probed without the custom request headers
          */
-        suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ProbeOutcome
+        suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ProbeOutcome
     }
 
     private val batteryRunning = atomic(false)
@@ -234,8 +235,10 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
         result.pathCount = row.paths.size
 
         for ((i, path) in row.paths.withIndex()) {
-            val url = buildProbeUrl(serverUrl, path, _cly.reportedTime.clockMs())
-            val outcome = transport.probe(url, perRequestTimeoutMs, cp, row.loadedByWebView)
+            //read once for the probe, whose URL is made for it and which is sent with its client
+            val route = cp.routeInForce()
+            val url = buildProbeUrl(route.urlToSendTo(serverUrl, baseInfoProvider.getServerURLOnion()), path, _cly.reportedTime.clockMs())
+            val outcome = transport.probe(url, perRequestTimeoutMs, cp, route, row.loadedByWebView)
             result.ms += outcome.ms
 
             val failure = grade(outcome, row.requiresSuccessStatus)
@@ -303,13 +306,13 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
         //matters, so the read stops here
         const val MAX_DRAIN_BYTES = 64 * 1024
 
-        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ProbeOutcome {
+        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ProbeOutcome {
             val outcome = ProbeOutcome()
             val start = UtilsTime.getNanoTime()
             try {
                 //the connect and read timeouts each bound only their own phase, so this ends a request that runs past its total
                 withTimeout(timeoutMs.toLong()) {
-                    cp.probe(url, timeoutMs, withCustomHeaders = !loadedByWebView) { response ->
+                    cp.probe(url, timeoutMs, withCustomHeaders = !loadedByWebView, route) { response ->
                         outcome.status = response.status.value
                         drain(response)
                     }

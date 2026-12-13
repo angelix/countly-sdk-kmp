@@ -16,11 +16,13 @@ internal class FixedConsentProvider(var allGiven: Boolean = true) : ConsentProvi
     override fun anyConsentGiven(): Boolean = allGiven || given.isNotEmpty()
 }
 
-/** The app key and server URL, each of which can be changed. */
-internal class FixedBaseInfoProvider(@JvmField var appKey: String, @JvmField var serverURL: String) : BaseInfoProvider {
+/** The app key and server URL, each of which can be changed, and the onion URL of the server, if any. */
+internal class FixedBaseInfoProvider(@JvmField var appKey: String, @JvmField var serverURL: String, private val serverURLOnion: String? = null) : BaseInfoProvider {
     override fun getAppKey(): String = appKey
 
     override fun getServerURL(): String = serverURL
+
+    override fun getServerURLOnion(): String? = serverURLOnion
 }
 
 /**

@@ -19,6 +19,8 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
     @Volatile
     private var serverURL: String = config.serverURL!!
 
+    private val serverURLOnion: String? = config.serverURLOnion
+
     //app crawlers
     private var shouldIgnoreCrawlers = true //ignore app crawlers by default
     private var deviceIsAppCrawler = false //by default assume that device is not a app crawler
@@ -37,6 +39,8 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             override fun getAppKey(): String = appKey
 
             override fun getServerURL(): String = serverURL
+
+            override fun getServerURLOnion(): String? = serverURLOnion
         }
         config.baseInfoProvider = baseInfoProvider
 

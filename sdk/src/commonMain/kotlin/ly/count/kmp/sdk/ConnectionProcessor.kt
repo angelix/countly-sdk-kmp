@@ -81,7 +81,7 @@ internal class ConnectionProcessor(
         val hasPicturePath = requestData.contains(PICTURE_PATH_KEY)
         val usingHttpPost = requestData.contains("&crash=") || requestData.length >= 2048 || requestInfoProvider.isHttpPostForced() || hasPicturePath
 
-        var urlStr = getServerURL() + urlEndpoint
+        var urlStr = serverUrlOn(route) + urlEndpoint
         var body = requestData
 
         if (usingHttpPost) {
@@ -185,9 +185,10 @@ internal class ConnectionProcessor(
     /**
      * Probes [url] with a parameterless GET that does not follow redirects, carrying the custom request headers when
      * [withCustomHeaders]. Connecting and each read wait at most [timeoutMs]; [handleResponse] gets the response while
-     * its body is still unread. A failure to get one is thrown, as is a route in force whose proxy cannot be used.
+     * its body is still unread. The probe is sent on [route], the one [url] was made for ([serverUrlOn]). A failure
+     * to get a response is thrown, as is a route whose proxy cannot be used.
      */
-    internal suspend fun probe(url: String, timeoutMs: Int, withCustomHeaders: Boolean, handleResponse: suspend (HttpResponse) -> Unit) {
+    internal suspend fun probe(url: String, timeoutMs: Int, withCustomHeaders: Boolean, route: Route, handleResponse: suspend (HttpResponse) -> Unit) {
         val builder = HttpRequestBuilder()
         builder.url(url)
         builder.method = HttpMethod.Get
@@ -200,7 +201,7 @@ internal class ConnectionProcessor(
         }
 
         //a redirect is graded as one, so it is not followed; the copy shares the engine, which closing it leaves open
-        val probeClient = clientOf(routes.current).config { followRedirects = false }
+        val probeClient = clientOf(route).config { followRedirects = false }
         try {
             onOpenClient { probeClient.prepareRequest(builder).execute { response -> handleResponse(response) } }
         } finally {
@@ -433,7 +434,7 @@ internal class ConnectionProcessor(
                     pcc?.TrackCounterTimeNs("ConnectionProcessorRun_08_NetworkOnlyInternet", responseTime)
 
                     pccTsStartHandlingResponse = UtilsTime.getNanoTime()
-                    L.d("[Connection Processor] code:[${response.statusCode}], response:[${response.body}], response size:[${response.body.length} B], request: $requestData, url: ${getServerURL()}, Answer took:[${responseTime / 1000000.0}] ms")
+                    L.d("[Connection Processor] code:[${response.statusCode}], response:[${response.body}], response size:[${response.body.length} B], request: $requestData, url: ${serverUrlOn(route)}, Answer took:[${responseTime / 1000000.0}] ms")
 
                     if (isAccepted(response)) {
                         if (requestCallback != null) {
@@ -588,6 +589,12 @@ internal class ConnectionProcessor(
     }
 
     fun getServerURL(): String = baseInfoProvider?.getServerURL() ?: serverURL
+
+    /** The route in force. What is sent outside the queue reads it once, for the URL of a request and for sending it. */
+    internal fun routeInForce(): Route = routes.current
+
+    /** Where a request on [route] goes: the onion URL of the server or its server URL, see [Route.urlToSendTo]. */
+    internal fun serverUrlOn(route: Route): String = route.urlToSendTo(getServerURL(), baseInfoProvider?.getServerURLOnion())
 
     companion object {
         private const val CRLF = "\r\n"

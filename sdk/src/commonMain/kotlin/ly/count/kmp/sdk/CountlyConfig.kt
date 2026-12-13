@@ -171,6 +171,9 @@ public open class CountlyConfig() {
 
     // The proxy the instance sends through, as the app gave it (null means none)
     internal var proxy: String? = null
+
+    // The URL of the server as an onion service, which requests go to while the proxy is a SOCKS proxy (null means none)
+    internal var serverURLOnion: String? = null
     internal var sdkBehaviorSettings: String? = null
     internal var backOffMechanismEnabled: Boolean = true
     internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
@@ -364,6 +367,22 @@ public open class CountlyConfig() {
      */
     public fun setProxy(proxy: String?): CountlyConfig {
         this.proxy = proxy
+        return this
+    }
+
+    /**
+     * The URL of the Countly server as an onion service. While the proxy ([setProxy]) is a SOCKS proxy, as the one
+     * of Tor is, every request goes to this URL in place of the server URL, so that it does not leave the Tor
+     * network. With an HTTP proxy or without a proxy, requests go to the server URL.
+     *
+     * It must be an http or https URL, or init throws; with certificate or public key pinning it must be https.
+     * Null or a blank text means none: a SOCKS proxy then sends to the server URL.
+     *
+     * @param serverURLOnion the onion URL of the server, or null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setServerURLOnion(serverURLOnion: String?): CountlyConfig {
+        this.serverURLOnion = serverURLOnion
         return this
     }
 

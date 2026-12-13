@@ -1,6 +1,7 @@
 // Tests of the route an SDK instance sends on: the proxy text in force, what it asks for, and the HTTP client built
 // for it. A change of the text builds a client on an engine of its own and closes the previous one, a text that
-// cannot be read leaves the route without a client, and an engine that was handed in is never closed.
+// cannot be read leaves the route without a client, and an engine that was handed in is never closed. A route also
+// tells whether its requests go to the onion URL of the server.
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.HttpClientEngine
@@ -177,6 +178,28 @@ class RoutesTests {
 
         assertFalse(engines.single().isOpen)
         assertFalse(routes.current.client!!.coroutineContext.job.isActive)
+    }
+
+    /** Only a SOCKS proxy reaches an onion service, so only its route sends to the onion URL, and only when there is one. */
+    @Test
+    fun urlToSendTo_isTheOnionUrlOnlyThroughSocks() {
+        val serverUrl = "https://server.example"
+        val onionUrl = "http://serveronionaddress.onion"
+        val cases = listOf(
+            "socks5://127.0.0.1:9050" to onionUrl,
+            "SOCKS5://tor.example:9050" to onionUrl,
+            "http://127.0.0.1:8118" to serverUrl,
+            "127.0.0.1:8118" to serverUrl,
+            null to serverUrl,
+            "" to serverUrl,
+            "not a proxy" to serverUrl,
+        )
+        for ((proxyText, expected) in cases) {
+            val route = routes(proxyText).current
+
+            assertEquals(expected, route.urlToSendTo(serverUrl, onionUrl), "the proxy text [$proxyText]")
+            assertEquals(serverUrl, route.urlToSendTo(serverUrl, null), "the proxy text [$proxyText] without an onion URL")
+        }
     }
 
     @Test

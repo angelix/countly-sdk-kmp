@@ -565,7 +565,7 @@ class ModuleConnectionTestTests {
         module.perRequestTimeoutMs = 20
         module.batteryCapExtraMs = 0
         //cap = 17 * 20 + 0 = 340 ms against 120 ms probes: the first rows start, the later ones never fit
-        module.transport = ModuleConnectionTest.ProbeTransport { url, _, _, _ ->
+        module.transport = ModuleConnectionTest.ProbeTransport { url, _, _, _, _ ->
             delay(120)
             //ping and the asset routes need a 2xx to be graded reachable
             ModuleConnectionTest.ProbeOutcome(status = if (url.contains("/o/ping") || url.contains(".png")) 200 else 400, ms = 120)
@@ -614,7 +614,7 @@ class ModuleConnectionTestTests {
         module.perRequestTimeoutMs = 20
         module.batteryCapExtraMs = 5_000
         //cap = 17 * 20 + 5000 = 5340 ms against 17 probes of 120 ms
-        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _ ->
+        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _, _ ->
             delay(120)
             ModuleConnectionTest.ProbeOutcome(status = 200, ms = 120)
         }
@@ -892,7 +892,7 @@ class ModuleConnectionTestTests {
     fun runBattery_noScLatency_omitsScRow() = runCountlyTest {
         val countly = initWithoutBattery()
         val module = countly.moduleConnectionTest!!
-        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _ -> ModuleConnectionTest.ProbeOutcome(status = 400, ms = 2) }
+        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _, _ -> ModuleConnectionTest.ProbeOutcome(status = 400, ms = 2) }
 
         val rows = module.runBattery(-1)
         assertEquals(11, rows.size)
@@ -916,7 +916,7 @@ class ModuleConnectionTestTests {
         val gate = CompletableDeferred<Unit>()
         var probes = 0
 
-        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ModuleConnectionTest.ProbeOutcome {
+        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ModuleConnectionTest.ProbeOutcome {
             probes++
             gate.await()
             return ModuleConnectionTest.ProbeOutcome(status = status, ms = 1)
