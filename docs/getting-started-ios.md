@@ -70,7 +70,10 @@ ends when the next one starts.
   controllers whose view has that name, the controllers of the class of that name, and the controllers of every
   class below that class.
 - **A page sheet** that goes away brings back the view of the controller that presented it, which UIKit does not
-  report as appearing again.
+  report as appearing again. As in the Countly iOS SDK, this holds for a controller whose `modalPresentationStyle`
+  is `.pageSheet`. A sheet of another style brings back no view, and the view that ran goes on until another
+  controller appears. That includes a controller presented without a style of its own, whose style read as
+  `.formSheet` on the iOS 18.5 and iOS 27.0 simulators.
 - **In the background** the view ends, and it starts again when the app returns, as on Android. The Countly iOS SDK
   starts none on return until another controller appears. The view that returns is the one of the controller that
   appeared last, or, when that controller is left out, the view that ran.
