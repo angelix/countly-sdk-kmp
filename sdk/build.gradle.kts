@@ -149,6 +149,7 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
+            implementation(libs.ktor.network)
         }
         // Ktor logs through SLF4J on the JVM. The tests choose its no-op provider, as an app chooses its
         // own, so SLF4J does not warn on stderr that it found none.
