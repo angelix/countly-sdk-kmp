@@ -498,6 +498,18 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
     }
 
     /**
+     * Ends every view and forgets the current and the previous view, so that no event recorded after this names a
+     * view from before it.
+     */
+    internal fun endViewsAndForgetThem() {
+        stopAllViewsInternal(null)
+        currentViewID = null
+        previousViewID = null
+        currentViewName = ""
+        previousViewName = ""
+    }
+
+    /**
      * Records [newOrientation] as the app's orientation, when it differs from the one recorded last or when
      * [forceSend], and the users consent is given.
      */

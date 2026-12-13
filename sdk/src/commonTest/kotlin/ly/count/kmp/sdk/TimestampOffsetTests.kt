@@ -12,6 +12,7 @@ import ly.count.kmp.sdk.internal.json.JSONObject
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TimestampOffsetTests {
@@ -44,14 +45,20 @@ class TimestampOffsetTests {
         assertTrue(timestamp in moved until moved + 50, "$what: [$timestamp] for a moved clock at [$moved]")
     }
 
-    /** The events of every events request [countly]'s queue holds, after its recorded events were queued. */
-    private fun queuedEvents(countly: Countly): List<JSONObject> {
+    /**
+     * The events of every events request [countly]'s queue holds, after its recorded events were queued; those under
+     * [deviceId] when one is given.
+     */
+    private fun queuedEvents(countly: Countly, deviceId: String? = null): List<JSONObject> {
         countly.moduleRequestQueue!!.sendEventsIfNeeded(true)
-        return TestUtils.getCurrentRQ(countly, "&events=").flatMap { request ->
+        return TestUtils.getCurrentRQ(countly, "&events=").filter { deviceId == null || it["device_id"] == deviceId }.flatMap { request ->
             val events = JSONArray(request.getValue("events"))
             (0 until events.length()).map { events.getJSONObject(it) }
         }
     }
+
+    /** Whether the view event [event] is the start of its view and not its end. */
+    private fun startsAView(event: JSONObject): Boolean = event.getJSONObject("segmentation").has("visit")
 
     /** The APM data of every APM request [countly]'s queue holds. */
     private fun apmRequests(countly: Countly): List<JSONObject> =
@@ -261,6 +268,128 @@ class TimestampOffsetTests {
         val before = JSONArray(TestUtils.getCurrentRQ(countly, "&events=").single().getValue("events")).getJSONObject(0)
         assertMoved(hourMs, before.getLong("timestamp"), "the event recorded before the change")
         assertRequestsMoved(countly, "next", 2 * hourMs, 1)
+        countly.halt()
+    }
+
+    /**
+     * With an offset the next ID starts apart from the previous one: the views end under the ID they ran for, and
+     * no event of the next ID names an event or a view of the previous one, by its ID or by its name.
+     */
+    @Test
+    fun changeWithoutMerge_withAnOffset_nextIdNamesNothingOfThePreviousOne() = runCountlyTest {
+        val countly = initCountly {
+            setTimestampOffset(hourMs)
+            experimental.enablePreviousNameRecording()
+        }
+        countly.views().startAutoStoppedView("screen first")
+        countly.views().startView("screen before")
+        countly.events().recordEvent("before")
+
+        countly.deviceId().changeWithoutMerge("next", 2 * hourMs)
+        countly.events().recordEvent("after")
+        //a view event the app records itself names the view before the current one
+        countly.events().recordEvent("[CLY]_view", mapOf("name" to "recorded"))
+        countly.views().startView("screen after")
+
+        val previous = queuedEvents(countly, TestUtils.commonDeviceId)
+        val viewBefore = previous.filter { it.getString("key") == "[CLY]_view" && it.getJSONObject("segmentation").getString("name") == "screen before" }
+        assertEquals(listOf(true, false), viewBefore.map(::startsAView), "the start and the end of the view: $viewBefore")
+        assertEquals(viewBefore[0].getString("id"), viewBefore[1].getString("id"))
+
+        val next = queuedEvents(countly, "next")
+        val after = next.single { it.getString("key") == "after" }
+        assertEquals("", after.optString("peid"))
+        assertEquals("", after.optString("cvid"))
+        assertEquals("", after.getJSONObject("segmentation").getString("cly_pen"))
+        assertEquals("", after.getJSONObject("segmentation").getString("cly_cvn"))
+        for (viewAfter in next.filter { it.getString("key") == "[CLY]_view" }) {
+            assertEquals("", viewAfter.optString("pvid"), viewAfter.toString())
+            assertEquals("", viewAfter.getJSONObject("segmentation").getString("cly_pvn"), viewAfter.toString())
+        }
+        assertEquals(2, next.count { it.getString("key") == "[CLY]_view" })
+        val idsOfThePrevious = previous.map { it.getString("id") }.toSet()
+        for (event in next) {
+            for (name in listOf("id", "peid", "pvid", "cvid")) {
+                assertTrue(event.optString(name) !in idsOfThePrevious, "[$name] of $event")
+            }
+        }
+        countly.halt()
+    }
+
+    /**
+     * A timed event that runs when the ID changes with an offset began under the previous ID: it is cancelled, so
+     * that the next ID reports no time from before the change.
+     */
+    @Test
+    fun changeWithoutMerge_withAnOffset_cancelsTheRunningTimedEvents() = runCountlyTest {
+        val log = LogRecorder()
+        val countly = initCountly {
+            setLogListener(log)
+            setTimestampOffset(hourMs)
+        }
+        countly.events().startEvent("timed")
+        countly.events().startEvent("timed too")
+
+        countly.deviceId().changeWithoutMerge("next", 2 * hourMs)
+
+        assertFalse(countly.events().endEvent("timed"))
+        assertEquals(
+            listOf(
+                "[ModuleEvents] cancelTimedEventsAndForgetThePreviousEvent, cancelling the timed events that are running: [2]",
+                "[ModuleEvents] endEventInternal, no timed event with this key is running, the call is ignored. Key:[timed]",
+            ),
+            log.messages(ModuleLog.LogLevel.Warning),
+        )
+        assertEquals(emptyList(), queuedEvents(countly).map { it.getString("key") })
+        countly.halt()
+    }
+
+    /**
+     * Without an offset the change is the Android SDK's: a view and a timed event go on, and the next event names
+     * the one before it.
+     */
+    @Test
+    fun changeWithoutMerge_withoutAnOffset_keepsWhatRunsAndThePreviousEvent() = runCountlyTest {
+        val countly = initCountly()
+        val viewId = countly.views().startView("screen")
+        countly.events().startEvent("timed")
+        countly.events().recordEvent("before")
+
+        countly.deviceId().changeWithoutMerge("next")
+        countly.events().recordEvent("after")
+        assertTrue(countly.events().endEvent("timed"))
+
+        val previous = queuedEvents(countly, TestUtils.commonDeviceId)
+        assertEquals(listOf(true), previous.filter { it.getString("key") == "[CLY]_view" }.map(::startsAView))
+        val next = queuedEvents(countly, "next")
+        val after = next.single { it.getString("key") == "after" }
+        assertEquals(previous.single { it.getString("key") == "before" }.getString("id"), after.getString("peid"))
+        assertEquals(viewId, after.getString("cvid"))
+        assertEquals(1, next.count { it.getString("key") == "timed" })
+        countly.halt()
+    }
+
+    /**
+     * Leaving temporary ID mode is no other user, also with an offset: a view and a timed event go on, and the next
+     * event names the one before it.
+     */
+    @Test
+    fun changeWithoutMerge_leavingTemporaryModeWithAnOffset_keepsWhatRunsAndThePreviousEvent() = runCountlyTest {
+        val countly = initCountly(deviceId = null) { enableTemporaryDeviceIdMode() }
+        val viewId = countly.views().startView("screen")
+        countly.events().startEvent("timed")
+        countly.events().recordEvent("before")
+
+        countly.deviceId().changeWithoutMerge("real", hourMs)
+        countly.events().recordEvent("after")
+        assertTrue(countly.events().endEvent("timed"))
+
+        val events = queuedEvents(countly, "real")
+        assertEquals(1, events.count { it.getString("key") == "timed" })
+        assertEquals(listOf(true), events.filter { it.getString("key") == "[CLY]_view" }.map(::startsAView))
+        val after = events.single { it.getString("key") == "after" }
+        assertEquals(events.single { it.getString("key") == "before" }.getString("id"), after.getString("peid"))
+        assertEquals(viewId, after.getString("cvid"))
         countly.halt()
     }
 

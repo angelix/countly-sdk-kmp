@@ -331,6 +331,19 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         recordEventInternal(InternalEvents.pushActionEventKey, segmentation, 1, 0.0, 0.0, null, null)
     }
 
+    /**
+     * Cancels the timed events that are running and forgets the custom event recorded last, so that no event
+     * recorded after this reports time from before it or names an event before it.
+     */
+    internal fun cancelTimedEventsAndForgetThePreviousEvent() {
+        if (timedEvents.isNotEmpty()) {
+            L.w("[ModuleEvents] cancelTimedEventsAndForgetThePreviousEvent, cancelling the timed events that are running: [${timedEvents.size}]")
+            timedEvents.clear()
+        }
+        previousEventId = ""
+        previousEventName = ""
+    }
+
     override fun halt() {
         timedEvents.clear()
     }

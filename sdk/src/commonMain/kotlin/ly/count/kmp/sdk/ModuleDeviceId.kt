@@ -149,6 +149,8 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
      * are sent under the current ID and the consent of every feature is removed. [DeviceId.temporaryCountlyDeviceId]
      * enters temporary ID mode. A [timestampOffsetMs] that is not null becomes the instance's timestamp offset once
      * everything of the current ID is queued and before the next ID is set; a call that changes no ID leaves it.
+     * With one, the open views end under the current ID, the running timed events are cancelled and the previous
+     * event and view are forgotten, unless the call leaves temporary ID mode.
      */
     internal fun changeDeviceIdWithoutMergeInternal(deviceId: String, timestampOffsetMs: Long? = null) {
         if (deviceId.isEmpty()) {
@@ -191,6 +193,20 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         val consentModule = _cly.moduleConsent
         val configurationModule = _cly.moduleConfiguration
         val remoteConfigModule = _cly.moduleRemoteConfig
+        val viewsModule = _cly.moduleViews
+        val eventsModule = _cly.moduleEvents
+
+        if (timestampOffsetMs != null) {
+            //with an offset the next ID starts apart from the current one: the views end under the ID they ran
+            //for, the timed events that run are cancelled, and no event of the next ID names an event or a view
+            //from before the change
+            if (viewsModule != null && eventsModule != null) {
+                viewsModule.endViewsAndForgetThem()
+                eventsModule.cancelTimedEventsAndForgetThePreviousEvent()
+            } else {
+                L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the views or the events module is gone, not keeping the next ID apart from the current one")
+            }
+        }
 
         //force flush events so that they are associated correctly
         if (requestQueueModule != null) {
@@ -363,8 +379,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
 
         /**
          * Changes the device ID without merging the user's data on the server, as [changeWithoutMerge] with the ID
-         * alone does, and makes [timestampOffsetMs] the instance's timestamp offset from the new ID on: what is sent
+         * alone does, and makes [timestampOffsetMs] the instance's timestamp offset from the next ID on: what is sent
          * under the current ID keeps the current offset. A call that changes no ID changes no offset.
+         *
+         * The next ID starts apart from the current one: the views that are open end under the current ID, the
+         * timed events that are running are cancelled, and the events of the next ID name no event or view from
+         * before the change. Leaving temporary ID mode is no such start, as the requests held in that mode get the
+         * ID.
          *
          * @param timestampOffsetMs milliseconds, zero or more, see [CountlyConfig.setTimestampOffset]. With a negative
          * value the ID changes and the offset stays as it is
