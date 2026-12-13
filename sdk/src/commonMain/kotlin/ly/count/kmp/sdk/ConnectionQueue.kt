@@ -697,7 +697,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     override fun prepareRemoteConfigRequest(keysInclude: String?, keysExclude: String?, preparedMetrics: String, autoEnroll: Boolean): String {
         var data = prepareCommonRequestData() + "&method=rc"
-        if (consentProvider.getConsent(Countly.CountlyFeatureNames.sessions)) {
+        if (consentProvider.getConsent(Countly.CountlyFeatureNames.sessions) || consentProvider.getConsent(Countly.CountlyFeatureNames.metrics)) {
             //add session data if consent given
             data += "&metrics=$preparedMetrics"
         }

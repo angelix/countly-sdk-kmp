@@ -586,6 +586,24 @@ class ConnectionQueueTests {
         assertFalse("metrics" in noSessionConsent || "keys" in noSessionConsent || "omit_keys" in noSessionConsent, noSessionConsent.toString())
     }
 
+    /** The device metrics go with a remote config request under the consent for sessions or the one for metrics. */
+    @Test
+    fun remoteConfigRequest_metricsFollowSessionsOrMetricsConsent() = runTest(env.dispatcher) {
+        val queue = env.queue()
+        env.consent.allGiven = false
+
+        val withNeither = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+        env.consent.given += "metrics"
+        val withMetrics = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+        env.consent.given.clear()
+        env.consent.given += "sessions"
+        val withSessions = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+
+        assertFalse("metrics" in withNeither, withNeither.toString())
+        assertEquals("m", withMetrics["metrics"])
+        assertEquals("m", withSessions["metrics"])
+    }
+
     @Test
     fun requestBuilders_nameTheirMethod() = runTest(env.dispatcher) {
         val queue = env.queue()
