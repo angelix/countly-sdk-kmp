@@ -91,8 +91,9 @@ class SampleController(
 
     /**
      * Applies [options] from the app's launch: the server and app key they carry replace the saved ones, with
-     * autorun the SDK starts and runs every action, and with a native crash the SDK starts, unless it runs already,
-     * and the app ends with that crash.
+     * autorun the SDK starts and runs every action, with a native crash the SDK starts, unless it runs already,
+     * and the app ends with that crash, and with a view tour the SDK starts, unless it runs already, for the screens
+     * the iOS app then shows.
      */
     fun launch(options: LaunchOptions, store: SettingsStore) {
         val saved = store.load()
@@ -101,6 +102,9 @@ class SampleController(
         if (options.autorun) {
             start(settings)
             runEveryAction()
+        }
+        if (options.viewTour && !countly.isInitialized()) {
+            start(settings)
         }
         if (options.nativeCrash) {
             if (!countly.isInitialized()) {

@@ -6,7 +6,9 @@ or of its button. It follows the Countly iOS SDK's rules. Its classes are in the
 
 The Countly iOS SDK takes these calls by itself: it makes itself the notification centre's delegate and replaces
 methods of your app delegate at run time. This SDK does not: your delegates forward the calls, so an app's own
-notification handling keeps working, and a notification that is not the Countly server's is left to it.
+notification handling keeps working, and a notification that is not the Countly server's is left to it. The one
+place where this SDK replaces a method is [automatic view tracking](getting-started-ios.md#automatic-view-tracking),
+when it is turned on.
 
 ## What your app adds
 

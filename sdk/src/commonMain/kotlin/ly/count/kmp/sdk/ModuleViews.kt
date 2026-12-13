@@ -31,6 +31,7 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
     private var autoTrackingActivityExceptions: Array<String>? = null //excluded screens from automatic view tracking, by name
 
     private var automaticViewScreen: AppScreen? = null //the screen the last automatic view was started for
+    private var screensAreNamed = false //whether the platform was asked to name the screens for the tracking that is on
 
     internal val automaticViewSegmentation: MutableMap<String, Any?> = LinkedHashMap() //automatic view segmentation
 
@@ -129,7 +130,7 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
      */
     private fun isScreenInExceptionList(screen: AppScreen?): Boolean {
         val exceptions = autoTrackingActivityExceptions ?: return false
-        return screen != null && screen.name in exceptions
+        return screen != null && exceptions.any { screen.isExcludedBy(it) }
     }
 
     /**
@@ -613,14 +614,25 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         }
 
         //automatic view tracking, resolved through the SBS precedence chain (server can override the local setting)
-        if (automaticViewTrackingEnabled()) {
-            startAutomaticView(screen, "[onStart]")
+        //where the app starts before its screens, a start without a screen is no screen: the view starts as it appears
+        if (automaticViewTrackingEnabled() && (screen != null || !appStartsBeforeItsScreens)) {
+            startAutomaticView(screenInView(screen), "[onStart]")
         }
 
         //orientation tracking
         if (trackOrientationChanges) {
             screen?.orientation?.let { updateOrientation(it) }
         }
+    }
+
+    /**
+     * The screen whose view starts as the app starts with [screen] in front. Where the app starts before its screens,
+     * the start carries the screen that appeared last: one that is excluded is shown with or over the screen of the
+     * last automatic view, which is then the one in view.
+     */
+    private fun screenInView(screen: AppScreen?): AppScreen? {
+        val lastScreen = automaticViewScreen
+        return if (appStartsBeforeItsScreens && lastScreen != null && isScreenInExceptionList(screen)) lastScreen else screen
     }
 
     /**
@@ -661,10 +673,37 @@ public class ModuleViews internal constructor(cly: Countly, config: CountlyConfi
         startViewInternal(usedScreenName, automaticViewSegmentation, true)
     }
 
+    override fun initFinished(config: CountlyConfig) {
+        nameScreensWhenTracked()
+    }
+
+    override fun onSdkConfigurationChanged(config: CountlyConfig) {
+        nameScreensWhenTracked()
+    }
+
+    /**
+     * Has the platform name the app's screens as automatic view tracking turns on, which the server may do later,
+     * and tells it as the tracking turns off. Settings that leave it on ask for nothing: the platform takes each
+     * asking for one more instance.
+     */
+    private fun nameScreensWhenTracked() {
+        val tracked = automaticViewTrackingEnabled()
+        if (tracked && !screensAreNamed) {
+            startNamingScreens()
+        } else if (!tracked && screensAreNamed) {
+            stopNamingScreens()
+        }
+        screensAreNamed = tracked
+    }
+
     override fun halt() {
         automaticViewSegmentation.clear()
         autoTrackingActivityExceptions = null
         automaticViewScreen = null
+        if (screensAreNamed) {
+            stopNamingScreens()
+            screensAreNamed = false
+        }
     }
 
     /** Records the app's views: views started and stopped by name or ID, paused and resumed, and their segmentation. */

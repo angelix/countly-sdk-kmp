@@ -16,14 +16,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import ly.count.kmp.sdk.ModuleEventsTests.Companion.anyGeneratedId
 import ly.count.kmp.sdk.ModuleViewsTests.Companion.validateView
-import ly.count.kmp.sdk.internal.json.JSONObject
+import ly.count.kmp.sdk.ModuleViewsTests.Companion.viewTimeline
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import kotlin.math.roundToLong
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -117,27 +116,6 @@ class AutomaticViewTrackingTest {
     /** Checks that request [idx] of the [size] requests [countly] queued is a portrait orientation event. */
     private fun validatePortrait(countly: Countly, idx: Int, size: Int) {
         ModuleEventsTests.validateEventInRQ(countly, InternalEvents.orientationEventKey, TestUtils.map("mode", "portrait"), idx = idx, rqCount = size)
-    }
-
-    /**
-     * The view and custom events in the request queue, in order: "+name" for a view start, "-name=N" for a view end
-     * with its duration in seconds, and "key@name" for a custom event with the view it was recorded in
-     */
-    private fun viewTimeline(countly: Countly): List<String> {
-        val viewNamesByID = HashMap<String, String>()
-        val timeline = ArrayList<String>()
-        for (event in ModuleEventsTests.eventsInRQ(countly)) {
-            val key = event.getString(Event.KEY_KEY)
-            val segmentation: JSONObject? = event.optJSONObject(Event.SEGMENTATION_KEY)
-            if (key == InternalEvents.viewEventKey && segmentation != null) {
-                val name = segmentation.getString("name")
-                viewNamesByID[event.optString(Event.ID_KEY)] = name
-                timeline += if (segmentation.has("visit")) "+$name" else "-$name=${event.optDouble(Event.DUR_KEY, 0.0).roundToLong()}"
-            } else if (!key.startsWith("[CLY]_")) {
-                timeline += "$key@${viewNamesByID[event.optString(Event.CV_ID_KEY)]}"
-            }
-        }
-        return timeline
     }
 
     /**

@@ -1,5 +1,5 @@
-// Tests for the sample's launch options: the server, app key, autorun switch and native crash switch a launch can
-// carry, read from the process arguments the desktop and iOS apps receive.
+// Tests for the sample's launch options: the server, app key, autorun switch, native crash switch and view tour
+// switch a launch can carry, read from the process arguments the desktop and iOS apps receive.
 package ly.count.kmp.sample
 
 import kotlin.test.Test
@@ -13,9 +13,21 @@ class LaunchOptionsTest {
 
     @Test
     fun readsEveryOption() {
-        val options = parseLaunchOptions(listOf("--server", "http://localhost:8080", "--app-key", "key-1", "--autorun", "--native-crash"))
+        val options = parseLaunchOptions(
+            listOf("--server", "http://localhost:8080", "--app-key", "key-1", "--autorun", "--native-crash", "--view-tour"),
+        )
 
-        assertEquals(LaunchOptions(serverUrl = "http://localhost:8080", appKey = "key-1", autorun = true, nativeCrash = true), options)
+        assertEquals(
+            LaunchOptions(serverUrl = "http://localhost:8080", appKey = "key-1", autorun = true, nativeCrash = true, viewTour = true),
+            options,
+        )
+    }
+
+    @Test
+    fun viewTourAlone_asksForNothingElse() {
+        val options = parseLaunchOptions(listOf("--view-tour"))
+
+        assertEquals(LaunchOptions(serverUrl = null, appKey = null, autorun = false, nativeCrash = false, viewTour = true), options)
     }
 
     @Test

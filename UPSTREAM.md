@@ -52,6 +52,14 @@ port of the iOS SDK's `CountlyPushNotifications`, and `notification-service-ios`
 Crash reporting on iOS follows the iOS SDK's `CountlyCrashReporter`: its signal handlers are in `CrashSignals.kt`, and
 what its crash reports carry for symbolication is in `CrashSymbolication.kt`. Its PLCrashReporter support is not ported.
 
+Automatic view tracking on iOS follows the iOS SDK's `CountlyViewTrackingInternal`. What touches a view controller is
+Objective-C, in `sdk/src/nativeInterop/cinterop/viewControllers.def`, so that Kotlin holds no controller: the
+replacement of `viewDidAppear:` and `viewDidDisappear:`, the name of a view, the presenter of a page sheet and the
+controller on top. What happens with a screen that appears is in `IosAutomaticViews.kt`, and the controllers that are
+always left out in `IosScreen.kt`: the iOS SDK's list, and the controllers of the keyboard that list lacks. The views
+themselves are the Android SDK's `ModuleViews`, which the controllers reach as the screens of the app's lifecycle, so
+the view starts again when the app returns to the foreground, as on Android.
+
 ### Partially ported
 
 | File | Left out |

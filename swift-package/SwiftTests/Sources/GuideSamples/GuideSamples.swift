@@ -67,6 +67,17 @@ func followRemoteConfig() -> Task<Void, Error> {
     }
 }
 
+func startCountlyWithAutomaticViews() {
+    let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
+    _ = config.enableAutomaticViewTracking()
+        .setAutomaticViewTrackingExclusions(names: ["Debug menu", "MyApp.OnboardingViewController"])
+    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+}
+
+class CheckoutViewController: UIViewController {
+    @objc func countlyAutoViewTrackingName() -> String { "Checkout" }
+}
+
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
         _ application: UIApplication,
