@@ -1,4 +1,25 @@
-# Countly SDK for Kotlin Multiplatform
+<h1 align="center">Countly SDK for Kotlin Multiplatform</h1>
+
+<p align="center">
+  One Kotlin API for <a href="https://countly.com">Countly</a> analytics on Android, iOS and the JVM.
+</p>
+
+<p align="center">
+  <a href="https://github.com/angelix/countly-sdk-kmp/actions/workflows/publish-snapshot.yml"><img src="https://img.shields.io/github/actions/workflow/status/angelix/countly-sdk-kmp/publish-snapshot.yml?branch=main&amp;label=build" alt="Build"></a>
+  <a href="#installation"><img src="https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fio%2Fgithub%2Fangelix%2Fcountly-sdk-kmp%2Fmaven-metadata.xml&amp;label=snapshot" alt="Snapshot"></a>
+  <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF.svg?logo=kotlin&amp;logoColor=white" alt="Kotlin 2.5.0">
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20JVM-green.svg" alt="Platforms: Android, iOS, JVM">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-orange.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#platform-support">Platform support</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
 A Kotlin Multiplatform SDK for [Countly](https://countly.com), the product analytics platform. It is a port of the
 official [Countly Android SDK](https://github.com/Countly/countly-sdk-android) 26.8.1 to Kotlin: the same API and the
@@ -6,55 +27,38 @@ same behavior, written once in common code, so an app records sessions, events, 
 remote config and performance traces with one API on Android, iOS and the JVM desktop. On top of the Android SDK's API
 it adds `suspend` functions and flows for Kotlin callers.
 
-## Platforms
+## Features
 
-| Platform | Kotlin targets | Requirements |
-|---|---|---|
-| Android | `android` | minSdk 26 (Android 8.0) |
-| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15; iOS 18 for the [Swift API](docs/swift-api.md) |
-| JVM (desktop and server) | `jvm` | Java 17 |
-
-The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
-
-| Feature | Android | iOS | JVM |
-|---|---|---|---|
-| Sessions | Automatic or manual | Automatic or manual | Manual, or from the app's `onStart`/`onStop` |
-| Events and timed events | Yes | Yes | Yes |
-| Views | Manual and automatic | Manual and automatic | Manual |
-| Crash reporting | Yes | Kotlin and Objective-C exceptions, and signals | Yes |
-| Consent | Yes | Yes | Yes |
-| User profiles | Yes | Yes | Yes |
-| Remote config and A/B testing | Yes | Yes | Yes |
-| Performance monitoring (APM) | Yes | Yes | Yes |
-| Device ID management | Yes | Yes | Yes |
-| Location and attribution | Yes | Yes | Yes |
-| Feedback widgets: listing, data, manual reporting | Yes | Yes | Yes |
-| Orientation tracking | Yes | Yes | Not applicable |
-| Certificate and public key pinning | Yes | Yes | Yes |
-| Multiple SDK instances | Yes | Yes | Yes |
-| Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
-| Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
-| Content and journeys | Not yet | Not yet | Not yet |
-| Native (NDK, signal) crashes | Yes, with Countly's `sdk-native` | Yes: the signals that end the app | Not applicable |
-
-[Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
-everything that is not supported yet.
-
-Push notifications were tried on an emulator and a simulator, not yet with a message sent through Firebase, Huawei's
-push kit or Apple's push service. The guides for [Android](docs/push-notifications-android.md#not-verified-on-a-device)
-and [iOS](docs/push-notifications-ios.md#not-verified-on-a-device) list what was not verified.
+- **One API on Android, iOS and the JVM**: the SDK is written once in common code, so one set of calls serves every
+  platform.
+- **The Countly Android SDK's API**: a port of version 26.8.1 with the same calls and the same behavior.
+  [Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what departs from it.
+- **Sessions, events and views**: sessions that follow the app's lifecycle or your own calls, events with
+  segmentation, timed events, and views, which Android and iOS can also track automatically.
+- **Crash reporting**: the exceptions nothing caught, the ones you report yourself, and breadcrumbs. On iOS also
+  Objective-C exceptions and the signals that end the app, on Android native crashes with Countly's `sdk-native`.
+- **User profiles, consent and device IDs**: profile properties, consent per feature, and device ID changes with or
+  without merging the data recorded so far.
+- **Remote config and A/B testing**: download the values, read them from the cache, and enroll users in tests.
+- **Performance monitoring**: custom traces, network traces and the app's start time.
+- **Push notifications**: through Firebase or Huawei's push kit on Android and Apple's push service on iOS.
+- **Coroutines and flows**: every callback-based call has a `suspend` counterpart, and the SDK's state is observable
+  through flows.
+- **A Swift API**: on iOS 18 and later an app written in Swift calls the SDK itself, through a Swift package that
+  Kotlin's Swift export generates.
+- **And more**: location, attribution, feedback widget data, certificate and public key pinning, and more than one
+  SDK instance in an app.
 
 ## Installation
 
-Every commit to `main` publishes a snapshot of the SDK to Maven Central's snapshot repository. Add that repository
-to your project's `settings.gradle.kts`:
+The SDK is one artifact for every platform. Add it to your version catalog, `gradle/libs.versions.toml`:
 
-```kts
-dependencyResolutionManagement {
-    repositories {
-        maven("https://central.sonatype.com/repository/maven-snapshots/")
-    }
-}
+```toml
+[versions]
+countly-sdk = "0.1.0-SNAPSHOT"
+
+[libraries]
+countly-sdk = { module = "io.github.angelix:countly-sdk-kmp", version.ref = "countly-sdk" }
 ```
 
 Then add the dependency to your shared module's `commonMain`:
@@ -63,8 +67,21 @@ Then add the dependency to your shared module's `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.angelix:countly-sdk-kmp:0.1.0-SNAPSHOT")
+            implementation(libs.countly.sdk)
         }
+    }
+}
+```
+
+Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.1.0-SNAPSHOT")`.
+
+`0.1.0-SNAPSHOT` is a snapshot: every commit to `main` publishes one to Maven Central's snapshot repository. Add that
+repository to your project's `settings.gradle.kts`:
+
+```kts
+dependencyResolutionManagement {
+    repositories {
+        maven("https://central.sonatype.com/repository/maven-snapshots/")
     }
 }
 ```
@@ -78,8 +95,8 @@ beside `mavenCentral()`.
 To use a build of your own instead, run `./gradlew :sdk:publishToMavenLocal` in a clone of this repository and add
 `mavenLocal()` to your project's repositories.
 
-Everything the SDK offers is in the package `ly.count.kmp.sdk`; push notifications are in
-`ly.count.kmp.sdk.messaging`.
+[Platform support](#platform-support) lists what each platform needs. Everything the SDK offers is in the package
+`ly.count.kmp.sdk`; push notifications are in `ly.count.kmp.sdk.messaging`.
 
 ## Quick start
 
@@ -134,24 +151,9 @@ countly.sessions().beginSession()
 countly.sessions().endSession()
 ```
 
-## Using the SDK
+## Usage
 
 The examples run in common code, after init.
-
-### Consent
-
-When the app asks the user before tracking, the SDK records only the features the user agreed to.
-
-```kotlin
-val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
-    .setRequiresConsent(true)
-    .setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions, Countly.CountlyFeatureNames.events))
-Countly.sharedInstance().init(config)
-
-// later, as the user changes their choices
-Countly.sharedInstance().consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.crashes))
-Countly.sharedInstance().consent().removeConsent(arrayOf(Countly.CountlyFeatureNames.events))
-```
 
 ### Events and timed events
 
@@ -217,6 +219,21 @@ profile.incrementBy("logins", 1)
 profile.save()
 ```
 
+### Consent
+
+When the app asks the user before tracking, the SDK records only the features the user agreed to.
+
+```kotlin
+val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+    .setRequiresConsent(true)
+    .setConsentEnabled(arrayOf(Countly.CountlyFeatureNames.sessions, Countly.CountlyFeatureNames.events))
+Countly.sharedInstance().init(config)
+
+// later, as the user changes their choices
+Countly.sharedInstance().consent().giveConsent(arrayOf(Countly.CountlyFeatureNames.crashes))
+Countly.sharedInstance().consent().removeConsent(arrayOf(Countly.CountlyFeatureNames.events))
+```
+
 ### Remote config
 
 ```kotlin
@@ -253,7 +270,13 @@ deviceId.changeWithMerge("user-42")
 deviceId.changeWithoutMerge("guest-7c1e")
 ```
 
-## Kotlin additions
+### Push notifications
+
+Push is set up on each platform, with Firebase or Huawei's push kit on Android and Apple's push service on iOS.
+The guides for [Android](docs/push-notifications-android.md) and [iOS](docs/push-notifications-ios.md) show each
+step.
+
+### Coroutines and flows
 
 Every callback-based call has a `suspend` counterpart that returns what the callback would receive, and the SDK's
 state is observable through flows.
@@ -281,6 +304,44 @@ fun CoroutineScope.observeCountly() {
 
 [Kotlin additions](docs/kotlin-additions.md) lists them all.
 
+## Platform support
+
+| Platform | Kotlin targets | Requirements |
+|---|---|---|
+| Android | `android` | minSdk 26 (Android 8.0) |
+| iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15; iOS 18 for the [Swift API](docs/swift-api.md) |
+| JVM (desktop and server) | `jvm` | Java 17 |
+
+The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
+
+| Feature | Android | iOS | JVM |
+|---|---|---|---|
+| Sessions | Automatic or manual | Automatic or manual | Manual, or from the app's `onStart`/`onStop` |
+| Events and timed events | Yes | Yes | Yes |
+| Views | Manual and automatic | Manual and automatic | Manual |
+| Crash reporting | Yes | Kotlin and Objective-C exceptions, and signals | Yes |
+| Consent | Yes | Yes | Yes |
+| User profiles | Yes | Yes | Yes |
+| Remote config and A/B testing | Yes | Yes | Yes |
+| Performance monitoring (APM) | Yes | Yes | Yes |
+| Device ID management | Yes | Yes | Yes |
+| Location and attribution | Yes | Yes | Yes |
+| Feedback widgets: listing, data, manual reporting | Yes | Yes | Yes |
+| Orientation tracking | Yes | Yes | Not applicable |
+| Certificate and public key pinning | Yes | Yes | Yes |
+| Multiple SDK instances | Yes | Yes | Yes |
+| Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
+| Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
+| Content and journeys | Not yet | Not yet | Not yet |
+| Native (NDK, signal) crashes | Yes, with Countly's `sdk-native` | Yes: the signals that end the app | Not applicable |
+
+[Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
+everything that is not supported yet.
+
+Push notifications were tried on an emulator and a simulator, not yet with a message sent through Firebase, Huawei's
+push kit or Apple's push service. The guides for [Android](docs/push-notifications-android.md#not-verified-on-a-device)
+and [iOS](docs/push-notifications-ios.md#not-verified-on-a-device) list what was not verified.
+
 ## Sample app
 
 [`sample`](sample/README.md) holds an Android, an iOS and a desktop app that share one Compose Multiplatform screen,
@@ -299,6 +360,23 @@ this repository.
 - [Changelog](CHANGELOG.md)
 - [Releasing](RELEASING.md): how a snapshot and a release are published
 - [Upstream sources](UPSTREAM.md): the upstream releases this SDK follows, and which of their files it ports
+
+## Build
+
+```bash
+./gradlew :sdk:check                # the tests on the JVM, on Android's host and on an iOS simulator, and the ABI check
+./gradlew :swift-package:check      # exports the Swift package and checks its API against the SDK's
+./gradlew :sdk:publishToMavenLocal  # a build of your own, for mavenLocal()
+./gradlew :sdk:dokkaGenerate        # the API reference, in sdk/build/dokka/html
+```
+
+The build uses a Java 17 toolchain. The iOS targets and the Swift package build on a Mac with Xcode.
+
+## Contributing
+
+Bug reports and pull requests are welcome. The SDK follows the Countly Android SDK: [Upstream sources](UPSTREAM.md)
+names the release it ports and the files it ports from, and
+[Differences from the Android SDK](docs/differences-from-android-sdk.md) what departs from it.
 
 ## License
 
