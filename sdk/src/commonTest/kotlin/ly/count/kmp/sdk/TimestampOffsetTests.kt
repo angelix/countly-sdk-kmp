@@ -329,6 +329,8 @@ class TimestampOffsetTests {
         }
         countly.events().startEvent("timed")
         countly.events().startEvent("timed too")
+        //a platform can warn about its own setup at init
+        val warningsBeforeTheChange = log.messages(ModuleLog.LogLevel.Warning).size
 
         countly.deviceId().changeWithoutMerge("next", 2 * hourMs)
 
@@ -338,7 +340,7 @@ class TimestampOffsetTests {
                 "[ModuleEvents] cancelTimedEventsAndForgetThePreviousEvent, cancelling the timed events that are running: [2]",
                 "[ModuleEvents] endEventInternal, no timed event with this key is running, the call is ignored. Key:[timed]",
             ),
-            log.messages(ModuleLog.LogLevel.Warning),
+            log.messages(ModuleLog.LogLevel.Warning).drop(warningsBeforeTheChange),
         )
         assertEquals(emptyList(), queuedEvents(countly).map { it.getString("key") })
         countly.halt()
