@@ -118,6 +118,43 @@ class ProxyTests {
         assertEquals(unusable, countly.requestQueue().getProxy())
     }
 
+    /**
+     * What an instance fetches and sends outside its queue at init (the behavior settings, the remote config values,
+     * the health check) is not tried while the proxy cannot be used, and goes out when one can be used or none is
+     * set. Each later end of such a time fetches the settings and the values again; the health check goes out once.
+     */
+    @Test
+    fun usableProxyAfterUnusable_fetchesAndSendsWhatWaited() = runCountlyTest {
+        val server = testServer()
+        val log = LogRecorder()
+        val downloadResults = mutableListOf<RequestResult>()
+        val config = TestUtils.createBaseConfig(testScheduler, server).setProxy(unusable).setLogListener(log)
+            .enableRemoteConfigAutomaticTriggers().RemoteConfigRegisterGlobalCallback { result, _, _, _ -> downloadResults += result }
+        val countly = Countly().init(config)
+        runCurrent()
+        assertEquals(emptyList(), server.received)
+        assertFalse(countly.moduleHealthCheck!!.healthCheckSent)
+        assertEquals(emptyList(), downloadResults)
+        //the one error is the line about the text; nothing was tried and failed
+        assertEquals(1, log.messages(ModuleLog.LogLevel.Error).size)
+        assertEquals(emptyList(), log.lines.map { it.second }.filter { "failed" in it || "Failed" in it })
+
+        fun fetchesAndHealthChecks() = listOf(
+            server.received.count { it.params["method"] == "sc" },
+            server.received.count { it.params["method"] == "rc" },
+            server.received.count { "hc" in it.params },
+        )
+        countly.requestQueue().setProxy(null)
+        runCurrent()
+        assertEquals(listOf(1, 1, 1), fetchesAndHealthChecks())
+
+        countly.requestQueue().setProxy(unusable)
+        countly.requestQueue().setProxy("127.0.0.1:8118")
+        runCurrent()
+        assertEquals(listOf(2, 2, 1), fetchesAndHealthChecks())
+        countly.halt()
+    }
+
     /** How a download of every remote config value ends on [countly]: the result and the error its callback hears. */
     private fun TestScope.remoteConfigDownload(countly: Countly): List<Pair<RequestResult, String?>> {
         val results = mutableListOf<Pair<RequestResult, String?>>()

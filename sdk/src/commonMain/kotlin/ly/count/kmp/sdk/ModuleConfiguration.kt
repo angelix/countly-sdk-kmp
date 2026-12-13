@@ -556,6 +556,13 @@ internal class ModuleConfiguration(cly: Countly, config: CountlyConfig) : Module
             return
         }
 
+        if (!requestQueueProvider.proxyCanBeUsed()) {
+            //the settings are fetched when a proxy that can be used, or none, is set
+            L.d("[ModuleConfiguration] fetchConfigFromServer, fetch config from the server is aborted, the proxy cannot be used")
+            decideLogGatheringOffIfUndecided("the proxy cannot be used, no server response so far")
+            return
+        }
+
         lastServerConfigFetchTimestamp = UtilsTime.wallClockMs()
         val requestData = requestQueueProvider.prepareServerConfigRequest() + (if (requestCompressionEnabled) requestKeyGzip else "")
         val cp = requestQueueProvider.createConnectionProcessor()

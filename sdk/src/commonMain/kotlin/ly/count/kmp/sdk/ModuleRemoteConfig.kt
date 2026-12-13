@@ -504,6 +504,12 @@ public class ModuleRemoteConfig internal constructor(cly: Countly, config: Count
             CacheOrClearRCValuesIfNeeded()
         }
 
+        if (!requestQueueProvider.proxyCanBeUsed()) {
+            //the values are downloaded when a proxy that can be used, or none, is set
+            L.d("[RemoteConfig] Automatic RC update trigger skipped, the proxy cannot be used")
+            return
+        }
+
         if (automaticDownloadTriggersEnabled && consentProvider.getConsent(Countly.CountlyFeatureNames.remoteConfig)) {
             L.d("[RemoteConfig] Automatically updating remote config values")
             updateRemoteConfigValues(null, null, null)

@@ -824,7 +824,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val r
                 L.i("[ConnectionQueue] tick, currently backed off, skipping tick")
                 return
             }
-            if (routes.current.client == null) {
+            if (!proxyCanBeUsed()) {
                 L.i("[ConnectionQueue] tick, the proxy cannot be used, skipping tick")
                 return
             }
@@ -904,6 +904,8 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val r
     }
 
     override fun getProxy(): String? = routes.current.proxyText
+
+    override fun proxyCanBeUsed(): Boolean = routes.current.client != null
 
     /** Skips ticks for the backoff duration after a slow answer, then ticks again. */
     private fun startBackoff() {

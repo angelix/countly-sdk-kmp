@@ -102,6 +102,9 @@ internal interface RequestQueueProvider {
     /** The proxy text in force, as it was set. */
     fun getProxy(): String?
 
+    /** False while the proxy text in force cannot be read as a proxy, so that nothing can be sent. */
+    fun proxyCanBeUsed(): Boolean
+
     fun createConnectionProcessor(): ConnectionProcessor
 
     fun prepareRemoteConfigRequest(keysInclude: String?, keysExclude: String?, preparedMetrics: String, autoEnroll: Boolean): String

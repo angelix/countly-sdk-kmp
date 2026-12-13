@@ -416,6 +416,25 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         requestQueueProvider.tick()
     }
 
+    /**
+     * Makes [proxy] the proxy in force. When that ends a time in which the proxy could not be used, what waited for
+     * it outside the queue goes out, as when temporary device ID mode ends: the behavior settings are fetched, the
+     * remote config values are downloaded when automatic downloads are on, and the health check is sent unless it
+     * was sent before.
+     */
+    internal fun setProxyInternal(proxy: String?) {
+        val couldBeUsed = requestQueueProvider.proxyCanBeUsed()
+        requestQueueProvider.setProxy(proxy)
+        if (couldBeUsed || !requestQueueProvider.proxyCanBeUsed()) {
+            return
+        }
+
+        L.d("[ModuleRequestQueue] setProxyInternal, the proxy can be used, fetching and sending what waited for it")
+        _cly.config?.let { _cly.moduleConfiguration?.fetchConfigFromServer(it) }
+        _cly.moduleRemoteConfig?.RCAutomaticDownloadTrigger(false)
+        _cly.moduleHealthCheck?.sendHealthCheck()
+    }
+
     internal fun esWriteCachesToPersistenceInternal(callback: ExplicitStorageCallback?) {
         L.i("[ModuleRequestQueue] Calling esWriteCachesToPersistenceInternal")
         storageProvider.esWriteCacheToStorage(callback)
@@ -584,7 +603,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             synchronized(_cly.lock) {
                 L.i("[RequestQueue] setProxy, Calling setProxy")
                 if (isLiveHandle("[RequestQueue] setProxy")) {
-                    requestQueueProvider.setProxy(proxy)
+                    setProxyInternal(proxy)
                 }
             }
         }
