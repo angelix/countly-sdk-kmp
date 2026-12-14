@@ -15,4 +15,7 @@ fi
 "$module/../gradlew" --project-dir "$module/.." :swift-package:exportDebugSwiftPackage
 
 cd "$module/SwiftTests"
-xcodebuild test -scheme CountlySwiftTests -destination "platform=iOS Simulator,id=$simulator"
+# xcodebuild looks for the simulator for 30 seconds unless it is given another limit, and a Mac that is busy booting
+# that simulator can take longer to name it. With this limit, a simulator that does not exist is reported after 5
+# minutes.
+xcodebuild test -scheme CountlySwiftTests -destination "platform=iOS Simulator,id=$simulator" -destination-timeout 300
