@@ -17,10 +17,10 @@ public final class RequestListener: @unchecked Sendable {
     /// The connections that are open; read and written on `queue`.
     private var open: [ObjectIdentifier: NWConnection] = [:]
 
-    /// Starts listening on a free port of the loopback address.
-    public init() throws {
+    /// Starts listening on a port of the loopback address: on `port`, or on a free one when it is 0.
+    public init(port: UInt16 = 0) throws {
         let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: .any)
+        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(integerLiteral: port))
         listener = try NWListener(using: parameters)
         let started = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { state in
@@ -37,7 +37,17 @@ public final class RequestListener: @unchecked Sendable {
         }
         listener.start(queue: queue)
         _ = started.wait(timeout: .now() + 5)
-        guard listener.port != nil else { throw NWError.posix(.EADDRNOTAVAIL) }
+        // A listener that is not ready has port 0, an address that nothing answers at.
+        switch listener.state {
+        case .ready:
+            return
+        case .failed(let error):
+            listener.cancel()
+            throw error
+        default:
+            listener.cancel()
+            throw NWError.posix(.ETIMEDOUT)
+        }
     }
 
     /// The server URL to give the SDK.
