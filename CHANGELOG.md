@@ -34,6 +34,11 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
   Kotlin module of its own gets the SDK as the Swift module `Countly`.
   Each function that takes an `Array<String>` of names also takes a `List<String>`, the form Swift can call.
   [The Swift API](docs/swift-api.md) lists what does not come through Swift export yet.
+- Privacy options, which the Android SDK does not have: a proxy for every request, HTTP or SOCKS5, that can be changed
+  while the SDK runs and that holds the requests while it is not known, an onion server URL for a SOCKS5 proxy such as
+  Tor's, and a timestamp offset that hides the device's clock. Device metrics go with a remote config download under
+  the consent for `metrics` as well as under the one for `sessions`. [Privacy options](docs/privacy.md) describes
+  them.
 
 Not supported yet: widget and star-rating presentation, and content and journeys.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

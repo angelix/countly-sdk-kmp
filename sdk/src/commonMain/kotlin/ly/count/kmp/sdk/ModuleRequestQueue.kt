@@ -19,6 +19,8 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
     @Volatile
     private var serverURL: String = config.serverURL!!
 
+    private val serverURLOnion: String? = config.serverURLOnion
+
     //app crawlers
     private var shouldIgnoreCrawlers = true //ignore app crawlers by default
     private var deviceIsAppCrawler = false //by default assume that device is not a app crawler
@@ -37,6 +39,8 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             override fun getAppKey(): String = appKey
 
             override fun getServerURL(): String = serverURL
+
+            override fun getServerURLOnion(): String? = serverURLOnion
         }
         config.baseInfoProvider = baseInfoProvider
 
@@ -412,6 +416,25 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         requestQueueProvider.tick()
     }
 
+    /**
+     * Makes [proxy] the proxy in force. When that ends a time in which the proxy could not be used, what waited for
+     * it outside the queue goes out, as when temporary device ID mode ends: the behavior settings are fetched, the
+     * remote config values are downloaded when automatic downloads are on, and the health check is sent unless it
+     * was sent before.
+     */
+    internal fun setProxyInternal(proxy: String?) {
+        val couldBeUsed = requestQueueProvider.proxyCanBeUsed()
+        requestQueueProvider.setProxy(proxy)
+        if (couldBeUsed || !requestQueueProvider.proxyCanBeUsed()) {
+            return
+        }
+
+        L.d("[ModuleRequestQueue] setProxyInternal, the proxy can be used, fetching and sending what waited for it")
+        _cly.config?.let { _cly.moduleConfiguration?.fetchConfigFromServer(it) }
+        _cly.moduleRemoteConfig?.RCAutomaticDownloadTrigger(false)
+        _cly.moduleHealthCheck?.sendHealthCheck()
+    }
+
     internal fun esWriteCachesToPersistenceInternal(callback: ExplicitStorageCallback?) {
         L.i("[ModuleRequestQueue] Calling esWriteCachesToPersistenceInternal")
         storageProvider.esWriteCacheToStorage(callback)
@@ -565,6 +588,32 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
                     changeServerUrlInternal(serverUrl)
                 }
             }
+        }
+
+        /**
+         * Sends the stored requests and every later request through [proxy]: `host:port` or `http://host:port` names
+         * an HTTP proxy, `socks5://host:port` a SOCKS5 proxy, null or a blank text none. While the text is none of
+         * these, nothing is sent and the requests stay stored. A change that ends such a time also fetches the
+         * behavior settings, downloads the remote config values when automatic downloads are on, and sends the
+         * health check unless it was sent. A request on its way when the proxy changes ends as it would have. The
+         * change is not stored: the next init uses the proxy of its config.
+         *
+         * Through a SOCKS5 proxy the requests go to the onion URL of the config, when it has one, see
+         * [CountlyConfig.setServerURLOnion].
+         */
+        public fun setProxy(proxy: String?) {
+            synchronized(_cly.lock) {
+                L.i("[RequestQueue] setProxy, Calling setProxy")
+                if (isLiveHandle("[RequestQueue] setProxy")) {
+                    setProxyInternal(proxy)
+                }
+            }
+        }
+
+        /** The proxy in force, as the text it was set with, also when that text cannot be used; null when none was set. */
+        public fun getProxy(): String? = synchronized(_cly.lock) {
+            L.v("[RequestQueue] Calling 'getProxy'")
+            requestQueueProvider.getProxy()
         }
 
         /**

@@ -13,19 +13,27 @@ class SampleSettingsTest {
         deviceId = "",
         requireConsent = false,
         loggingEnabled = true,
+        proxy = "",
     )
 
     @Test
     fun load_beforeSave_givesTheDefaults() {
         val loaded = SettingsStore(MapSettings()).load()
 
-        assertEquals(SampleSettings(defaultServerUrl, "", "", requireConsent = false, loggingEnabled = true), loaded)
+        assertEquals(SampleSettings(defaultServerUrl, "", "", requireConsent = false, loggingEnabled = true, proxy = ""), loaded)
     }
 
     @Test
     fun saveThenLoad_roundTrips() {
         val settings = MapSettings()
-        val saved = SampleSettings("https://countly.example.com", "key-1", "device-7", requireConsent = true, loggingEnabled = false)
+        val saved = SampleSettings(
+            "https://countly.example.com",
+            "key-1",
+            "device-7",
+            requireConsent = true,
+            loggingEnabled = false,
+            proxy = "socks5://127.0.0.1:9050",
+        )
 
         SettingsStore(settings).save(saved)
 

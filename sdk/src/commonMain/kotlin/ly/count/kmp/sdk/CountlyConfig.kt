@@ -165,6 +165,15 @@ public open class CountlyConfig() {
 
     // Requests older than this value in hours would be dropped (0 means this feature is disabled)
     internal var dropAgeHours: Int = 0
+
+    // How far back the instance moves every time it sends, in milliseconds (0 means the times are the clock's)
+    internal var timestampOffsetMs: Long = 0L
+
+    // The proxy the instance sends through, as the app gave it (null means none)
+    internal var proxy: String? = null
+
+    // The URL of the server as an onion service, which requests go to while the proxy is a SOCKS proxy (null means none)
+    internal var serverURLOnion: String? = null
     internal var sdkBehaviorSettings: String? = null
     internal var backOffMechanismEnabled: Boolean = true
     internal var sdkBehaviorSettingsRequestsDisabled: Boolean = false
@@ -326,6 +335,56 @@ public open class CountlyConfig() {
      */
     public fun setRequestDropAgeHours(dropAgeHours: Int): CountlyConfig {
         this.dropAgeHours = dropAgeHours
+        return this
+    }
+
+    /**
+     * Moves every time the SDK sends back by [offsetMs], so that the server does not learn the device's clock: the
+     * timestamp, hour and day of week of requests and events, the time inside event and view IDs, the start and end
+     * of performance traces, and the times the app gives for past events, network traces and the app start. The
+     * time zone and durations are not changed.
+     *
+     * @param offsetMs milliseconds, zero or more. A negative value is ignored
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setTimestampOffset(offsetMs: Long): CountlyConfig {
+        this.timestampOffsetMs = offsetMs
+        return this
+    }
+
+    /**
+     * Sends every request of the SDK through a proxy: `host:port` or `http://host:port` names an HTTP proxy,
+     * `socks5://host:port` a SOCKS5 proxy, which is handed the server's host name to resolve. Null or a blank text
+     * means no proxy. Through a SOCKS5 proxy the requests go to the onion URL, when one is set, see
+     * [setServerURLOnion].
+     *
+     * While the text is none of these, nothing is sent: the requests stay stored and go out once a proxy that can
+     * be read, or none, is set, and so do the fetch of the behavior settings, the automatic download of the remote
+     * config values and the health check. An app whose proxy is not known yet can hold its requests that way.
+     *
+     * The proxy can be changed while the SDK runs, with `Countly.sharedInstance().requestQueue().setProxy(...)`.
+     *
+     * @param proxy the proxy as a text, or null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setProxy(proxy: String?): CountlyConfig {
+        this.proxy = proxy
+        return this
+    }
+
+    /**
+     * The URL of the Countly server as an onion service. While the proxy ([setProxy]) is a SOCKS proxy, as the one
+     * of Tor is, every request goes to this URL in place of the server URL, so that it does not leave the Tor
+     * network. With an HTTP proxy or without a proxy, requests go to the server URL.
+     *
+     * It must be an http or https URL, or init throws; with certificate or public key pinning it must be https.
+     * Null or a blank text means none: a SOCKS proxy then sends to the server URL.
+     *
+     * @param serverURLOnion the onion URL of the server, or null for none
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setServerURLOnion(serverURLOnion: String?): CountlyConfig {
+        this.serverURLOnion = serverURLOnion
         return this
     }
 

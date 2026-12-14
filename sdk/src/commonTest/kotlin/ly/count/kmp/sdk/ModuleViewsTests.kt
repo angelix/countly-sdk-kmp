@@ -119,8 +119,8 @@ class ModuleViewsTests {
      */
     @Test
     fun testSafeRandomVal() {
-        val result1 = Utils.safeRandomVal()
-        val result2 = Utils.safeRandomVal()
+        val result1 = Utils.safeRandomVal(UtilsTime.wallClockMs())
+        val result2 = Utils.safeRandomVal(UtilsTime.wallClockMs())
 
         val base64Regex = Regex("^[A-Za-z0-9+/]*={0,2}$")
         assertTrue(base64Regex.matches(result1))

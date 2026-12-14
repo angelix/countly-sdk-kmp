@@ -22,18 +22,18 @@ import kotlin.test.assertTrue
 
 class RequestCompressionTests {
     private val server = TestServer()
-    private val httpClient = createHttpClient(server.engine, HttpClientSettings(30_000))
+    private val routes = routesTo(server.engine)
     private val log = ModuleLog()
     private val store = CountlyStore(InMemoryKeyValueStorage(), log)
     private val configProvider = DefaultsConfigurationProvider().apply { requestCompressionEnabled = true }
     private val requestInfo = FixedRequestInfoProvider(httpPostForced = true)
 
     private fun processor(): ConnectionProcessor =
-        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), configProvider, requestInfo, httpClient, null, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
+        ConnectionProcessor("http://server", store, FixedDeviceIdProvider("123"), configProvider, requestInfo, routes, null, log, HealthCheckCounter(store, log), {}, RequestCallbacks())
 
     @AfterTest
     fun tearDown() {
-        httpClient.close()
+        routes.close()
     }
 
     /** Without compression active, a big request goes plain. */
@@ -260,6 +260,31 @@ class RequestCompressionTests {
         assertEquals(TestUtils.commonAppKey, request.params["app_key"])
         assertEquals(BIG_VALUE, request.params["payload"])
         assertTrue(countly.countlyStore!!.getRequests().isEmpty())
+        countly.halt()
+    }
+
+    /**
+     * The onion URL names the server of the server URL, so what that server said about reading gzip holds on both: a
+     * proxy change leaves the grant, and a big request to the onion URL goes compressed.
+     */
+    @Test
+    fun compressionOn_proxyChangeKeepsTheGrant_alsoOnTheOnionUrl() = runCountlyTest {
+        val server = schedulerServer()
+        server.answerSettings(readsGzip = true)
+        val countly = Countly().init(countlyConfig(server).enableRequestCompression().setServerURLOnion("http://sdktestonionaddress.onion"))
+        runCurrent()
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+
+        countly.requestQueue().setProxy("socks5://127.0.0.1:9050")
+        runCurrent()
+        addDirectRequest(countly, "big_through_socks", BIG_VALUE)
+
+        assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
+        assertEquals(1, server.settingsRequests().size)
+        val request = server.received.single { it.params["marker"] == "big_through_socks" }
+        assertEquals("http://sdktestonionaddress.onion", request.server)
+        assertEquals("content_encoding=gzip", request.query)
+        assertTrue(request.gzipped)
         countly.halt()
     }
 

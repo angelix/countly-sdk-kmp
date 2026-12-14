@@ -565,7 +565,7 @@ class ModuleConnectionTestTests {
         module.perRequestTimeoutMs = 20
         module.batteryCapExtraMs = 0
         //cap = 17 * 20 + 0 = 340 ms against 120 ms probes: the first rows start, the later ones never fit
-        module.transport = ModuleConnectionTest.ProbeTransport { url, _, _, _ ->
+        module.transport = ModuleConnectionTest.ProbeTransport { url, _, _, _, _ ->
             delay(120)
             //ping and the asset routes need a 2xx to be graded reachable
             ModuleConnectionTest.ProbeOutcome(status = if (url.contains("/o/ping") || url.contains(".png")) 200 else 400, ms = 120)
@@ -614,7 +614,7 @@ class ModuleConnectionTestTests {
         module.perRequestTimeoutMs = 20
         module.batteryCapExtraMs = 5_000
         //cap = 17 * 20 + 5000 = 5340 ms against 17 probes of 120 ms
-        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _ ->
+        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _, _ ->
             delay(120)
             ModuleConnectionTest.ProbeOutcome(status = 200, ms = 120)
         }
@@ -723,21 +723,34 @@ class ModuleConnectionTestTests {
         }
     }
 
-    /** A probe URL keeps the path prefix, tolerates trailing slashes, and joins the query correctly. */
+    /** A probe URL keeps the path prefix, tolerates trailing slashes, joins the query correctly, and ends with the time it is given. */
     @Test
     fun buildProbeUrl_resolvesAgainstConfiguredUrl() {
-        val plain = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/ping")
-        assertTrue(plain.startsWith("https://x.com/o/ping?ct=1&_="), plain)
+        val plain = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/ping", 17L)
+        assertEquals("https://x.com/o/ping?ct=1&_=17", plain)
 
-        val prefixed = ModuleConnectionTest.buildProbeUrl("https://x.com/countly/", "/o/ping")
-        assertTrue(prefixed.startsWith("https://x.com/countly/o/ping?ct=1&_="), prefixed)
+        val prefixed = ModuleConnectionTest.buildProbeUrl("https://x.com/countly/", "/o/ping", 17L)
+        assertEquals("https://x.com/countly/o/ping?ct=1&_=17", prefixed)
 
-        val doubleSlash = ModuleConnectionTest.buildProbeUrl("https://x.com/countly//", "o/ping")
-        assertTrue(doubleSlash.startsWith("https://x.com/countly/o/ping?ct=1&_="), doubleSlash)
+        val doubleSlash = ModuleConnectionTest.buildProbeUrl("https://x.com/countly//", "o/ping", 17L)
+        assertEquals("https://x.com/countly/o/ping?ct=1&_=17", doubleSlash)
 
-        val withQuery = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/sdk?method=rc")
-        assertTrue(withQuery.startsWith("https://x.com/o/sdk?method=rc&ct=1&_="), withQuery)
-        assertEquals(1, withQuery.count { it == '?' })
+        val withQuery = ModuleConnectionTest.buildProbeUrl("https://x.com", "/o/sdk?method=rc", 17L)
+        assertEquals("https://x.com/o/sdk?method=rc&ct=1&_=17", withQuery)
+    }
+
+    /** The report's time and the probes' cache buster are the clock moved back by the instance's timestamp offset. */
+    @Test
+    fun reportAndProbes_followTheTimestampOffset() = runCountlyTest {
+        TestClock(1_700_000_000_000L).install()
+        answerSettings("1")
+        val countly = Countly().init(config().setTimestampOffset(3_600_000L))
+        runCurrent()
+
+        assertEquals(1_699_996_400_000L, reports().single().getLong("ts"))
+        val cacheBusters = probes().map { it.params.getValue("_") }.toSet()
+        assertEquals(setOf("1699996400000"), cacheBusters)
+        countly.halt()
     }
 
     /** The flag is read once and removed, for every JSON shape the server might use. */
@@ -879,7 +892,7 @@ class ModuleConnectionTestTests {
     fun runBattery_noScLatency_omitsScRow() = runCountlyTest {
         val countly = initWithoutBattery()
         val module = countly.moduleConnectionTest!!
-        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _ -> ModuleConnectionTest.ProbeOutcome(status = 400, ms = 2) }
+        module.transport = ModuleConnectionTest.ProbeTransport { _, _, _, _, _ -> ModuleConnectionTest.ProbeOutcome(status = 400, ms = 2) }
 
         val rows = module.runBattery(-1)
         assertEquals(11, rows.size)
@@ -903,7 +916,7 @@ class ModuleConnectionTestTests {
         val gate = CompletableDeferred<Unit>()
         var probes = 0
 
-        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ModuleConnectionTest.ProbeOutcome {
+        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ModuleConnectionTest.ProbeOutcome {
             probes++
             gate.await()
             return ModuleConnectionTest.ProbeOutcome(status = status, ms = 1)

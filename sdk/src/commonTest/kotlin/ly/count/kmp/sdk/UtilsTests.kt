@@ -61,13 +61,13 @@ class UtilsTests {
     /** Verifying if the isRequestTooOld works correctly if a request has a timestamp. */
     @Test
     fun isRequestTooOld_validRequest() {
-        assertTrue(Utils.isRequestTooOld("request&timestamp=1692963331000", 1, "Test", log))
+        assertTrue(Utils.isRequestTooOld("request&timestamp=1692963331000", 1, UtilsTime.wallClockMs(), "Test", log))
     }
 
     @Test
     fun isRequestTooOld_recentRequest() {
         TestClock(1_692_963_331_000L + 30 * 60_000L).install()
-        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", 1, "Test", log))
+        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", 1, UtilsTime.wallClockMs(), "Test", log))
     }
 
     /** Checking the age of requests draws no timestamp, so however many are checked, the next timestamp is the next one. */
@@ -76,7 +76,7 @@ class UtilsTests {
         TestClock(1_692_963_331_000L).install()
         val before = UtilsTime.currentTimestampMs()
 
-        repeat(1_000) { Utils.isRequestTooOld("request&timestamp=1692963331000", 1, "Test", log) }
+        repeat(1_000) { Utils.isRequestTooOld("request&timestamp=1692963331000", 1, UtilsTime.wallClockMs(), "Test", log) }
 
         assertEquals(before + 1, UtilsTime.currentTimestampMs())
     }
@@ -84,26 +84,26 @@ class UtilsTests {
     /** Verifying if the isRequestTooOld works correctly if a request does not have a timestamp. */
     @Test
     fun isRequestTooOld_noTimestampInRequest() {
-        assertFalse(Utils.isRequestTooOld("request", 1, "Test", log))
+        assertFalse(Utils.isRequestTooOld("request", 1, UtilsTime.wallClockMs(), "Test", log))
     }
 
     /** Verifying if the isRequestTooOld works correctly if a negative dropAge provided. */
     @Test
     fun isRequestTooOld_negativeZeroDropAge() {
-        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", -1, "Test", log))
-        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", 0, "Test", log))
+        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", -1, UtilsTime.wallClockMs(), "Test", log))
+        assertFalse(Utils.isRequestTooOld("request&timestamp=1692963331000", 0, UtilsTime.wallClockMs(), "Test", log))
     }
 
     /** Verifying if the isRequestTooOld works correctly if the request has an invalid timestamp. */
     @Test
     fun isRequestTooOld_invalidTimestamp() {
-        assertFalse(Utils.isRequestTooOld("request&timestamp=invalid_timestamp", 1, "Test", log))
+        assertFalse(Utils.isRequestTooOld("request&timestamp=invalid_timestamp", 1, UtilsTime.wallClockMs(), "Test", log))
     }
 
     /** A timestamp shorter than thirteen digits at the end of the request is not a valid timestamp. */
     @Test
     fun isRequestTooOld_shortTimestamp() {
-        assertFalse(Utils.isRequestTooOld("request&timestamp=123", 1, "Test", log))
+        assertFalse(Utils.isRequestTooOld("request&timestamp=123", 1, UtilsTime.wallClockMs(), "Test", log))
     }
 
     /** Verify if the extractValueFromString works correctly with different requests. */
@@ -176,11 +176,10 @@ class UtilsTests {
         assertEquals("aaa=bbb&ccc=ddd", Utils.combineParamsIntoRequest(mapOf("aaa" to "bbb", "ccc" to "ddd")))
     }
 
-    /** The value is eight base64 characters of random bytes followed by the clock's millisecond timestamp. */
+    /** The value is eight base64 characters of random bytes followed by the millisecond timestamp it is given. */
     @Test
     fun safeRandomValFormat() {
-        TestClock(1_700_000_000_123L).install()
-        val value = Utils.safeRandomVal()
+        val value = Utils.safeRandomVal(1_700_000_000_123L)
         assertEquals(21, value.length)
         assertTrue(value.take(8).all { it.isLetterOrDigit() || it == '+' || it == '/' }, value)
         assertEquals("1700000000123", value.drop(8))
@@ -188,6 +187,6 @@ class UtilsTests {
 
     @Test
     fun safeRandomValDiffersBetweenCalls() {
-        assertNotEquals(Utils.safeRandomVal().take(8), Utils.safeRandomVal().take(8))
+        assertNotEquals(Utils.safeRandomVal(1_700_000_000_123L).take(8), Utils.safeRandomVal(1_700_000_000_123L).take(8))
     }
 }

@@ -75,6 +75,12 @@ internal class ModuleHealthCheck(cly: Countly, config: CountlyConfig) : ModuleBa
             return
         }
 
+        if (!requestQueueProvider.proxyCanBeUsed()) {
+            //it is sent when a proxy that can be used, or none, is set
+            L.d("[ModuleHealthCheck] sendHealthCheck, sending health info of the SDK to server is aborted, the proxy cannot be used")
+            return
+        }
+
         val counter = hCounter
         val requestGenerator = immediateRequestGenerator
         if (counter == null || requestGenerator == null) {

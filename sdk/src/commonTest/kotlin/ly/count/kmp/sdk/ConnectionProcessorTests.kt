@@ -15,6 +15,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertNull
@@ -23,7 +24,7 @@ import kotlin.uuid.Uuid
 
 class ConnectionProcessorTests {
     private val server = TestServer()
-    private val httpClient = createHttpClient(server.engine, HttpClientSettings(30_000))
+    private val routes = routesTo(server.engine)
     private val logLines = mutableListOf<Pair<ModuleLog.LogLevel, String>>()
     private val log = ModuleLog().apply { SetListener { message, level -> logLines += level to message } }
     private val store = CountlyStore(InMemoryKeyValueStorage(), log)
@@ -35,13 +36,13 @@ class ConnectionProcessorTests {
     private var backoffCalls = 0
 
     private fun processor(serverURL: String = "http://server", headers: Map<String, String>? = null): ConnectionProcessor =
-        ConnectionProcessor(serverURL, store, deviceIdProvider, configProvider, requestInfo, httpClient, headers, log, healthTracker, { backoffCalls++ }, callbacks)
+        ConnectionProcessor(serverURL, store, deviceIdProvider, configProvider, requestInfo, routes, headers, log, healthTracker, { backoffCalls++ }, callbacks)
 
     private fun checksum(data: String, salt: String? = TEST_SALT) = UtilsNetworking.sha256Hash(data + salt, ModuleLog())
 
     @AfterTest
     fun tearDown() {
-        httpClient.close()
+        routes.close()
         restoreSystemTime()
     }
 
@@ -60,6 +61,7 @@ class ConnectionProcessorTests {
         cp.baseInfoProvider = object : BaseInfoProvider {
             override fun getAppKey(): String = "key"
             override fun getServerURL(): String = serverURL
+            override fun getServerURLOnion(): String? = null
         }
         assertEquals("https://second", cp.getServerURL())
         serverURL = "https://third"
@@ -126,6 +128,19 @@ class ConnectionProcessorTests {
         val timeouts = processor().buildServerRequest("a=1", null).builder.getCapabilityOrNull(HttpTimeoutCapability)!!
         assertEquals(5_000L, timeouts.connectTimeoutMillis)
         assertEquals(5_000L, timeouts.socketTimeoutMillis)
+    }
+
+    /** While the proxy of the route in force cannot be used, no request is built: each kind of request refuses with the reason. */
+    @Test
+    fun unusableProxy_noRequestIsBuilt() = runTest {
+        val cp = processor()
+        routes.setProxy("not ready")
+        val refusal = "the proxy cannot be used, the request is not sent"
+
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildServerRequest("a=1", null) }.message)
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.buildPreflightRequest("http://server/page") }.message)
+        assertEquals(refusal, assertFailsWith<IllegalStateException> { cp.probe("http://server/i", 1_000, withCustomHeaders = true, routes.current) {} }.message)
+        assertEquals(emptyList(), server.received)
     }
 
     /**
@@ -515,6 +530,25 @@ class ConnectionProcessorTests {
 
             assertEquals(1, server.received.single().files.size)
             assertEquals(before + 1, UtilsTime.currentTimestampMs())
+        } finally {
+            FileSystem.SYSTEM.delete(picture)
+        }
+    }
+
+    /** The boundary of a multipart form is the clock's reading as the instance reports it, moved back by its timestamp offset. */
+    @Test
+    fun picturePath_multipartBoundaryFollowsTheTimestampOffset() = runTest {
+        val picture = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "countly-test-${Uuid.random()}.png"
+        FileSystem.SYSTEM.write(picture) { write(byteArrayOf(1, 2, 3)) }
+        try {
+            TestClock(1_700_000_000_000L).install()
+            store.addRequest("app_key=k&picturePath=" + UtilsNetworking.urlEncodeString(picture.toString()), false)
+            val processor = processor()
+            processor.reportedTime = ReportedTime().also { it.offsetMs = 3_600_000L }
+
+            processor.run()
+
+            assertEquals("multipart/form-data; boundary=" + 1_699_996_400_000L.toString(16), server.received.single().headers.getValue("Content-Type"))
         } finally {
             FileSystem.SYSTEM.delete(picture)
         }

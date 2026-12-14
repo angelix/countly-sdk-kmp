@@ -15,10 +15,12 @@ Docker. The sample builds the SDK from this repository, so a change to the SDK s
 ## What the screen shows
 
 - **State**: whether the SDK runs, whether a session runs, and the device ID with its type.
-- **Setup**: the server URL, the app key, an optional device ID, whether the SDK requires consent, and whether it logs
-  to the console. **Start** initialises the SDK with them, **Stop** stops it and keeps its stored data, and **Halt and
-  erase** stops it and erases what it stored, the device ID included. **Run every action** begins a session if none
-  runs, then records an example of each feature below and sends what is queued.
+- **Setup**: the server URL, the app key, an optional device ID, whether the SDK requires consent, whether it logs
+  to the console, and an optional proxy. **Start** initialises the SDK with them, **Stop** stops it and keeps its
+  stored data, and **Halt and erase** stops it and erases what it stored, the device ID included. **Run every
+  action** begins a session if none runs, then records an example of each feature below and sends what is queued.
+  **Set proxy** makes the proxy field's text the running SDK's proxy and saves it; **Activity** then shows the proxy
+  the SDK reports. [Privacy options](../docs/privacy.md) lists the texts the SDK reads as a proxy.
 - One section per feature: sessions, events and timed events, views, crashes (breadcrumbs, a handled exception,
   **Crash the app**, and on Android and iOS **Crash natively**), the user profile, consent, push notifications (on
   Android and iOS), remote config, the device ID, performance traces, location, and the request queue. Each field
@@ -165,13 +167,14 @@ on the dashboard. The sample registers as a development build (`CountlyPushTestM
 
 ## Launch options
 
-Each app also takes the server URL and the app key when it is launched, and can start the SDK and run every action
-at once. The values it is given replace what Setup holds.
+Each app also takes the server URL, the app key and the proxy when it is launched, and can start the SDK and run
+every action at once. The values it is given replace what Setup holds.
 
 | Option              | Effect                                     |
 |---------------------|--------------------------------------------|
 | `--server URL`      | Sets the server URL                        |
 | `--app-key KEY`     | Sets the app key                           |
+| `--proxy TEXT`      | Sets the proxy; an empty text sets none    |
 | `--autorun`         | Starts the SDK, then runs every action     |
 | `--native-crash`    | Starts the SDK, then crashes natively      |
 | `--view-tour`       | iOS: automatic views and a tour of screens |
@@ -185,8 +188,8 @@ class.
 # Desktop
 ./gradlew -p sample :desktopApp:run --args="--server http://localhost:8080 --app-key YOUR_APP_KEY --autorun"
 
-# Android: the options are the extras server, appKey, autorun and nativeCrash (--ez nativeCrash true); -S stops
-# the app first, as it reads them only when it starts
+# Android: the options are the extras server, appKey, proxy, autorun and nativeCrash (--ez nativeCrash true); -S
+# stops the app first, as it reads them only when it starts
 adb shell am start -S -n ly.count.kmp.sample/.android.MainActivity \
     --es server http://10.0.2.2:8080 --es appKey YOUR_APP_KEY --ez autorun true
 

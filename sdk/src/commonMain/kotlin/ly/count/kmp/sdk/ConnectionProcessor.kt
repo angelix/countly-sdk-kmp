@@ -20,6 +20,8 @@ import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.defaultForFilePath
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import ly.count.kmp.sdk.internal.json.JSONException
 import ly.count.kmp.sdk.internal.json.JSONObject
 import okio.Buffer
@@ -30,8 +32,8 @@ import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Works through the stored request queue of [storageProvider] with [httpClient], one request at a
- * time, until the queue is empty or a request has to wait.
+ * Works through the stored request queue of [storageProvider], one request at a time, until the queue is empty or
+ * a request has to wait. Each request is sent with the client of the route in force in [routes] when it is built.
  */
 internal class ConnectionProcessor(
     private val serverURL: String,
@@ -39,7 +41,7 @@ internal class ConnectionProcessor(
     private val deviceIdProvider: DeviceIdProvider,
     internal val configProvider: ConfigurationProvider,
     internal val requestInfoProvider: RequestInfoProvider,
-    private val httpClient: HttpClient,
+    private val routes: Routes,
     private val requestHeaderCustomValues: Map<String, String>?,
     private val L: ModuleLog,
     internal var healthTracker: HealthTracker,
@@ -58,22 +60,28 @@ internal class ConnectionProcessor(
     @Volatile
     internal var baseInfoProvider: BaseInfoProvider? = null
 
-    /** A request to the server, built and not yet sent, and whether its body is gzip-compressed. */
-    internal class ServerRequest(val builder: HttpRequestBuilder, val compressed: Boolean)
+    /** Set by the queue that builds this processor: the time of its instance, on which the age of a request is told and a multipart boundary is made. */
+    @Volatile
+    internal var reportedTime: ReportedTime = ReportedTime()
+
+    /** A request built and not yet sent, whether its body is gzip-compressed, and the client of the route it was built for. */
+    internal class ServerRequest(val builder: HttpRequestBuilder, val compressed: Boolean, val client: HttpClient)
 
     /**
      * Builds the request carrying [requestData] to [customEndpoint], or to "/i" without one. Requests
      * with a crash, of 2 KB or more, with a picture, or while HTTP POST is forced go as POST, the
-     * others as GET with the data in the query; both carry the checksum of the data and the salt.
+     * others as GET with the data in the query; both carry the checksum of the data and the salt. The request is
+     * built for [route], the one in force unless given; a route whose proxy cannot be used throws.
      */
-    internal fun buildServerRequest(requestData: String, customEndpoint: String?): ServerRequest {
+    internal fun buildServerRequest(requestData: String, customEndpoint: String?, route: Route = routes.current): ServerRequest {
+        val client = clientOf(route)
         val urlEndpoint = customEndpoint ?: "/i"
 
         // determine whether or not request has a binary image file, if it has request will be sent as POST request
         val hasPicturePath = requestData.contains(PICTURE_PATH_KEY)
         val usingHttpPost = requestData.contains("&crash=") || requestData.length >= 2048 || requestInfoProvider.isHttpPostForced() || hasPicturePath
 
-        var urlStr = getServerURL() + urlEndpoint
+        var urlStr = serverUrlOn(route) + urlEndpoint
         var body = requestData
 
         if (usingHttpPost) {
@@ -127,8 +135,12 @@ internal class ConnectionProcessor(
             "[ConnectionProcessor] Using HTTP POST: [$usingHttpPost] forced:[${requestInfoProvider.isHttpPostForced()}] length:[${requestData.length >= 2048}] crash:[${requestData.contains("&crash=")}]" +
                 " | Approx data size: [$approximateDataSize B]",
         )
-        return ServerRequest(builder, compressedBody.isNotEmpty())
+        return ServerRequest(builder, compressedBody.isNotEmpty(), client)
     }
+
+    /** The client of [route]. A route without one has a proxy that cannot be used: its requests are not sent. */
+    private fun clientOf(route: Route): HttpClient =
+        checkNotNull(route.client) { "the proxy cannot be used, the request is not sent" }
 
     /**
      * Points [builder] at [url], whose query goes out byte for byte, as it was hashed. As parameters, Ktor would group a
@@ -155,23 +167,28 @@ internal class ConnectionProcessor(
         }
     }
 
-    /** Builds a HEAD request for [preflightData], a whole URL, that follows redirects. */
-    internal fun buildPreflightRequest(preflightData: String): HttpRequestBuilder {
+    /**
+     * Builds a HEAD request for [preflightData], a whole URL, that follows redirects, for the route in force; a
+     * route whose proxy cannot be used throws.
+     */
+    internal fun buildPreflightRequest(preflightData: String): ServerRequest {
+        val client = clientOf(routes.current)
         val builder = HttpRequestBuilder()
         builder.url(preflightData)
         builder.method = HttpMethod.Head
         applyTimeouts(builder)
         addCustomRequestHeaders(builder)
         L.v("[ConnectionProcessor] buildPreflightRequest, Approx data size: [${preflightData.length} B]")
-        return builder
+        return ServerRequest(builder, false, client)
     }
 
     /**
      * Probes [url] with a parameterless GET that does not follow redirects, carrying the custom request headers when
      * [withCustomHeaders]. Connecting and each read wait at most [timeoutMs]; [handleResponse] gets the response while
-     * its body is still unread. A failure to get one is thrown.
+     * its body is still unread. The probe is sent on [route], the one [url] was made for ([serverUrlOn]). A failure
+     * to get a response is thrown, as is a route whose proxy cannot be used.
      */
-    internal suspend fun probe(url: String, timeoutMs: Int, withCustomHeaders: Boolean, handleResponse: suspend (HttpResponse) -> Unit) {
+    internal suspend fun probe(url: String, timeoutMs: Int, withCustomHeaders: Boolean, route: Route, handleResponse: suspend (HttpResponse) -> Unit) {
         val builder = HttpRequestBuilder()
         builder.url(url)
         builder.method = HttpMethod.Get
@@ -184,18 +201,30 @@ internal class ConnectionProcessor(
         }
 
         //a redirect is graded as one, so it is not followed; the copy shares the engine, which closing it leaves open
-        val probeClient = httpClient.config { followRedirects = false }
+        val probeClient = clientOf(route).config { followRedirects = false }
         try {
-            probeClient.prepareRequest(builder).execute { response -> handleResponse(response) }
+            onOpenClient { probeClient.prepareRequest(builder).execute { response -> handleResponse(response) } }
         } finally {
             probeClient.close()
         }
     }
 
-    /** Sends [request] and returns the server's answer. A failure to get one is thrown. */
-    internal suspend fun send(request: HttpRequestBuilder): HttpResponseData {
-        val response = httpClient.request(request)
-        return HttpResponseData(response.status.value, response.bodyAsText())
+    /** Sends [request] with the client it was built for and returns the server's answer. A failure to get one is thrown. */
+    internal suspend fun send(request: ServerRequest): HttpResponseData = onOpenClient {
+        val response = request.client.request(request.builder)
+        HttpResponseData(response.status.value, response.bodyAsText())
+    }
+
+    /**
+     * Runs [exchange], a request on a client of a route. A cancellation that is not the caller's own is thrown as a
+     * failure to send, so that only the caller's cancellation ends the caller: the client of a route that was
+     * replaced is closed, and refuses a request with a cancellation.
+     */
+    private suspend fun <T> onOpenClient(exchange: suspend () -> T): T = try {
+        exchange()
+    } catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        throw IllegalStateException("the client refused the request, [${e.message}]", e)
     }
 
     /** Waits for each answer at most the request timeout of the SDK behavior settings. */
@@ -234,7 +263,7 @@ internal class ConnectionProcessor(
      * [requestData] decoded, then the checksum of the decoded data and the salt.
      */
     private fun multipartBody(requestData: String): OutgoingContent {
-        val boundary = UtilsTime.wallClockMs().toString(16) // Just generate some unique random value as the boundary
+        val boundary = reportedTime.clockMs().toString(16) // Just generate some unique random value as the boundary
         val form = Buffer()
         for (param in requestData.split("&")) {
             if (param.isEmpty()) {
@@ -297,6 +326,13 @@ internal class ConnectionProcessor(
                 break
             }
 
+            //read once for the request of this round, which is built for it and sent with its client
+            val route = routes.current
+            if (route.client == null) {
+                L.i("[ConnectionProcessor] run, the proxy cannot be used, request queue skipped")
+                break
+            }
+
             //------------------------
             // get stored requests
             val storedRequests = storageProvider.getRequests()
@@ -332,7 +368,7 @@ internal class ConnectionProcessor(
             //------------------------
             val pccTsStartOldRCheck = UtilsTime.getNanoTime()
             L.i("[ConnectionProcessor] Checking if the request is older than:[${requestInfoProvider.getRequestDropAgeHours()}] hours")
-            val isRequestOld = Utils.isRequestTooOld(requestData, requestInfoProvider.getRequestDropAgeHours(), "[ConnectionProcessor]", L)
+            val isRequestOld = Utils.isRequestTooOld(requestData, requestInfoProvider.getRequestDropAgeHours(), reportedTime.clockMs(), "[ConnectionProcessor]", L)
             pcc?.TrackCounterTimeNs("ConnectionProcessorRun_02_NetworkOldReq", UtilsTime.getNanoTime() - pccTsStartOldRCheck)
 
             //------------------------
@@ -384,7 +420,7 @@ internal class ConnectionProcessor(
                 val pccTsStartHandlingResponse: Long
                 try {
                     val pccTsStartGetRequest = UtilsTime.getNanoTime()
-                    val request = buildServerRequest(requestData, customEndpoint)
+                    val request = buildServerRequest(requestData, customEndpoint, route)
                     val setupServerRequestTime = UtilsTime.getNanoTime() - pccTsStartGetRequest
                     L.d("[ConnectionProcessor] run, TIMING Setup server request took:[${setupServerRequestTime / 1000000.0}] ms")
                     pcc?.TrackCounterTimeNs("ConnectionProcessorRun_07_SetupServerRequest", setupServerRequestTime)
@@ -392,13 +428,13 @@ internal class ConnectionProcessor(
                     val pccTsStartOnlyInternet = UtilsTime.getNanoTime()
                     //the mark belongs to this thread, and the coroutine may resume on another one after the send
                     L.setOwnTransportWork(false)
-                    val response = send(request.builder)
+                    val response = send(request)
                     L.setOwnTransportWork(ownTransport)
                     val responseTime = UtilsTime.getNanoTime() - pccTsStartOnlyInternet
                     pcc?.TrackCounterTimeNs("ConnectionProcessorRun_08_NetworkOnlyInternet", responseTime)
 
                     pccTsStartHandlingResponse = UtilsTime.getNanoTime()
-                    L.d("[Connection Processor] code:[${response.statusCode}], response:[${response.body}], response size:[${response.body.length} B], request: $requestData, url: ${getServerURL()}, Answer took:[${responseTime / 1000000.0}] ms")
+                    L.d("[Connection Processor] code:[${response.statusCode}], response:[${response.body}], response size:[${response.body.length} B], request: $requestData, url: ${serverUrlOn(route)}, Answer took:[${responseTime / 1000000.0}] ms")
 
                     if (isAccepted(response)) {
                         if (requestCallback != null) {
@@ -537,7 +573,7 @@ internal class ConnectionProcessor(
             // FLAG 1
             if (storedRequestCount <= storageProvider.maxRequestQueueSize * configProvider.getBOMRQPercentage()) {
                 // FLAG 2
-                if (!Utils.isRequestTooOld(requestData, configProvider.getBOMRequestAge(), "[ConnectionProcessor] backoff", L)) {
+                if (!Utils.isRequestTooOld(requestData, configProvider.getBOMRequestAge(), reportedTime.clockMs(), "[ConnectionProcessor] backoff", L)) {
                     // FLAG 3
                     result = true
                     healthTracker.logBackoffRequest()
@@ -553,6 +589,12 @@ internal class ConnectionProcessor(
     }
 
     fun getServerURL(): String = baseInfoProvider?.getServerURL() ?: serverURL
+
+    /** The route in force. What is sent outside the queue reads it once, for the URL of a request and for sending it. */
+    internal fun routeInForce(): Route = routes.current
+
+    /** Where a request on [route] goes: the onion URL of the server or its server URL, see [Route.urlToSendTo]. */
+    internal fun serverUrlOn(route: Route): String = route.urlToSendTo(getServerURL(), baseInfoProvider?.getServerURLOnion())
 
     companion object {
         private const val CRLF = "\r\n"

@@ -45,6 +45,11 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   callback that throws is logged as an error, and the other callbacks still hear how the download or request ended.
 - **`setCustomSSLSocketFactory`** is not available: the SDK's HTTP engine is Ktor's. Certificate and public key pinning
   (`enableCertificatePinning`, `enablePublicKeyPinning`) work on every platform.
+- **A proxy, an onion server URL and a timestamp offset** are this SDK's own, and the Android SDK has none of them:
+  `setProxy`, `setServerURLOnion` and `setTimestampOffset` on the config, `setProxy` and `getProxy` on the request
+  queue, and `changeWithoutMerge(deviceId, timestampOffsetMs)`. [Privacy options](privacy.md) describes them.
+- **Device metrics with a remote config download** are sent under the consent for `sessions` or the one for
+  `metrics`. The Android SDK sends them under `sessions` alone.
 - **The `rating` of a widget's result.** `reportFeedbackWidgetManually` takes a whole number of any type as the
   `rating` of an NPS or rating widget, `9L` and `9.0` as well as `9`, and reports it as an integer. The Android SDK
   reports the result only when the rating is an `Integer`. A number with a fraction, or one that an `Int` can not

@@ -73,6 +73,7 @@ class SampleController(
             .setRequiresConsent(settings.requireConsent)
             //each event is sent as it is recorded, so the dashboard shows it right away
             .setEventQueueSizeToSend(1)
+            .setProxy(settings.proxy.ifBlank { null })
         if (settings.deviceId.isNotBlank()) {
             config.setDeviceId(settings.deviceId.trim())
         }
@@ -90,14 +91,18 @@ class SampleController(
     }
 
     /**
-     * Applies [options] from the app's launch: the server and app key they carry replace the saved ones, with
+     * Applies [options] from the app's launch: the server, app key and proxy they carry replace the saved ones, with
      * autorun the SDK starts and runs every action, with a native crash the SDK starts, unless it runs already,
      * and the app ends with that crash, and with a view tour the SDK starts, unless it runs already, for the screens
      * the iOS app then shows.
      */
     fun launch(options: LaunchOptions, store: SettingsStore) {
         val saved = store.load()
-        val settings = saved.copy(serverUrl = options.serverUrl ?: saved.serverUrl, appKey = options.appKey ?: saved.appKey)
+        val settings = saved.copy(
+            serverUrl = options.serverUrl ?: saved.serverUrl,
+            appKey = options.appKey ?: saved.appKey,
+            proxy = options.proxy ?: saved.proxy,
+        )
         store.save(settings)
         if (options.autorun) {
             start(settings)
@@ -254,15 +259,26 @@ class SampleController(
 
     fun eraseStoredRequests() = act("Erased the stored requests and events.") { requestQueue().flushQueues() }
 
+    /** Makes [proxy] the running SDK's proxy, a blank text for none, and notes the proxy the SDK then reports. */
+    fun setProxy(proxy: String) = act({ "The SDK's proxy: ${requestQueue().getProxy() ?: "none"}" }) {
+        requestQueue().setProxy(proxy.ifBlank { null })
+    }
+
     /** Runs [action] on the SDK when it is running and notes [done]; otherwise notes that it needs starting. */
-    private fun act(done: String, action: Countly.() -> Unit) {
+    private fun act(done: String, action: Countly.() -> Unit) = act({ done }, action)
+
+    /**
+     * Runs [action] on the SDK when it is running and notes what [done] reads from the SDK after it; otherwise notes
+     * that it needs starting.
+     */
+    private fun act(done: Countly.() -> String, action: Countly.() -> Unit) {
         if (!countly.isInitialized()) {
             note("Start the SDK first.")
             return
         }
         try {
             countly.action()
-            note(done)
+            note(countly.done())
         } catch (e: Exception) {
             note("Failed: $e")
         }

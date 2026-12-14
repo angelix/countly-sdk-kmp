@@ -63,9 +63,10 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
          * @param url the whole URL to probe
          * @param timeoutMs the most the whole request may take, connecting and reading included
          * @param cp the instance's processor, which reaches the server the way the instance's requests do
+         * @param route the route [url] was made for, which the probe is sent on
          * @param loadedByWebView whether a web view loads [url], which is then probed without the custom request headers
          */
-        suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ProbeOutcome
+        suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ProbeOutcome
     }
 
     private val batteryRunning = atomic(false)
@@ -234,8 +235,10 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
         result.pathCount = row.paths.size
 
         for ((i, path) in row.paths.withIndex()) {
-            val url = buildProbeUrl(serverUrl, path)
-            val outcome = transport.probe(url, perRequestTimeoutMs, cp, row.loadedByWebView)
+            //read once for the probe, whose URL is made for it and which is sent with its client
+            val route = cp.routeInForce()
+            val url = buildProbeUrl(route.urlToSendTo(serverUrl, baseInfoProvider.getServerURLOnion()), path, _cly.reportedTime.clockMs())
+            val outcome = transport.probe(url, perRequestTimeoutMs, cp, route, row.loadedByWebView)
             result.ms += outcome.ms
 
             val failure = grade(outcome, row.requiresSuccessStatus)
@@ -267,7 +270,7 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
     fun buildReport(rows: List<ResultRow>): String {
         val report = JSONObject()
         val results = JSONArray()
-        report.put("ts", UtilsTime.clock.now().toEpochMilliseconds())
+        report.put("ts", _cly.reportedTime.clockMs())
         val sdk = JSONObject()
         sdk.put("name", _cly.COUNTLY_SDK_NAME)
         sdk.put("version", _cly.COUNTLY_SDK_VERSION_STRING)
@@ -303,13 +306,13 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
         //matters, so the read stops here
         const val MAX_DRAIN_BYTES = 64 * 1024
 
-        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, loadedByWebView: Boolean): ProbeOutcome {
+        override suspend fun probe(url: String, timeoutMs: Int, cp: ConnectionProcessor, route: Route, loadedByWebView: Boolean): ProbeOutcome {
             val outcome = ProbeOutcome()
             val start = UtilsTime.getNanoTime()
             try {
                 //the connect and read timeouts each bound only their own phase, so this ends a request that runs past its total
                 withTimeout(timeoutMs.toLong()) {
-                    cp.probe(url, timeoutMs, withCustomHeaders = !loadedByWebView) { response ->
+                    cp.probe(url, timeoutMs, withCustomHeaders = !loadedByWebView, route) { response ->
                         outcome.status = response.status.value
                         drain(response)
                     }
@@ -403,12 +406,12 @@ internal class ModuleConnectionTest(cly: Countly, config: CountlyConfig) : Modul
             return "HTTP $status"
         }
 
-        /** Resolves a path against the configured URL (path prefix included) and appends the marker and cache buster. */
-        fun buildProbeUrl(serverUrl: String, path: String): String {
+        /** Resolves a path against the configured URL (path prefix included) and appends the marker and [nowMs] as the cache buster. */
+        fun buildProbeUrl(serverUrl: String, path: String, nowMs: Long): String {
             val base = serverUrl.trimEnd('/')
             val joined = if (path.startsWith("/")) base + path else "$base/$path"
             val separator = if (joined.contains("?")) "&" else "?"
-            return joined + separator + "ct=1&_=" + UtilsTime.clock.now().toEpochMilliseconds()
+            return joined + separator + "ct=1&_=" + nowMs
         }
 
         fun rowToJson(row: ResultRow): JSONObject {

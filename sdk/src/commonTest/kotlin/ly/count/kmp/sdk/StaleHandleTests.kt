@@ -13,6 +13,7 @@ import ly.count.kmp.sdk.internal.RemoteConfigValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class StaleHandleTests {
     private val widget = ModuleFeedback.CountlyFeedbackWidget("widget_id", ModuleFeedback.FeedbackWidgetType.survey, "a survey", emptyList())
@@ -267,8 +268,9 @@ class StaleHandleTests {
             requestQueue = it.requestQueue()
         }
 
-        assertIgnored(countly, 15) {
+        assertIgnored(countly, 17) {
             deviceId.changeWithoutMerge("other")
+            deviceId.changeWithoutMerge("other", 5L)
             deviceId.changeWithMerge("other")
             deviceId.setID("other")
             deviceId.enableTemporaryIdMode()
@@ -283,7 +285,10 @@ class StaleHandleTests {
             requestQueue.esWriteCachesToPersistence(null)
             requestQueue.changeServerUrl("https://other.count.ly")
             requestQueue.changeAppKey("other_app_key")
+            requestQueue.setProxy("socks5://127.0.0.1:9050")
+            assertNull(countly.requestQueue().getProxy())
             assertEquals(TestUtils.commonDeviceId, countly.deviceId().getID())
+            assertEquals(0L, countly.reportedTime.offsetMs)
         }
     }
 }

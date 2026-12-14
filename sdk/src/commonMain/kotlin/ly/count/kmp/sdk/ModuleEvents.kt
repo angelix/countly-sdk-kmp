@@ -105,7 +105,7 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
 
         //record the current event timestamps
         //if a past event is recorded, instant value will not be null
-        val eventInstant = instant ?: UtilsTime.getCurrentInstant()
+        val eventInstant = instant ?: _cly.reportedTime.getCurrentInstant()
 
         val eventId = when {
             eventIdOverride == null -> safeEventIDGenerator.GenerateValue() // if eventIdOverride not provided generate an event ID
@@ -235,7 +235,7 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
             return false
         }
         L.d("[ModuleEvents] Starting event: [$key]")
-        val instant = UtilsTime.getCurrentInstant()
+        val instant = _cly.reportedTime.getCurrentInstant()
         val timedEvent = Event(key, instant.timestampMs, instant.hour, instant.dow)
         timedEvent.monotonicStartMs = UtilsTime.monotonicTimeMs()
         timedEvents[key] = timedEvent
@@ -331,6 +331,19 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
         recordEventInternal(InternalEvents.pushActionEventKey, segmentation, 1, 0.0, 0.0, null, null)
     }
 
+    /**
+     * Cancels the timed events that are running and forgets the custom event recorded last, so that no event
+     * recorded after this reports time from before it or names an event before it.
+     */
+    internal fun cancelTimedEventsAndForgetThePreviousEvent() {
+        if (timedEvents.isNotEmpty()) {
+            L.w("[ModuleEvents] cancelTimedEventsAndForgetThePreviousEvent, cancelling the timed events that are running: [${timedEvents.size}]")
+            timedEvents.clear()
+        }
+        previousEventId = ""
+        previousEventName = ""
+    }
+
     override fun halt() {
         timedEvents.clear()
     }
@@ -339,7 +352,8 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
     public inner class Events internal constructor() {
         /**
          * Records the event [key] that happened at [timestamp], a unix timestamp in milliseconds. Use this to record
-         * events that you tracked and stored yourself.
+         * events that you tracked and stored yourself. The timestamp is a time of the device's clock: with a timestamp
+         * offset set, it is sent moved back by the offset, as the SDK's own times are.
          *
          * @param segmentation the segmentation to record with it, or null for none
          */
@@ -351,7 +365,8 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
 
         /**
          * Records the event [key] that happened at [timestamp], a unix timestamp in milliseconds. Use this to record
-         * events that you tracked and stored yourself.
+         * events that you tracked and stored yourself. The timestamp is a time of the device's clock: with a timestamp
+         * offset set, it is sent moved back by the offset, as the SDK's own times are.
          *
          * @param segmentation the segmentation to record with it, or null for none
          * @param count how many of these events have occurred
@@ -370,7 +385,10 @@ public class ModuleEvents internal constructor(cly: Countly, config: CountlyConf
                 if (eventTimestamp <= 0) {
                     L.w("[Events] recordPastEvent, provided timestamp has to be greater that zero. Replacing that timestamp with the current time")
                     healthTracker.recordLogCode("w750", "events")
-                    eventTimestamp = UtilsTime.currentTimestampMs()
+                    eventTimestamp = _cly.reportedTime.currentTimestampMs()
+                } else {
+                    //a time of the device's clock, which the instance reports as it reports its own readings
+                    eventTimestamp = _cly.reportedTime.shifted(eventTimestamp)
                 }
 
                 val instant = UtilsTime.Instant.get(eventTimestamp)

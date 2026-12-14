@@ -27,8 +27,11 @@ import kotlin.time.Clock
  * initialise it with [init], and reach each feature through its accessor, such as [consent] or [deviceId].
  */
 public class Countly internal constructor() {
+    /** The time this instance reports: the clock, moved back by the instance's timestamp offset. */
+    internal val reportedTime = ReportedTime()
+
     /** The instance's logger. */
-    public val L: ModuleLog = ModuleLog()
+    public val L: ModuleLog = ModuleLog().also { it.reportedTime = reportedTime }
 
     /** Guards the instance's state: init, teardown and every call the app makes through a feature's accessor. */
     internal val lock = SynchronizedObject()
@@ -276,6 +279,8 @@ public class Countly internal constructor() {
             config.serverURL = serverURL.dropLast(1) //removing trailing '/' from server url
         }
 
+        config.serverURLOnion = checkedServerURLOnion(config)
+
         if (config.appKey.isNullOrEmpty()) {
             throw IllegalArgumentException("valid appKey is required, but was provided either 'null' or empty String")
         }
@@ -325,6 +330,10 @@ public class Countly internal constructor() {
         }
 
         this.config = config
+
+        //before anything of this init reads the time it reports
+        reportedTime.offsetMs = 0L
+        reportedTime.takeOffset(config.timestampOffsetMs, L, "[Init]")
 
         resolveInternalLimits(config.sdkInternalLimits)
 
@@ -380,6 +389,7 @@ public class Countly internal constructor() {
             //push belongs to the default instance, so only its store reads and writes the push storage
             if (storageNamespace.isEmpty()) config.pushStorageOverride ?: createPushStorage(context!!) else null,
         ).also { config.countlyStore = it }
+        store.reportedTime = reportedTime
         countlyStore = store
 
         if (config.pcc != null) {
@@ -422,12 +432,12 @@ public class Countly internal constructor() {
 
         if (config.safeEventIDGenerator == null) {
             //if we didn't override this for a test
-            config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
+            config.safeEventIDGenerator = SafeIDGenerator { Utils.safeRandomVal(reportedTime.clockMs()) }
         }
 
         if (config.safeViewIDGenerator == null) {
             //if we didn't override this for a test
-            config.safeViewIDGenerator = SafeIDGenerator { Utils.safeRandomVal() }
+            config.safeViewIDGenerator = SafeIDGenerator { Utils.safeRandomVal(reportedTime.clockMs()) }
         }
 
         if (config.immediateRequestGenerator == null) {
@@ -590,6 +600,7 @@ public class Countly internal constructor() {
 
         //initialize networking queues
         queue.L = L
+        queue.reportedTime = reportedTime
         queue.healthTracker = healthTracker
         queue.configProvider = config.configProvider!!
         queue.consentProvider = consentProvider
@@ -654,6 +665,30 @@ public class Countly internal constructor() {
         limits.maxStackTraceLineLength = resolveLimit("maxStackTraceLineLength", limits.maxStackTraceLineLength, maxStackTraceLineLengthDefault)
     }
 
+    /**
+     * The onion URL of [config] as the instance uses it: null when none is set, and without a trailing '/'. Throws
+     * for one that is not an http or https URL, and for one that is not https while certificates or public keys are
+     * pinned: the pinned client sends over https only, so nothing could be sent to it.
+     */
+    private fun checkedServerURLOnion(config: CountlyConfig): String? {
+        val serverURLOnion = config.serverURLOnion
+        if (serverURLOnion.isNullOrBlank()) {
+            return null
+        }
+        if (!UtilsNetworking.isValidURL(serverURLOnion)) {
+            throw IllegalArgumentException("valid serverURLOnion is required when one is set")
+        }
+        val pinned = config.publicKeyPinningCertificates != null || config.certificatePinningCertificates != null
+        if (pinned && !serverURLOnion.trimStart().startsWith("https:", ignoreCase = true)) {
+            throw IllegalArgumentException("serverURLOnion must start with https once certificates or public keys are pinned")
+        }
+        if (serverURLOnion.endsWith('/')) {
+            L.v("[Init] Removing trailing '/' from provided onion server url")
+            return serverURLOnion.dropLast(1)
+        }
+        return serverURLOnion
+    }
+
     /** The limit named [name]: [provided] raised to 1 with a w121 when it is below, or [defaultValue] when unset. */
     private fun resolveLimit(name: String, provided: Int?, defaultValue: Int): Int {
         if (provided == null) {
@@ -671,25 +706,25 @@ public class Countly internal constructor() {
     }
 
     /**
-     * The request queue of this init, sending through its own HTTP client on its own scope. Both outlive the
-     * instance's teardown until the queue's running processor ends, so that it can send what the teardown queued.
+     * The request queue of this init, sending on its own routes on its own scope. Both outlive the instance's
+     * teardown until the queue's running processor ends, so that it can send what the teardown queued.
      */
     private fun createConnectionQueue(config: CountlyConfig, pins: CertificatePins?): ConnectionQueue {
         val queueScope = CoroutineScope(SupervisorJob(config.backgroundParentJob) + backgroundDispatcher)
         val settings = HttpClientSettings(config.requestTimeoutMillis(), pins)
         val engineOverride = config.httpEngineOverride
-        val engine = engineOverride ?: createPlatformHttpEngine(settings)
-        val httpClient = createHttpClient(engine, settings)
+        //an engine the config gave serves every route and belongs to the config
+        val routes = if (engineOverride != null) {
+            Routes(settings, { engineOverride }, closesEngines = false, config.proxy, L)
+        } else {
+            Routes(settings, ::createPlatformHttpEngine, closesEngines = true, config.proxy, L)
+        }
 
-        val queue = ConnectionQueue(queueScope, httpClient)
+        val queue = ConnectionQueue(queueScope, routes)
         connectionQueue = queue
         certificatePins = pins
         connectionQueueRelease = {
-            httpClient.close()
-            //an engine the config gave belongs to the config
-            if (engineOverride == null) {
-                engine.close()
-            }
+            routes.close()
             queueScope.cancel()
         }
         return queue

@@ -48,7 +48,9 @@ public class ConfigApm {
     }
 
     /**
-     * Override the app start timestamp in case you have a more precise way to measure it
+     * Override the app start timestamp in case you have a more precise way to measure it. The timestamp is a time
+     * of the device's clock: with a timestamp offset set, it is sent moved back by the offset, as the SDK's own
+     * times are.
      *
      * @param appStartTimestampOverride The timestamp to use as the app start timestamp
      * @return Returns the same config object for convenient linking

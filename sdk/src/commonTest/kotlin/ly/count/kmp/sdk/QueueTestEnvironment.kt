@@ -18,11 +18,13 @@ internal class QueueTestEnvironment(explicitStorageMode: Boolean = false) {
     /** Where the queues start their processors, as an SDK instance's scope; [close] cancels it. */
     val scope = CoroutineScope(SupervisorJob() + dispatcher)
     val server = TestServer(dispatcher)
-    val httpClient = createHttpClient(server.engine, HttpClientSettings(30_000))
 
     private val logLock = SynchronizedObject()
     private val lines = mutableListOf<Pair<ModuleLog.LogLevel, String>>()
     val log = ModuleLog().apply { SetListener { message, level -> synchronized(logLock) { lines += level to message } } }
+
+    /** The routes of the environment's queues, without a proxy, to [server]. */
+    val routes = routesTo(server.engine, log)
 
     val storage = InMemoryKeyValueStorage()
     val store = CountlyStore(storage, log, explicitStorageMode)
@@ -38,8 +40,8 @@ internal class QueueTestEnvironment(explicitStorageMode: Boolean = false) {
     val logLines: List<Pair<ModuleLog.LogLevel, String>>
         get() = synchronized(logLock) { lines.toList() }
 
-    /** A queue that starts its processors on [scope], with every provider of this environment. */
-    fun queue(): ConnectionQueue = ConnectionQueue(scope, httpClient).apply {
+    /** A queue that starts its processors on [scope] and sends on [routes], with every provider of this environment. */
+    fun queue(routes: Routes = this.routes): ConnectionQueue = ConnectionQueue(scope, routes).apply {
         L = log
         storageProvider = store
         baseInfoProvider = baseInfo
@@ -57,7 +59,7 @@ internal class QueueTestEnvironment(explicitStorageMode: Boolean = false) {
 
     fun close() {
         scope.cancel()
-        httpClient.close()
+        routes.close()
     }
 
     companion object {

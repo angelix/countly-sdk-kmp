@@ -75,7 +75,8 @@ private fun SetupSection(controller: SampleController, store: SettingsStore, pla
     var deviceId by remember { mutableStateOf(saved.deviceId) }
     var requireConsent by remember { mutableStateOf(saved.requireConsent) }
     var loggingEnabled by remember { mutableStateOf(saved.loggingEnabled) }
-    val settings = SampleSettings(serverUrl, appKey, deviceId, requireConsent, loggingEnabled)
+    var proxy by remember { mutableStateOf(saved.proxy) }
+    val settings = SampleSettings(serverUrl, appKey, deviceId, requireConsent, loggingEnabled, proxy)
     val problems = validate(settings)
 
     Section("Setup") {
@@ -84,6 +85,7 @@ private fun SetupSection(controller: SampleController, store: SettingsStore, pla
         Field("Device ID (blank: the SDK makes one)", deviceId) { deviceId = it }
         Toggle("Require consent", requireConsent) { requireConsent = it }
         Toggle("Log to the console", loggingEnabled) { loggingEnabled = it }
+        Field("Proxy (blank: none)", proxy) { proxy = it }
         platformControls()
         problems.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
         Actions {
@@ -96,6 +98,10 @@ private fun SetupSection(controller: SampleController, store: SettingsStore, pla
         }
         Actions {
             Button(onClick = controller::runEveryAction) { Text("Run every action") }
+            OutlinedButton(onClick = {
+                store.save(store.load().copy(proxy = proxy))
+                controller.setProxy(proxy)
+            }) { Text("Set proxy") }
         }
     }
 }

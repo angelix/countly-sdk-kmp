@@ -65,7 +65,7 @@ class PinningTlsTest {
         CertificatePins.parse(publicKeys.map(::base64).toTypedArray(), certificates.map(::base64).toTypedArray())!!
 
     /** An engine checking servers against [pins] and, as the system's trust, the tests' root. */
-    private fun pinnedEngine(pins: CertificatePins): HttpClientEngine = createOkHttpEngine(CertificateTrustManager(pins, systemTrustingTheRoot))
+    private fun pinnedEngine(pins: CertificatePins): HttpClientEngine = createOkHttpEngine(CertificateTrustManager(pins, systemTrustingTheRoot), null)
 
     /** The status of a request to the server through [engine]. */
     private fun statusThrough(engine: HttpClientEngine): Int = runBlocking {

@@ -158,13 +158,16 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setMetricOverride (Ljava/util/Map;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setProxy (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setPushIntentAddMetadata (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequiresConsent (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setSDKBehaviorSettings (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setServerURL (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setServerURLOnion (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setShouldIgnoreAppCrawlers (Z)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setTimestampOffset (J)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setTrackOrientationChanges (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUpdateSessionTimerDelay (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setUseSerialExecutor (Z)Lly/count/kmp/sdk/CountlyConfig;
@@ -385,6 +388,7 @@ public final class ly/count/kmp/sdk/ModuleDeviceId : ly/count/kmp/sdk/ModuleBase
 public final class ly/count/kmp/sdk/ModuleDeviceId$DeviceId {
 	public final fun changeWithMerge (Ljava/lang/String;)V
 	public final fun changeWithoutMerge (Ljava/lang/String;)V
+	public final fun changeWithoutMerge (Ljava/lang/String;J)V
 	public final fun enableTemporaryIdMode ()V
 	public final fun getID ()Ljava/lang/String;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
@@ -558,11 +562,13 @@ public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
 	public final fun esWriteCachesToPersistence (Lly/count/kmp/sdk/ExplicitStorageCallback;)V
 	public final synthetic fun esWriteCachesToPersistenceAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flushQueues ()V
+	public final fun getProxy ()Ljava/lang/String;
 	public final fun ifShouldIgnoreCrawlers ()Z
 	public final fun isDeviceAppCrawler ()Z
 	public final fun isHttpPostForced ()Z
 	public final fun overwriteAppKeys ()V
 	public final fun recordMetrics (Ljava/util/Map;)V
+	public final fun setProxy (Ljava/lang/String;)V
 }
 
 public final class ly/count/kmp/sdk/ModuleSessions : ly/count/kmp/sdk/ModuleBase {

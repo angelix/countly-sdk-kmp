@@ -147,9 +147,12 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
     /**
      * Changes the device ID to [deviceId] without merging the user's data on the server: the events recorded so far
      * are sent under the current ID and the consent of every feature is removed. [DeviceId.temporaryCountlyDeviceId]
-     * enters temporary ID mode.
+     * enters temporary ID mode. A [timestampOffsetMs] that is not null becomes the instance's timestamp offset once
+     * everything of the current ID is queued and before the next ID is set; a call that changes no ID leaves it.
+     * With one, the open views end under the current ID, the running timed events are cancelled and the previous
+     * event and view are forgotten, unless the call leaves temporary ID mode.
      */
-    internal fun changeDeviceIdWithoutMergeInternal(deviceId: String) {
+    internal fun changeDeviceIdWithoutMergeInternal(deviceId: String, timestampOffsetMs: Long? = null) {
         if (deviceId.isEmpty()) {
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMergeInternal, provided device ID can't be empty string")
             healthTracker.recordLogCode("w601")
@@ -173,6 +176,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             // because of the previous check, we know that the new type is a different one
             // we just call our method for exiting it
             // we don't end the session, we just update the device ID and connection queue
+            applyTimestampOffset(timestampOffsetMs)
             exitTemporaryIdMode(deviceId)
             return
         }
@@ -189,6 +193,20 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         val consentModule = _cly.moduleConsent
         val configurationModule = _cly.moduleConfiguration
         val remoteConfigModule = _cly.moduleRemoteConfig
+        val viewsModule = _cly.moduleViews
+        val eventsModule = _cly.moduleEvents
+
+        if (timestampOffsetMs != null) {
+            //with an offset the next ID starts apart from the current one: the views end under the ID they ran
+            //for, the timed events that run are cancelled, and no event of the next ID names an event or a view
+            //from before the change
+            if (viewsModule != null && eventsModule != null) {
+                viewsModule.endViewsAndForgetThem()
+                eventsModule.cancelTimedEventsAndForgetThePreviousEvent()
+            } else {
+                L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the views or the events module is gone, not keeping the next ID apart from the current one")
+            }
+        }
 
         //force flush events so that they are associated correctly
         if (requestQueueModule != null) {
@@ -229,6 +247,8 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
             L.w("[ModuleDeviceId] changeDeviceIdWithoutMerge, the consent module is gone, not removing consent")
         }
 
+        applyTimestampOffset(timestampOffsetMs)
+
         if (deviceId == ly.count.kmp.sdk.DeviceId.temporaryCountlyDeviceId) {
             // entering temp ID mode
             deviceIdInstance.enterTempIDMode()
@@ -239,6 +259,13 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
         publishDeviceIdState()
 
         _cly.notifyDeviceIdChange(true)
+    }
+
+    /** Makes [timestampOffsetMs] the instance's timestamp offset; null leaves the offset as it is, and so does a negative value. */
+    private fun applyTimestampOffset(timestampOffsetMs: Long?) {
+        if (timestampOffsetMs != null) {
+            _cly.reportedTime.takeOffset(timestampOffsetMs, L, "[ModuleDeviceId]")
+        }
     }
 
     /** Changes the device ID to [deviceId] and has the server merge the user's data under the current ID into it. */
@@ -347,6 +374,28 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
          * events recorded so far are sent under the current ID, and the consent of every feature is removed.
          */
         public fun changeWithoutMerge(deviceId: String?) {
+            requestChangeWithoutMerge(deviceId, null)
+        }
+
+        /**
+         * Changes the device ID without merging the user's data on the server, as [changeWithoutMerge] with the ID
+         * alone does, and makes [timestampOffsetMs] the instance's timestamp offset from the next ID on: what is sent
+         * under the current ID keeps the current offset. A call that changes no ID changes no offset.
+         *
+         * The next ID starts apart from the current one: the views that are open end under the current ID, the
+         * timed events that are running are cancelled, and the events of the next ID name no event or view from
+         * before the change. Leaving temporary ID mode is no such start, as the requests held in that mode get the
+         * ID.
+         *
+         * @param timestampOffsetMs milliseconds, zero or more, see [CountlyConfig.setTimestampOffset]. With a negative
+         * value the ID changes and the offset stays as it is
+         */
+        public fun changeWithoutMerge(deviceId: String?, timestampOffsetMs: Long) {
+            requestChangeWithoutMerge(deviceId, timestampOffsetMs)
+        }
+
+        /** The change without merge an app asks for; [timestampOffsetMs] is the offset of the next ID, or null to keep the current one. */
+        private fun requestChangeWithoutMerge(deviceId: String?, timestampOffsetMs: Long?) {
             synchronized(_cly.lock) {
                 L.d("[DeviceId] Calling 'changeDeviceIdWithoutMerge'")
                 if (!isLiveHandle("[DeviceId] changeWithoutMerge")) {
@@ -359,7 +408,7 @@ public class ModuleDeviceId internal constructor(cly: Countly, config: CountlyCo
                     return
                 }
 
-                changeDeviceIdWithoutMergeInternal(deviceId)
+                changeDeviceIdWithoutMergeInternal(deviceId, timestampOffsetMs)
             }
         }
 

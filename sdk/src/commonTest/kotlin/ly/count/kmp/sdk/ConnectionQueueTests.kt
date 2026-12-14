@@ -53,7 +53,7 @@ class ConnectionQueueTests {
     /** A queue that is not set up refuses requests, and says what it is missing. */
     @Test
     fun checkInternalState_refusesAQueueThatIsNotSetUp() = runTest(env.dispatcher) {
-        val queue = ConnectionQueue(env.scope, env.httpClient).apply { L = env.log }
+        val queue = ConnectionQueue(env.scope, env.routes).apply { L = env.log }
 
         assertFalse(queue.checkInternalState())
         queue.baseInfoProvider = FixedBaseInfoProvider("", SERVER_URL)
@@ -84,7 +84,7 @@ class ConnectionQueueTests {
     /** With certificate or public key pins the server URL has to start with "https", as changing the server URL asks. */
     @Test
     fun checkInternalState_pinsNeedAnHttpsServer() = runTest(env.dispatcher) {
-        val queue = ConnectionQueue(env.scope, env.httpClient).apply {
+        val queue = ConnectionQueue(env.scope, env.routes).apply {
             L = env.log
             storageProvider = env.store
             baseInfoProvider = FixedBaseInfoProvider(APP_KEY, "http://server.count.ly")
@@ -584,6 +584,24 @@ class ConnectionQueueTests {
         assertEquals("[\"b\"]", exclude["omit_keys"])
         assertFalse("keys" in exclude || "oi" in exclude, exclude.toString())
         assertFalse("metrics" in noSessionConsent || "keys" in noSessionConsent || "omit_keys" in noSessionConsent, noSessionConsent.toString())
+    }
+
+    /** The device metrics go with a remote config request under the consent for sessions or the one for metrics. */
+    @Test
+    fun remoteConfigRequest_metricsFollowSessionsOrMetricsConsent() = runTest(env.dispatcher) {
+        val queue = env.queue()
+        env.consent.allGiven = false
+
+        val withNeither = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+        env.consent.given += "metrics"
+        val withMetrics = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+        env.consent.given.clear()
+        env.consent.given += "sessions"
+        val withSessions = TestUtils.requestParams(queue.prepareRemoteConfigRequest(null, null, "m", false))
+
+        assertFalse("metrics" in withNeither, withNeither.toString())
+        assertEquals("m", withMetrics["metrics"])
+        assertEquals("m", withSessions["metrics"])
     }
 
     @Test

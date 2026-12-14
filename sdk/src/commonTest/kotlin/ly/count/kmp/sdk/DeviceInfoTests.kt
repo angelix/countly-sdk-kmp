@@ -281,6 +281,18 @@ class DeviceInfoTests {
         )
     }
 
+    /** An empty carrier from the app's provider leaves the carrier out, whatever the platform's provider reads. */
+    @Test
+    fun getMetrics_appProviderWithAnEmptyCarrierLeavesItOut() {
+        val withoutCarrier = object : MetricProvider {
+            override fun getCarrier() = ""
+        }
+        val metrics = decodedJson(DeviceInfo(withoutCarrier, TestMetricProvider()).getMetrics(null, ModuleLog()))
+
+        assertTrue("_carrier" !in metrics, metrics.toString())
+        assertEquals("A", metrics["_os"])
+    }
+
     @Test
     fun metricProviderOverride_metricsJson() {
         val partial = object : MetricProvider {

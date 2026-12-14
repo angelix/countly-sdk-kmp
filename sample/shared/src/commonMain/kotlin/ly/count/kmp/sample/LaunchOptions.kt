@@ -1,4 +1,4 @@
-// What a launch of the sample can carry: the server and app key to use, whether to start the SDK and run
+// What a launch of the sample can carry: the server, app key and proxy to use, whether to start the SDK and run
 // every action at once, whether to end with a native crash, and whether to show the tour of screens that the iOS
 // app has for automatic view tracking. The desktop and iOS apps read them from their process arguments, the
 // Android app from its launch intent; scripts use them to try each platform without touching the screen.
@@ -11,11 +11,12 @@ data class LaunchOptions(
     val autorun: Boolean,
     val nativeCrash: Boolean,
     val viewTour: Boolean = false,
+    val proxy: String? = null,
 )
 
 /**
- * Reads `--server <url>`, `--app-key <key>`, `--autorun`, `--native-crash` and `--view-tour` from [arguments],
- * ignoring everything else.
+ * Reads `--server <url>`, `--app-key <key>`, `--proxy <text>`, `--autorun`, `--native-crash` and `--view-tour`
+ * from [arguments], ignoring everything else. An empty proxy text is read as it is: it means no proxy.
  */
 fun parseLaunchOptions(arguments: List<String>): LaunchOptions {
     fun valueAfter(option: String): String? = arguments.indexOf(option)
@@ -28,5 +29,6 @@ fun parseLaunchOptions(arguments: List<String>): LaunchOptions {
         autorun = "--autorun" in arguments,
         nativeCrash = "--native-crash" in arguments,
         viewTour = "--view-tour" in arguments,
+        proxy = valueAfter("--proxy"),
     )
 }

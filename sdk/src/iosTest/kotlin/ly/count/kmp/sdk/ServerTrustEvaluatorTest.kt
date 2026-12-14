@@ -205,7 +205,7 @@ class ServerTrustEvaluatorTest {
         config.configure()
         val countly = Countly().init(config)
 
-        val answers = challengeHandlerOf(countly.connectionQueue!!.httpClient.engine) != null
+        val answers = challengeHandlerOf(countly.connectionQueue!!.routes.current.client!!.engine) != null
         countly.halt()
         return answers
     }

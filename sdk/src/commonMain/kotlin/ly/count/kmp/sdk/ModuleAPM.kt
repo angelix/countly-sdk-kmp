@@ -367,7 +367,8 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
             return
         }
 
-        L.d("[ModuleAPM] Calling 'recordAppStart' [$appLoadedTimestamp] [$appStartTimestamp]")
+        //a line can be gathered for the server, so it names the times as the instance reports them
+        L.d("[ModuleAPM] Calling 'recordAppStart' [${_cly.reportedTime.shifted(appLoadedTimestamp)}] [${_cly.reportedTime.shifted(appStartTimestamp)}]")
 
         val durationMs = appLoadedTimestamp - appStartTimestamp
 
@@ -630,7 +631,8 @@ public class ModuleAPM internal constructor(cly: Countly, config: CountlyConfig)
         }
 
         /**
-         * Record a network request that has ended
+         * Record a network request that has ended. The two timestamps are times of the device's clock: with a
+         * timestamp offset set, they are sent moved back by the offset, as the SDK's own times are.
          *
          * @param networkTraceKey key that identifies the network trace
          * @param responseCode returned response code

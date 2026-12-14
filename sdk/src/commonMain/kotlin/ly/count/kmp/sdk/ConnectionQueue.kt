@@ -4,7 +4,6 @@
 // requests, and runs the actions that wait for the queue to be sent.
 package ly.count.kmp.sdk
 
-import io.ktor.client.HttpClient
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -18,11 +17,14 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
- * The request queue of one SDK instance. Its processors run on [scope] and send with [httpClient]. The
- * instance sets every provider before it queues a request.
+ * The request queue of one SDK instance. Its processors run on [scope] and send on the route in force in [routes].
+ * The instance sets every provider before it queues a request.
  */
-internal class ConnectionQueue(private val scope: CoroutineScope, internal val httpClient: HttpClient) : RequestQueueProvider {
+internal class ConnectionQueue(private val scope: CoroutineScope, internal val routes: Routes) : RequestQueueProvider {
     internal var L: ModuleLog = ModuleLog()
+
+    /** The time of the instance the queue belongs to, which stamps every request; the clock's until the instance sets its own. */
+    internal var reportedTime: ReportedTime = ReportedTime()
     internal lateinit var storageProvider: StorageProvider
     internal lateinit var baseInfoProvider: BaseInfoProvider
     internal lateinit var configProvider: ConfigurationProvider
@@ -525,6 +527,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         }
     }
 
+    /** The start and end of a trace, readings of the clock, as the fields the instance reports them in. */
+    private fun traceTimes(startMs: Long, endMs: Long): String =
+        "\"stz\": " + reportedTime.shifted(startMs) + ", \"etz\": " + reportedTime.shifted(endMs)
+
     override fun sendAPMCustomTrace(key: String, durationMs: Long, startMs: Long, endMs: Long, customMetrics: String) {
         if (!checkInternalState()) {
             return
@@ -541,7 +547,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &apm={"type":"device","name":"forLoopProfiling_1","apm_metrics":{"duration": 10, "memory": 200}, "stz": 1584698900, "etz": 1584699900}
         // &timestamp=1584698900&count=1
 
-        val apmData = "{\"type\":\"device\",\"name\":" + jsonString(key) + ", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":" + jsonString(key) + ", \"apm_metrics\":{\"duration\": " + durationMs + customMetrics + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -576,7 +582,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         // &timestamp=1584698900&count=1
 
         val apmMetrics = "{\"response_time\": " + responseTimeMs + ", \"response_payload_size\":" + responsePayloadSize + ", \"response_code\":" + responseCode + ", \"request_payload_size\":" + requestPayloadSize + "}"
-        val apmData = "{\"type\":\"network\",\"name\":" + jsonString(networkTraceKey) + ", \"apm_metrics\":" + apmMetrics + ", \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"network\",\"name\":" + jsonString(networkTraceKey) + ", \"apm_metrics\":" + apmMetrics + ", " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -600,7 +606,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         //https://abc.count.ly/i?app_key=xyz&device_id=pts911&apm={"type":"device","name":"app_start","apm_metrics":{"duration": 15000}, "stz": 1584698900, "etz": 1584699900}
         // &timestamp=1584698900&count=1
 
-        val apmData = "{\"type\":\"device\",\"name\":\"app_start\", \"apm_metrics\":{\"duration\": " + durationMs + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":\"app_start\", \"apm_metrics\":{\"duration\": " + durationMs + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -624,7 +630,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
         val eventName = if (recordForegroundTime) "app_in_foreground" else "app_in_background"
 
-        val apmData = "{\"type\":\"device\",\"name\":\"" + eventName + "\", \"apm_metrics\":{\"duration\": " + durationMs + "}, \"stz\": " + startMs + ", \"etz\": " + endMs + "}"
+        val apmData = "{\"type\":\"device\",\"name\":\"" + eventName + "\", \"apm_metrics\":{\"duration\": " + durationMs + "}, " + traceTimes(startMs, endMs) + "}"
 
         val data = prepareCommonRequestData() +
             "&count=1" +
@@ -639,7 +645,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     /** The parameters every request carries, for [deviceId]. */
     internal fun prepareCommonRequestData(deviceId: String): String {
-        val instant = UtilsTime.getCurrentInstant()
+        val instant = reportedTime.getCurrentInstant()
 
         return prepareCommonRequestDataShort(instant, deviceId) +
             "&hour=" + instant.hour +
@@ -648,7 +654,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
     }
 
     /** The parameters every request carries, without the hour, day of week and time zone. */
-    internal fun prepareCommonRequestDataShort(): String = prepareCommonRequestDataShort(UtilsTime.getCurrentInstant(), deviceIdProvider.getDeviceId())
+    internal fun prepareCommonRequestDataShort(): String = prepareCommonRequestDataShort(reportedTime.getCurrentInstant(), deviceIdProvider.getDeviceId())
 
     private fun prepareCommonRequestDataShort(instant: UtilsTime.Instant, deviceId: String): String =
         "app_key=" + UtilsNetworking.urlEncodeString(baseInfoProvider.getAppKey()) +
@@ -697,7 +703,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
 
     override fun prepareRemoteConfigRequest(keysInclude: String?, keysExclude: String?, preparedMetrics: String, autoEnroll: Boolean): String {
         var data = prepareCommonRequestData() + "&method=rc"
-        if (consentProvider.getConsent(Countly.CountlyFeatureNames.sessions)) {
+        if (consentProvider.getConsent(Countly.CountlyFeatureNames.sessions) || consentProvider.getConsent(Countly.CountlyFeatureNames.metrics)) {
             //add session data if consent given
             data += "&metrics=$preparedMetrics"
         }
@@ -818,6 +824,10 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
                 L.i("[ConnectionQueue] tick, currently backed off, skipping tick")
                 return
             }
+            if (!proxyCanBeUsed()) {
+                L.i("[ConnectionQueue] tick, the proxy cannot be used, skipping tick")
+                return
+            }
 
             val rqEmpty = isRequestQueueEmpty() // this is a heavy operation, do it only once. Why heavy? reading storage
             val ongoingProcessor = processorJob
@@ -869,7 +879,7 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
             deviceIdProvider,
             configProvider,
             requestInfoProvider,
-            httpClient,
+            routes,
             requestHeaderCustomValues,
             L,
             healthTracker,
@@ -879,8 +889,23 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val h
         processor.pcc = pcc
         processor.stopRequested = { processorStop.isSet }
         processor.baseInfoProvider = baseInfoProvider
+        processor.reportedTime = reportedTime
         return processor
     }
+
+    /**
+     * Sends every request from now on through the proxy [proxyText] names, or through none when it is null or blank,
+     * and starts sending what is stored. While the text cannot be read as a proxy, nothing is sent.
+     */
+    override fun setProxy(proxyText: String?) {
+        if (routes.setProxy(proxyText)) {
+            tick()
+        }
+    }
+
+    override fun getProxy(): String? = routes.current.proxyText
+
+    override fun proxyCanBeUsed(): Boolean = routes.current.client != null
 
     /** Skips ticks for the backoff duration after a slow answer, then ticks again. */
     private fun startBackoff() {

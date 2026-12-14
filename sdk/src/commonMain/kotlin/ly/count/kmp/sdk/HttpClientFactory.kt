@@ -10,8 +10,11 @@ import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.http.URLProtocol
 
-/** How the SDK's HTTP client is set up: its timeouts, and the [pins] its engine checks servers against, if any. */
-internal class HttpClientSettings(val requestTimeoutMillis: Int, val pins: CertificatePins? = null)
+/**
+ * How the SDK's HTTP client is set up: its timeouts, the [pins] its engine checks servers against, if any, and the
+ * [proxy] its engine sends every request through, if any.
+ */
+internal class HttpClientSettings(val requestTimeoutMillis: Int, val pins: CertificatePins? = null, val proxy: ProxyAddress? = null)
 
 /**
  * The engine of the platform's HTTP stack, set up from [settings]. With pins, it sends only to a server the system
