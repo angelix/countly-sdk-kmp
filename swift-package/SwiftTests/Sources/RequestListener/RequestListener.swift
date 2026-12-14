@@ -29,7 +29,12 @@ public final class RequestListener: @unchecked Sendable {
             default: break
             }
         }
-        listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
+        listener.newConnectionHandler = { [weak self] connection in
+            // A connection handed over once the listener is released is cut off as the open ones were: left alone, it
+            // would stay open with nobody to answer it.
+            guard let self else { return connection.cancel() }
+            self.serve(connection)
+        }
         listener.start(queue: queue)
         _ = started.wait(timeout: .now() + 5)
         guard listener.port != nil else { throw NWError.posix(.EADDRNOTAVAIL) }
