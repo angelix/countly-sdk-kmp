@@ -171,7 +171,8 @@ internal class AndroidMetricProvider(private val context: Context, private val L
         var totalBytes = 0L
         var usedBytes = 0L
         val sm = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager?
-        if (sm != null) {
+        // StorageStatsManager is there from Android 8.0 on
+        if (sm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 for (sv in sm.storageVolumes) {
                     if (sv.isPrimary) {
@@ -201,8 +202,13 @@ internal class AndroidMetricProvider(private val context: Context, private val L
     /** Returns the battery level in percent from the last battery broadcast, or null when there is none. */
     override fun getBatteryLevel(): String? {
         try {
+            val batteryChanged = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
             val batteryIntent: Intent? =
-                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, null, Context.RECEIVER_NOT_EXPORTED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.registerReceiver(null, batteryChanged, null, null, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(null, batteryChanged)
+                }
             if (batteryIntent != null) {
                 val level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                 val scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
