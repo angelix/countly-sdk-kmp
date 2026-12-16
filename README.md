@@ -334,12 +334,12 @@ The SDK is built with Kotlin 2.5.0; apps use Kotlin 2.5.0 or later.
 | Proxy, onion server URL and timestamp offset | Yes | Yes | Yes |
 | Multiple SDK instances | Yes | Yes | Yes |
 | Push notifications | Yes, through FCM or HMS | Yes, through APNs | Not applicable |
-| Feedback widget and star-rating presentation | Not yet | Not yet | Not yet |
-| Content and journeys | Not yet | Not yet | Not yet |
+| Feedback widget and star-rating presentation | No | No | No |
+| Content and journeys | No | No | No |
 | Native (NDK, signal) crashes | Yes, with Countly's `sdk-native` | Yes: the signals that end the app | Not applicable |
 
 [Differences from the Android SDK](docs/differences-from-android-sdk.md) lists what each platform does differently and
-everything that is not supported yet.
+everything that is not supported.
 
 Push notifications were tried on an emulator and a simulator, not yet with a message sent through Firebase, Huawei's
 push kit or Apple's push service. The guides for [Android](docs/push-notifications-android.md#not-verified-on-a-device)

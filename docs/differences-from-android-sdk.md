@@ -2,7 +2,7 @@
 
 The SDK follows the official Countly Android SDK 26.8.1: the same API, the same behavior and the same requests to the
 server. This page lists where it differs: what Kotlin and the other platforms change, what each platform does
-differently, and what is not supported yet. [Upstream sources](../UPSTREAM.md) maps the Android SDK's files to this
+differently, and what is not supported. [Upstream sources](../UPSTREAM.md) maps the Android SDK's files to this
 SDK's.
 
 ## Types
@@ -310,10 +310,10 @@ the Android SDK.
 The guides for [Android](getting-started-android.md), [iOS](getting-started-ios.md) and the [JVM](getting-started-jvm.md)
 describe each platform.
 
-## Not supported yet
+## Not supported
 
-These parts of the Android SDK are left for later releases. Their API is not in the SDK, so code using them does not
-compile.
+These parts of the Android SDK show screens of their own, and this SDK leaves them out. Their API is not in the SDK, so
+code using them does not compile.
 
 - **Feedback widget and rating presentation**: `presentFeedbackWidget`, `presentNPS`, `presentSurvey`,
   `presentRating`, `presentRatingWidgetWithID`, `ModuleFeedback.FeedbackCallback` and `FeedbackRatingCallback`. Listing the widgets, reading a widget's

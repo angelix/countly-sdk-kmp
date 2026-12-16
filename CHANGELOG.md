@@ -40,5 +40,5 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
   the consent for `metrics` as well as under the one for `sessions`. [Privacy options](docs/privacy.md) describes
   them.
 
-Not supported yet: widget and star-rating presentation, and content and journeys.
+Not supported: widget and star-rating presentation, and content and journeys.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).
