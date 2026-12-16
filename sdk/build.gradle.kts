@@ -64,10 +64,6 @@ kotlin {
         namespace = "ly.count.kmp.sdk"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
-        // The SDK reads time zones through kotlinx-datetime, which needs java.time, and Android has that from 8.0
-        // on. Built with core library desugaring, the SDK asks it of its apps: one that has not turned it on fails
-        // to build, where it would end on Android 7 otherwise.
-        enableCoreLibraryDesugaring = true
 
         // Common tests also run as Android host tests, where android.jar methods such as
         // android.util.Log are stubs; returning default values lets them run without a device.
@@ -136,7 +132,6 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             implementation(libs.multiplatform.settings)
             implementation(libs.okio)
-            implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.core)
         }
         androidMain.dependencies {
@@ -148,6 +143,9 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // Time zones on iOS. Android and the JVM read theirs from java.util: kotlinx-datetime is built on
+            // java.time there, which Android has from 8.0 on.
+            implementation(libs.kotlinx.datetime)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -170,11 +168,6 @@ kotlin {
             implementation(libs.okhttp.tls)
         }
     }
-}
-
-dependencies {
-    // The library that core library desugaring takes java.time from. An app has to use this version or a later one.
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
 
 tasks.named<Test>("jvmTest") {

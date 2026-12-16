@@ -38,10 +38,8 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   [moving from an official Countly SDK](moving-from-the-official-sdk.md). Without the option an app moving from the
   official SDK starts with a new device ID, unless it sets one, and without the requests the official SDK had not
   sent.
-- **Android 7.0 (API 24)** is the oldest Android version, where the Android SDK runs from API 21, and an app turns on
-  core library desugaring, which the Android SDK does not ask for: the SDK reads time zones through kotlinx-datetime,
-  which needs `java.time`, and Android has that from 8.0 on. The
-  [Android guide](getting-started-android.md#core-library-desugaring) shows the lines.
+- **Android 7.0 (API 24)** is the oldest Android version, where the Android SDK runs from API 21. As the Android SDK,
+  it asks no core library desugaring of an app.
 - **Sockets.** Android's `TrafficStats` socket tagging is not done, as the OkHttp engine opens its sockets on threads
   of its own. An app using StrictMode's `detectUntaggedSockets()` sees the SDK's sockets reported.
 - **The app's callbacks.** The remote config and feedback callbacks run on the main thread on Android and iOS; the
