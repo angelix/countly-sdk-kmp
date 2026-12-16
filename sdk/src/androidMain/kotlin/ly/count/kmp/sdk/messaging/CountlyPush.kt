@@ -370,7 +370,8 @@ public object CountlyPush {
 
     /**
      * Standard Countly logic for displaying a [Notification] based on the [Message]. The notification is posted in
-     * the channel [CHANNEL_ID], which the app creates; its sound is the channel's. A large icon and a picture of the
+     * the channel [CHANNEL_ID], which the app creates; its sound is the channel's. Android before 8.0 has no
+     * channels: there the notification has the sound that its message names. A large icon and a picture of the
      * message are downloaded first, for as long as their time budget allows.
      *
      * @param context context to run in
@@ -509,6 +510,13 @@ public object CountlyPush {
 
         msg.badge()?.let { builder.setNumber(it) }
         notificationAccentColor?.let { builder.setColor(it) }
+        // Before Android 8.0 no channel gives the notification its sound
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            msg.sound()?.let { sound ->
+                @Suppress("DEPRECATION")
+                if (sound == "default") builder.setDefaults(Notification.DEFAULT_SOUND) else builder.setSound(Uri.parse(sound))
+            }
+        }
 
         for (button in msg.buttons()) {
             val icon = if (button.icon() == 0) null else Icon.createWithResource(context, button.icon())
