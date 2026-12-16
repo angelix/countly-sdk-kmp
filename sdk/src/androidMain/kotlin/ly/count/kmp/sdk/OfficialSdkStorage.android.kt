@@ -67,10 +67,9 @@ private class CountlyAndroidSdkStorage(private val preferences: SharedPreference
         return OfficialSdkData(deviceId, deviceIdType, requests, events())
     }
 
-    override fun markMigrated() {
+    override fun markMigrated(): Boolean =
         //one commit, so the file never holds the queues with the mark or neither
         preferences.edit().remove(KEY_REQUESTS).remove(KEY_EVENTS).putBoolean(OFFICIAL_SDK_MIGRATED_KEY, true).commit()
-    }
 
     /**
      * The type of a stored device ID whose stored type is [storedType]. A type this SDK does not have, as the

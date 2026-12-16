@@ -197,7 +197,7 @@ class KeyValueStorageJvmTest : KeyValueStorageContractTest() {
         assertTrue(readOnly.setWritable(false))
         val storage = open(readOnly)
         storage.putString("k", "v")
-        storage.flush()
+        assertFalse(storage.flush(), "a flush that could not write says so")
         assertEquals("v", storage.getString("k"))
         assertTrue(errorLines().any { it.contains(readOnly.path) }, "error lines: ${errorLines()}")
         assertTrue(log.pendingLogCodes().containsKey("e501"), "codes: ${log.pendingLogCodes()}")

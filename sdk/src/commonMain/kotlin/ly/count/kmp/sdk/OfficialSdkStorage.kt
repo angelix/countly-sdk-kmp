@@ -28,9 +28,10 @@ internal interface OfficialSdkStorage {
 
     /**
      * Removes the queues and notes in the storage that it was migrated, so that nothing sends the queues a second
-     * time and no later [read] gives the storage's data again. The device ID stays, for the official SDK.
+     * time and no later [read] gives the storage's data again. The device ID stays, for the official SDK. False
+     * when the note could not be written, so that a later process finds the storage as it was.
      */
-    fun markMigrated()
+    fun markMigrated(): Boolean
 }
 
 /** The storage of the platform's official Countly SDK in this app, null where there is none to read. */

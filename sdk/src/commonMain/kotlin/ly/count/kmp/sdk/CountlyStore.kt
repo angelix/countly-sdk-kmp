@@ -259,10 +259,13 @@ internal class CountlyStore(
         }
     }
 
-    /** Writes the explicit storage cache, then returns once storage holds every change made so far. */
-    fun flush() {
+    /**
+     * Writes the explicit storage cache, then returns once storage holds every change made so far. False when a
+     * write failed.
+     */
+    fun flush(): Boolean {
         esWriteCacheToStorage(null)
-        storage.flush()
+        return storage.flush()
     }
 
     override fun setServerConfig(config: String) {

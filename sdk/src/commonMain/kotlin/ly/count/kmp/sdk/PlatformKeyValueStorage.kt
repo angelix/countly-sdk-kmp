@@ -6,11 +6,11 @@ import com.russhwolf.settings.Settings
 
 /**
  * Stores values in [settings]. [writeToStorage] returns once the changes made so far are written
- * where they outlive the process; it is how [flush] reaches the platform store.
+ * where they outlive the process, with whether they were; it is how [flush] reaches the platform store.
  */
 internal class PlatformKeyValueStorage(
     private val settings: Settings,
-    private val writeToStorage: () -> Unit,
+    private val writeToStorage: () -> Boolean,
 ) : KeyValueStorage {
     override fun getString(key: String): String? = settings.getStringOrNull(key)
 
@@ -28,7 +28,5 @@ internal class PlatformKeyValueStorage(
         settings.clear()
     }
 
-    override fun flush() {
-        writeToStorage()
-    }
+    override fun flush(): Boolean = writeToStorage()
 }

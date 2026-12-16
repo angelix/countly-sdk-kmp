@@ -66,14 +66,14 @@ internal class CountlyIosSdkStorage(
         return OfficialSdkData(deviceId, deviceIdType, requests, emptyList())
     }
 
-    override fun markMigrated() {
+    override fun markMigrated(): Boolean {
         //the file before the mark: an official SDK that found the file next to the mark would send its requests too
         val fileManager = NSFileManager.defaultManager
         if (fileManager.fileExistsAtPath(requestQueuePath) && !fileManager.removeItemAtPath(requestQueuePath, null)) {
             L.w("[OfficialSdkStorage] The official SDK's request queue file could not be removed")
         }
         defaults.setBool(true, forKey = OFFICIAL_SDK_MIGRATED_KEY)
-        defaults.synchronize()
+        return defaults.synchronize()
     }
 
     /**

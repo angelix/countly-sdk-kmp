@@ -266,6 +266,61 @@ class MigrationFromOfficialSdkTests {
         assertTrue(official.migrated)
     }
 
+    /**
+     * What was taken is in the store, where this run sends it, and the official storage keeps its data: a process
+     * that ended now would otherwise leave neither storage with the device ID and the requests.
+     */
+    @Test
+    fun migrationWhoseOwnStorageFailsToBeWritten_leavesTheOfficialStorageAsItIs_andSaysSo() {
+        var storageCanBeWritten = false
+        val storageThatFailsToWrite = object : KeyValueStorage by storage {
+            override fun flush(): Boolean = storageCanBeWritten && storage.flush()
+        }
+        val store = CountlyStore(storageThatFailsToWrite, L)
+        val official = officialStorage()
+
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertEquals("official-id", store.getDeviceID())
+        assertEquals(officialRequests, store.getRequests().toList())
+        assertFalse(official.migrated)
+        assertEquals(officialRequests, official.requests)
+        assertEquals(
+            listOf("[MigrationFromOfficialSdk] What was taken could not be written to storage, the official SDK's data is left for the next init"),
+            log.messages(ModuleLog.LogLevel.Warning),
+        )
+
+        storageCanBeWritten = true
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertEquals(officialRequests, store.getRequests().toList())
+        assertTrue(official.migrated)
+    }
+
+    /** As with a mark that fails with an exception: the store keeps what it took, and the next run takes nothing twice. */
+    @Test
+    fun migrationWhoseOfficialStorageCanNotWriteItsMark_keepsWhatItTook_andSaysSo() {
+        val store = CountlyStore(storage, L)
+        val official = officialStorage()
+        official.markCanBeWritten = false
+
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertEquals(officialRequests, store.getRequests().toList())
+        assertFalse(official.migrated)
+        assertEquals(
+            listOf("[MigrationFromOfficialSdk] The official SDK's storage could not be marked as migrated, the next init tries again"),
+            log.messages(ModuleLog.LogLevel.Warning),
+        )
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Info).filter { it.startsWith("[MigrationFromOfficialSdk] Took") })
+
+        official.markCanBeWritten = true
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertEquals(officialRequests, store.getRequests().toList())
+        assertTrue(official.migrated)
+    }
+
     /** An official SDK that stored nothing leaves the store as it is, and its storage is marked all the same. */
     @Test
     fun migrationOfAnOfficialSdkThatStoredNothing_changesNothing() {

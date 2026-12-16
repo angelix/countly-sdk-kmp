@@ -17,6 +17,9 @@ internal class InMemoryOfficialSdkStorage(
     /** Runs when the migration marks the storage as migrated, before the storage removes its queues. */
     var beforeMarkedMigrated: () -> Unit = {}
 
+    /** Whether the storage can be marked as migrated; false stands for a storage whose write fails. */
+    var markCanBeWritten = true
+
     /** Whether the migration marked the storage as migrated. */
     var migrated = false
         private set
@@ -39,10 +42,14 @@ internal class InMemoryOfficialSdkStorage(
         return OfficialSdkData(deviceId, deviceIdType, requests, events)
     }
 
-    override fun markMigrated() {
+    override fun markMigrated(): Boolean {
         beforeMarkedMigrated()
+        if (!markCanBeWritten) {
+            return false
+        }
         requests = emptyList()
         events = emptyList()
         migrated = true
+        return true
     }
 }

@@ -90,8 +90,8 @@ abstract class KeyValueStorageContractTest {
     fun flushKeepsValues() {
         val storage = create("ns")
         storage.putString("k", "v")
-        storage.flush()
-        storage.flush()
+        assertTrue(storage.flush(), "a flush that wrote says so")
+        assertTrue(storage.flush(), "and so does one with nothing left to write")
         assertEquals("v", storage.getString("k"))
     }
 }

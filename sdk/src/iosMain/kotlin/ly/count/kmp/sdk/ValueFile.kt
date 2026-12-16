@@ -107,17 +107,18 @@ internal class ValueFile(
 
     /**
      * Writes the value to the file, or removes the file when there is none, unless the file holds every change, or
-     * holds a value that was not read yet: a write does not read the file, [get] does.
+     * holds a value that was not read yet: a write does not read the file, [get] does. True when the file holds
+     * every change.
      */
-    fun write() {
+    fun write(): Boolean {
         synchronized(writeLock) {
             // Read before the value: the file then holds at least this many changes.
             val count = changeCount.value
-            if (count == writtenChangeCount) return
+            if (count == writtenChangeCount) return true
             val (current, notReadYet) = synchronized(valueLock) { value to fileNotReadYet }
             if (notReadYet) {
                 L.d("[ValueFile] The storage file [$path] was not read yet, its value is kept and nothing is written")
-                return
+                return false
             }
             val fileManager = NSFileManager.defaultManager
             val written = if (current == null) {
@@ -132,6 +133,7 @@ internal class ValueFile(
                 L.e("[ValueFile] Could not write the storage file [$path]")
                 L.trackLogCode("e501")
             }
+            return written
         }
     }
 
