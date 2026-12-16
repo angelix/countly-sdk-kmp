@@ -1,6 +1,6 @@
 // Checks on the simulator what the migration reads of the Countly iOS SDK's storage: the queued requests of its
 // file, archived here as that SDK archives them, and the device ID of the standard user defaults, with its type. A
-// file the app may not read yet is left for a later init, and a damaged one gives no requests. Marking the storage
+// file the app can not read is left for a later init, and a damaged one gives no requests. Marking the storage
 // removes the file, keeps the device ID and ends later reads. An init with the config's option takes the data over
 // from the place the iOS SDK keeps it, also not a second time after a halt, and one without leaves it alone.
 package ly.count.kmp.sdk
@@ -23,6 +23,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dictionaryWithObject
+import platform.Foundation.dictionaryWithObjects
 import platform.Foundation.writeToFile
 import platform.posix.S_IRUSR
 import platform.posix.S_IWUSR
@@ -69,11 +70,22 @@ class OfficialSdkStorageIosTest {
 
     private fun officialStorage(): CountlyIosSdkStorage = CountlyIosSdkStorage(path, defaults, L)
 
-    /** Writes the file at [toPath] as the Countly iOS SDK does: a keyed archive of a dictionary that holds its queue, a mutable array. */
-    private fun storeQueueAsTheOfficialSdk(queued: List<Any>, toPath: String = path) {
+    /**
+     * Writes the file at [toPath] as the Countly iOS SDK does: a keyed archive of a dictionary that holds its queue, a
+     * mutable array. With [crashReportCount] the dictionary also holds that count, as the archive of the iOS SDK's
+     * versions that keep one does.
+     */
+    private fun storeQueueAsTheOfficialSdk(queued: List<Any>, toPath: String = path, crashReportCount: Int? = null) {
         val queue = NSMutableArray()
         queued.forEach { queue.addObject(it) }
-        val root = NSDictionary.dictionaryWithObject(queue, forKey = NSString.create(string = "kCountlyQueuedRequestsPersistencyKey"))
+        val root = if (crashReportCount == null) {
+            NSDictionary.dictionaryWithObject(queue, forKey = NSString.create(string = "kCountlyQueuedRequestsPersistencyKey"))
+        } else {
+            NSDictionary.dictionaryWithObjects(
+                listOf(queue, NSNumber(int = crashReportCount)),
+                forKeys = listOf("kCountlyQueuedRequestsPersistencyKey", "kCountlyAutomaticCrashReportCountPersistencyKey"),
+            )
+        }
         @Suppress("DEPRECATION")
         val archive = NSKeyedArchiver.archivedDataWithRootObject(root)
         assertTrue(archive.writeToFile(toPath, true))
@@ -145,11 +157,28 @@ class OfficialSdkStorageIosTest {
         assertNull(officialStorage().read(false))
 
         assertEquals(
-            listOf("[OfficialSdkStorage] The official SDK's request queue file may not be read yet, nothing is migrated before it can be"),
+            listOf("[OfficialSdkStorage] The official SDK's request queue file could not be read, nothing is migrated before it can be, [257]"),
             log.messages(ModuleLog.LogLevel.Warning),
         )
         chmod(path, (S_IRUSR or S_IWUSR).toUShort())
         assertEquals(requests, read().requests)
+    }
+
+    /**
+     * Whatever keeps the app from reading what is at the queue's path, the queue may be there: nothing is taken, and
+     * marking, which removes what is at the path, does not follow. A directory stands for what can not be read.
+     */
+    @Test
+    fun read_ofAQueueThatCanNotBeReadForAnotherReasonThanItsPermission_givesNull() {
+        assertTrue(NSFileManager.defaultManager.createDirectoryAtPath(path, true, null, null))
+        storeDeviceIdAsTheOfficialSdk("official-id", custom = false)
+
+        assertNull(officialStorage().read(false))
+
+        val warnings = log.messages(ModuleLog.LogLevel.Warning)
+        assertEquals(1, warnings.size, "$warnings")
+        assertTrue(warnings[0].startsWith("[OfficialSdkStorage] The official SDK's request queue file could not be read, nothing is migrated before it can be, ["), warnings[0])
+        assertFalse(warnings[0].endsWith("[257]"), warnings[0])
     }
 
     @Test
@@ -177,6 +206,24 @@ class OfficialSdkStorageIosTest {
             listOf("[OfficialSdkStorage] The official SDK's request queue file does not hold a request queue, no request of it is migrated"),
             log.messages(ModuleLog.LogLevel.Warning),
         )
+    }
+
+    /** The iOS SDK's versions that count their automatic crash reports archive the count next to the queue. */
+    @Test
+    fun read_ofAnArchiveThatAlsoHoldsACrashReportCount_givesTheRequests() {
+        storeQueueAsTheOfficialSdk(requests, crashReportCount = 3)
+
+        assertEquals(requests, read().requests)
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Warning))
+    }
+
+    /** The queue of this SDK does not give up an entry without text, which would hold every request after it back. */
+    @Test
+    fun read_leavesOutAnEntryOfTheRequestQueueWithoutText() {
+        storeQueueAsTheOfficialSdk(listOf(requests[0], "", requests[1]))
+
+        assertEquals(requests, read().requests)
+        assertEquals(emptyList(), log.messages(ModuleLog.LogLevel.Warning))
     }
 
     @Test

@@ -1,7 +1,8 @@
 // The storage of the official Countly SDK on iOS. The Countly iOS SDK keeps its request queue in the file Countly.dat
 // in the app's Application Support directory, a keyed archive of a dictionary that holds the queue as an array of
-// request texts, each naming its device ID, and its device ID in the standard user defaults. The events it has not
-// put in a request are in memory only, so there are none to read.
+// request texts, each naming its device ID, and in some versions a count of crash reports next to it, and its device
+// ID in the standard user defaults. The events it has not put in a request are in memory only, so there are none to
+// read.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.BetaInteropApi
@@ -17,8 +18,8 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDictionary
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSFileReadNoPermissionError
 import platform.Foundation.NSKeyedUnarchiver
+import platform.Foundation.NSNumber
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSUserDefaults
@@ -77,9 +78,9 @@ internal class CountlyIosSdkStorage(
     }
 
     /**
-     * The requests of the queue file, none when there is no file or the file does not hold a queue. Null when the app
-     * may not read the file yet, as before the first unlock after the device restarted: its requests are there to
-     * take once it can be read.
+     * The requests of the queue file, none when there is no file or what was read of it is not a queue. Null when
+     * the file is there and could not be read, as the app may not read it before the first unlock after the device
+     * restarted: its requests may be there to take once it can be read.
      */
     private fun queuedRequests(): List<String>? {
         if (!NSFileManager.defaultManager.fileExistsAtPath(requestQueuePath)) {
@@ -88,19 +89,21 @@ internal class CountlyIosSdkStorage(
         return memScoped {
             val error = alloc<ObjCObjectVar<NSError?>>()
             val archive = NSData.dataWithContentsOfFile(requestQueuePath, 0u, error.ptr)
-            if (archive == null && error.value?.code == NSFileReadNoPermissionError) {
-                L.w("[OfficialSdkStorage] The official SDK's request queue file may not be read yet, nothing is migrated before it can be")
+            if (archive == null) {
+                L.w("[OfficialSdkStorage] The official SDK's request queue file could not be read, nothing is migrated before it can be, [${error.value?.code}]")
                 return@memScoped null
             }
-            // An archive of the classes the queue is made of: one that holds anything else is not read
-            val root = archive?.let { NSKeyedUnarchiver.unarchivedObjectOfClasses(setOf(NSDictionary.`class`(), NSArray.`class`(), NSString.`class`()), it, null) }
+            // An archive of the classes the iOS SDK's archive is made of: one that holds anything else is not read
+            val archivedClasses = setOf(NSDictionary.`class`(), NSArray.`class`(), NSString.`class`(), NSNumber.`class`())
+            val root = NSKeyedUnarchiver.unarchivedObjectOfClasses(archivedClasses, archive, null)
             val queue = (root as? Map<*, *>)?.get(KEY_QUEUED_REQUESTS) as? List<*>
             val requests = queue?.filterIsInstance<String>()
             if (requests == null || requests.size != queue.size) {
                 L.w("[OfficialSdkStorage] The official SDK's request queue file does not hold a request queue, no request of it is migrated")
                 return@memScoped emptyList()
             }
-            requests
+            //an entry without text is no request, and this SDK's queue would not give it up
+            requests.filter { it.isNotEmpty() }
         }
     }
 }

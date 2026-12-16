@@ -47,7 +47,8 @@ private class CountlyAndroidSdkStorage(private val preferences: SharedPreference
         var deviceId = stringOrNull(KEY_DEVICE_ID)?.takeIf { it.isNotEmpty() }
         var deviceIdType = deviceId?.let { deviceIdType(stringOrNull(KEY_DEVICE_ID_TYPE), customDeviceIdProvided) }
 
-        var requests = stringOrNull(KEY_REQUESTS).orEmpty().splitDroppingTrailingEmpty(CountlyStore.DELIMITER)
+        //an entry without text is no request, and this SDK's queue would not give it up
+        var requests = stringOrNull(KEY_REQUESTS).orEmpty().splitDroppingTrailingEmpty(CountlyStore.DELIMITER).filter { it.isNotEmpty() }
         if (layout < LAYOUT_OF_REQUESTS_WITH_DEVICE_IDS && requests.isNotEmpty()) {
             val storedDeviceId = deviceId
             if (storedDeviceId == null) {
@@ -82,15 +83,18 @@ private class CountlyAndroidSdkStorage(private val preferences: SharedPreference
         else -> DeviceIdType.entries.firstOrNull { it.name == storedType } ?: DeviceIdType.OPEN_UDID
     }
 
-    /** The events of the event queue; a text that is not an event is left out. */
+    /** The events of the event queue; a text that is not an event, or an event without a key, is left out. */
     private fun events(): List<Event> =
         stringOrNull(KEY_EVENTS).orEmpty().splitDroppingTrailingEmpty(CountlyStore.DELIMITER).mapNotNull { eventJson ->
-            try {
+            val event = try {
                 Event.fromJSON(JSONObject(eventJson), L)
             } catch (e: JSONException) {
-                L.w("[OfficialSdkStorage] An event the official SDK stored can not be read and is not migrated")
                 null
             }
+            if (event == null) {
+                L.w("[OfficialSdkStorage] An event the official SDK stored can not be read and is not migrated")
+            }
+            event
         }
 
     private fun stringOrNull(key: String): String? = valueOrNull { preferences.getString(key, null) }

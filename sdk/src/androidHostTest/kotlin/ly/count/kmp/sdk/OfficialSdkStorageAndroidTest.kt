@@ -230,6 +230,36 @@ class OfficialSdkStorageAndroidTest {
         assertEquals(listOf("first", "second"), read().events.map { it.key })
     }
 
+    @Test
+    fun read_leavesOutAnEventWithoutAKey_andSaysSo() {
+        storeAsTheOfficialSdk(events = listOf(firstEvent, """{"count":1,"timestamp":1700000000005}""", secondEvent))
+
+        assertEquals(listOf("first", "second"), read().events.map { it.key })
+        assertEquals(
+            listOf("[OfficialSdkStorage] An event the official SDK stored can not be read and is not migrated"),
+            log.messages(ModuleLog.LogLevel.Warning),
+        )
+    }
+
+    /** The queue of this SDK does not give up an entry without text, which would hold every request after it back. */
+    @Test
+    fun read_leavesOutAnEntryOfTheRequestQueueWithoutText() {
+        storeAsTheOfficialSdk(requests = listOf(requests[0], "", requests[1]))
+
+        assertEquals(requests, read().requests)
+    }
+
+    @Test
+    fun read_ofADeviceIdWithoutText_takesItAsMissing() {
+        storeAsTheOfficialSdk(deviceId = "")
+
+        val data = read()
+
+        assertNull(data.deviceId)
+        assertNull(data.deviceIdType)
+        assertEquals(requests, data.requests)
+    }
+
     /** A config for the test app key and URL whose requests go to a test server. */
     private fun config(): CountlyConfig {
         val config = CountlyConfig(application, TestUtils.commonAppKey, TestUtils.commonURL).enableManualSessionControl()
