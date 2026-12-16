@@ -175,7 +175,7 @@ class OfficialSdkStorageAndroidTest {
         assertEquals(listOf("official-id", "official-id"), read().requests.map { Utils.splitIntoParams(it, L)["device_id"] })
     }
 
-    /** The advertising ID is no device ID type any more; the Android SDK made such an ID one of its own. */
+    /** This SDK has no device ID type for an advertising ID: such an ID is one the SDK generated, as the Android SDK made it. */
     @Test
     fun read_ofAnAdvertisingDeviceId_isAnSdkGeneratedOne() {
         storeAsTheOfficialSdk(layout = null, deviceIdType = "ADVERTISING_ID", requests = requestsWithoutDeviceIds)

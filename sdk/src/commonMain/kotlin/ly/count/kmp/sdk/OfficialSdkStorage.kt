@@ -20,7 +20,7 @@ internal const val OFFICIAL_SDK_MIGRATED_KEY = "ly.count.kmp.sdk.migrated"
 /** The storage of the platform's official Countly SDK. */
 internal interface OfficialSdkStorage {
     /**
-     * What the official SDK stored. Null when there is nothing to take now: the storage was migrated already
+     * What the official SDK stored. Null when nothing is to be taken at this init: the storage was migrated already
      * ([markMigrated]), or it can not be read yet, as before the device's first unlock. [customDeviceIdProvided] says
      * whether the config gives a device ID, which tells the type of a stored ID that has none.
      */

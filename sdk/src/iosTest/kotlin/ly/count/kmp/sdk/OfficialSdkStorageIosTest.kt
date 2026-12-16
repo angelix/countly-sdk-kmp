@@ -137,7 +137,7 @@ class OfficialSdkStorageIosTest {
 
     /** As before the first unlock after the device restarted: the queue is there, so a later init takes it. */
     @Test
-    fun read_ofAFileTheAppMayNotReadYet_givesNothingToTakeNow_andLeavesTheFile() {
+    fun read_ofAFileTheAppMayNotReadYet_givesNull_andLeavesTheFile() {
         storeQueueAsTheOfficialSdk(requests)
         storeDeviceIdAsTheOfficialSdk("official-id", custom = false)
         assertEquals(0, chmod(path, 0.toUShort()))
