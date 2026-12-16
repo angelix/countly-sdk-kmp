@@ -412,6 +412,12 @@ internal class CountlyStore(
     }
 
     /**
+     * True while storage could not read the stored request queue yet: [getRequests] gives only the requests queued
+     * since, and storage writes none of them before it can read the stored ones.
+     */
+    internal fun requestQueueNotReadYet(): Boolean = storage.holdsUnreadValue(REQUEST_PREFERENCE)
+
+    /**
      * Puts those of [requests] that the queue does not hold before the queued ones, in their order: requests made
      * before every queued one, as those another SDK had queued. Leaving out the ones the queue holds makes a second
      * call with the same requests change nothing.

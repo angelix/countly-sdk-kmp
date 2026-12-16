@@ -11,6 +11,11 @@ package ly.count.kmp.sdk
  * that can not be read changes nothing, and neither failure reaches the caller.
  */
 internal fun CountlyStore.migrateFromOfficialSdk(official: OfficialSdkStorage, customDeviceIdProvided: Boolean, L: ModuleLog) {
+    //what was taken could not be told from the requests the queue holds, nor be written before the official queues go
+    if (requestQueueNotReadYet()) {
+        L.w("[MigrationFromOfficialSdk] The request queue can not be read yet, the official SDK's data is left for the next init")
+        return
+    }
     val data = try {
         official.read(customDeviceIdProvided)
     } catch (e: Exception) {

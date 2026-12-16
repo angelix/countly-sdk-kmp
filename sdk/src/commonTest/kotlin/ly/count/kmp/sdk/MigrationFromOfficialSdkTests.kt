@@ -191,6 +191,40 @@ class MigrationFromOfficialSdkTests {
         assertEquals(officialRequests, store.getRequests().toList())
     }
 
+    /**
+     * While this SDK's own request queue can not be read, as on iOS before the device's first unlock, storage writes
+     * nothing of it and the queued requests are not known: what was taken would be lost with the process, or taken
+     * a second time.
+     */
+    @Test
+    fun migrationWhileTheOwnRequestQueueCanNotBeReadYet_changesNothing_andTheNextOneTakesIt() {
+        var requestQueueRead = false
+        val storageWithUnreadQueue = object : KeyValueStorage by storage {
+            override fun holdsUnreadValue(key: String): Boolean = key == CountlyStore.REQUEST_PREFERENCE && !requestQueueRead
+        }
+        val store = CountlyStore(storageWithUnreadQueue, L)
+        val official = officialStorage()
+
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertNull(store.getDeviceID())
+        assertEquals(emptyList(), store.getRequests().toList())
+        assertEquals(0, official.readCount)
+        assertFalse(official.migrated)
+        assertEquals(officialRequests, official.requests)
+        assertEquals(
+            listOf("[MigrationFromOfficialSdk] The request queue can not be read yet, the official SDK's data is left for the next init"),
+            log.messages(ModuleLog.LogLevel.Warning),
+        )
+
+        requestQueueRead = true
+        store.migrateFromOfficialSdk(official, customDeviceIdProvided = false, L)
+
+        assertEquals("official-id", store.getDeviceID())
+        assertEquals(officialRequests, store.getRequests().toList())
+        assertTrue(official.migrated)
+    }
+
     @Test
     fun migrationOfStorageThatFailsToRead_changesNothing_andSaysSo() {
         val store = CountlyStore(storage, L)
