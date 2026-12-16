@@ -54,7 +54,7 @@ private class CountlyAndroidSdkStorage(private val preferences: SharedPreference
                 L.w("[OfficialSdkStorage] The official SDK stored [${requests.size}] requests without device IDs and no device ID to send them under, they are not migrated")
                 requests = emptyList()
             } else {
-                val withDeviceIds = requestsWithDeviceIds(requests, storedDeviceId, L)
+                val withDeviceIds = requestsWithDeviceIds(requests, storedDeviceId)
                 requests = withDeviceIds.requests
                 if (withDeviceIds.deviceIdOfAMergeRequest) {
                     //the ID an app changes to with a merge is one it supplies

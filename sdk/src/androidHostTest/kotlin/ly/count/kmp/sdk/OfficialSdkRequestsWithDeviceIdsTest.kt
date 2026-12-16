@@ -1,6 +1,7 @@
 // Tests that the requests an official Countly Android SDK queued before its data layout 4, which name a device ID
 // only where it changes, each get the device ID they are sent under. Ported from the Countly Android SDK's
-// MigrationHelperTests, the cases of its migration from layout 3 to 4.
+// MigrationHelperTests, the cases of its migration from layout 3 to 4, with cases of their own for the parameters a
+// request keeps and for device IDs that URL encoding changes.
 package ly.count.kmp.sdk
 
 import kotlin.test.Test
@@ -38,7 +39,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
 
     @Test
     fun emptyQueue_staysEmpty_andTheDeviceIdIsTheStoredOne() {
-        val result = requestsWithDeviceIds(emptyList(), "123", L)
+        val result = requestsWithDeviceIds(emptyList(), "123")
 
         assertEquals(emptyList(), result.requests)
         assertEquals("123", result.deviceId)
@@ -48,7 +49,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
     /** Stored ID 123 and three requests: all get that ID. */
     @Test
     fun requestsWithoutADeviceId_getTheStoredOne() {
-        val result = requestsWithDeviceIds(listOf(request(), request(), request()), "123", L)
+        val result = requestsWithDeviceIds(listOf(request(), request(), request()), "123")
 
         assertRequests(listOf(request("123"), request("123"), request("123")), result.requests)
         assertEquals("123", result.deviceId)
@@ -58,7 +59,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
     /** The stored ID is the temporary one and three requests: all get the temporary ID. */
     @Test
     fun requestsWithoutADeviceId_getTheStoredTemporaryId() {
-        val result = requestsWithDeviceIds(listOf(request(), request(), request()), temporaryId, L)
+        val result = requestsWithDeviceIds(listOf(request(), request(), request()), temporaryId)
 
         assertRequests(listOf(request(temporaryId), request(temporaryId), request(temporaryId)), result.requests)
         assertEquals(temporaryId, result.deviceId)
@@ -79,7 +80,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(null, At.START), request(null, At.MIDDLE), request(null, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "789", L)
+        val result = requestsWithDeviceIds(queued, "789")
 
         assertRequests(
             listOf(
@@ -108,7 +109,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(temporaryId, At.END), request(temporaryId, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "456", L)
+        val result = requestsWithDeviceIds(queued, "456")
 
         assertRequests(
             listOf(
@@ -124,7 +125,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
     /** Stored ID 123. 1 request, 1 request of the temporary ID, 1 request: all get 123. */
     @Test
     fun temporaryIdRequest_getsTheStoredId() {
-        val result = requestsWithDeviceIds(listOf(request(), request(temporaryId, At.MIDDLE), request()), "123", L)
+        val result = requestsWithDeviceIds(listOf(request(), request(temporaryId, At.MIDDLE), request()), "123")
 
         assertRequests(listOf(request("123"), request("123"), request("123")), result.requests)
         assertEquals("123", result.deviceId)
@@ -149,7 +150,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(temporaryId, At.MIDDLE),
         )
 
-        val result = requestsWithDeviceIds(queued, "NEW_ID", L)
+        val result = requestsWithDeviceIds(queued, "NEW_ID")
 
         assertRequests(
             listOf(
@@ -182,7 +183,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(null, At.START), request(null, At.MIDDLE), request(null, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "NEW_ID", L)
+        val result = requestsWithDeviceIds(queued, "NEW_ID")
 
         assertRequests(
             listOf(
@@ -213,7 +214,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(null, At.START), request(temporaryId, At.END), request(null, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "789", L)
+        val result = requestsWithDeviceIds(queued, "789")
 
         assertRequests(
             listOf(
@@ -241,7 +242,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(null, At.START), request(temporaryId, At.END), request(null, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "789", L)
+        val result = requestsWithDeviceIds(queued, "789")
 
         assertRequests(
             listOf(
@@ -273,7 +274,7 @@ class OfficialSdkRequestsWithDeviceIdsTest {
             request(null, At.START), request(temporaryId, At.START), request(null, At.END),
         )
 
-        val result = requestsWithDeviceIds(queued, "NEW_ID", L)
+        val result = requestsWithDeviceIds(queued, "NEW_ID")
 
         assertRequests(
             listOf(
@@ -289,5 +290,65 @@ class OfficialSdkRequestsWithDeviceIdsTest {
         )
         assertEquals("789", result.deviceId)
         assertTrue(result.deviceIdOfAMergeRequest)
+    }
+
+    /** The official SDK queues "location=" for a user without location, so that the server does not look one up. */
+    @Test
+    fun aParameterWithAnEmptyValue_staysInTheRequest() {
+        val queued = listOf("app_key=asdsad&begin_session=1&location=&timestamp=24234")
+
+        val result = requestsWithDeviceIds(queued, "123")
+
+        assertEquals(listOf("app_key=asdsad&begin_session=1&location=&timestamp=24234&device_id=123"), result.requests)
+    }
+
+    @Test
+    fun parameters_keepTheirOrder_aroundAMerge() {
+        val queued = listOf("b=2&a=1", "b=2&device_id=456&a=1", "b=2&a=1")
+
+        val result = requestsWithDeviceIds(queued, "123")
+
+        assertEquals(listOf("b=2&a=1&device_id=123", "b=2&device_id=456&a=1&old_device_id=123", "b=2&a=1&device_id=456"), result.requests)
+    }
+
+    @Test
+    fun parameters_keepTheirOrder_aroundAChangeWithoutMerge() {
+        val queued = listOf("b=2&override_id=123&a=1", "b=2&a=1")
+
+        val result = requestsWithDeviceIds(queued, "789")
+
+        assertEquals(listOf("b=2&a=1&device_id=123", "b=2&a=1&device_id=789"), result.requests)
+    }
+
+    /** A queued request names its IDs URL-encoded; the stored ID is plain, and is encoded where a request gets it. */
+    @Test
+    fun aStoredDeviceIdWithReservedCharacters_isEncodedInTheRequests() {
+        val result = requestsWithDeviceIds(listOf(request(), request("new")), "john doe+1&2@x.com")
+
+        assertEquals(
+            listOf(request("john+doe%2B1%262%40x.com"), request("new", oldId = "john+doe%2B1%262%40x.com")),
+            result.requests,
+        )
+    }
+
+    @Test
+    fun aStoredDeviceIdWithReservedCharacters_staysTheDeviceIdAsStored() {
+        val result = requestsWithDeviceIds(listOf(request()), "john doe+1&2@x.com")
+
+        assertEquals("john doe+1&2@x.com", result.deviceId)
+        assertFalse(result.deviceIdOfAMergeRequest)
+    }
+
+    /** The official SDK stored the ID of a merge request decoded, once the request was sent. */
+    @Test
+    fun theIdOfAMergeRequest_isTheDeviceIdDecoded_andStaysEncodedInTheRequests() {
+        val result = requestsWithDeviceIds(listOf(request(), request("john%40example.com"), request()), "123")
+
+        assertEquals("john@example.com", result.deviceId)
+        assertTrue(result.deviceIdOfAMergeRequest)
+        assertEquals(
+            listOf(request("123"), request("john%40example.com", oldId = "123"), request("john%40example.com")),
+            result.requests,
+        )
     }
 }
