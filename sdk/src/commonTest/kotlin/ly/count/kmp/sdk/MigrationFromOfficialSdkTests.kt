@@ -385,6 +385,23 @@ class MigrationFromOfficialSdkTests {
         assertEquals(listOf("1700000000001", "1700000000002"), server.received.filter { it.params["device_id"] == "official-id" }.take(2).map { it.params["timestamp"] })
     }
 
+    /** The events the official SDK recorded had the consent of their time: they go out in a request as stored events do. */
+    @Test
+    fun migratedEvents_areSentWhenConsentIsRequiredAndNotGiven() = runCountlyTest {
+        val server = TestServer(StandardTestDispatcher(testScheduler))
+
+        val countly = initCountly(officialStorage(), server) {
+            enableMigrationFromOfficialSdk()
+            setRequiresConsent(true)
+        }
+        advanceTimeBy(130_000)
+
+        val sentEvents = server.received.mapNotNull { it.params["events"] }.filter { it != "[]" }
+        assertEquals(1, sentEvents.size, "requests with events: $sentEvents")
+        assertTrue("\"key\":\"first\"" in sentEvents[0] && "\"key\":\"second\"" in sentEvents[0], sentEvents[0])
+        assertEquals(emptyList(), countly.countlyStore!!.getEventList())
+    }
+
     /** While the proxy text can not be read as a proxy nothing is sent, and what was migrated waits with the rest. */
     @Test
     fun migratedRequests_areHeldWhileTheProxyCanNotBeUsed() = runCountlyTest {
