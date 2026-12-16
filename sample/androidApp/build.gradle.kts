@@ -35,6 +35,11 @@ android {
         compose = true
     }
 
+    compileOptions {
+        // The SDK reads time zones through java.time, which Android has from 8.0 on: below it, this brings it along.
+        isCoreLibraryDesugaringEnabled = true
+    }
+
     if (firebaseIsSetUp) {
         sourceSets {
             getByName("main").kotlin.directories += "src/firebase/kotlin"
@@ -58,4 +63,5 @@ dependencies {
     implementation(libs.countly.sdk.native)
     // Always there: the SDK's push code finds its provider by Firebase's classes, with or without a Firebase project.
     implementation(libs.firebase.messaging)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

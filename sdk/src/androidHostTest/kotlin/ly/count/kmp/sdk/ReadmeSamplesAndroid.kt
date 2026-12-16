@@ -13,6 +13,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -69,8 +70,11 @@ private class PushExampleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        // Android has notification channels from 8.0 on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
 
         val config = CountlyConfig(this, "YOUR_APP_KEY", "https://your.countly.server")
         Countly.sharedInstance().init(config)

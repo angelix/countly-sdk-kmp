@@ -7,6 +7,7 @@ package ly.count.kmp.sample.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.os.Build
 import com.google.firebase.messaging.FirebaseMessaging
 import com.russhwolf.settings.SharedPreferencesSettings
 import kotlinx.coroutines.MainScope
@@ -39,8 +40,11 @@ class SampleApplication : Application() {
      * the device's token when the app has a Firebase project.
      */
     private fun setUpPush() {
-        val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        // Android has notification channels from 8.0 on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
 
         //a tapped notification may start the sample's one activity and nothing else
         val pushConfig = CountlyConfigPush(this)

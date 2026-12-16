@@ -310,7 +310,7 @@ fun CoroutineScope.observeCountly() {
 
 | Platform | Kotlin targets | Requirements |
 |---|---|---|
-| Android | `android` | minSdk 26 (Android 8.0) |
+| Android | `android` | minSdk 24 (Android 7.0), with [core library desugaring](docs/getting-started-android.md#core-library-desugaring) |
 | iOS | `iosArm64` (devices), `iosSimulatorArm64` (simulators on Apple silicon) | iOS 15; iOS 18 for the [Swift API](docs/swift-api.md) |
 | JVM (desktop and server) | `jvm` | Java 17 |
 
