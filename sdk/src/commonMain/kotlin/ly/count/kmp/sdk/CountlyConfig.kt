@@ -84,6 +84,9 @@ public open class CountlyConfig() {
     /** Push storage used in place of the platform's own, for tests. */
     internal var pushStorageOverride: KeyValueStorage? = null
 
+    /** The storage of the platform's official SDK used in place of the platform's own, for tests. */
+    internal var officialSdkStorageOverride: OfficialSdkStorage? = null
+
     /** Where the instance notes that the app start was recorded: the process's own, or one a test gives. */
     internal var appStartRecord: AppStartRecord = AppStartRecord.process
 
@@ -161,6 +164,7 @@ public open class CountlyConfig() {
     internal var maxRequestQueueSize: Int = 1000
     internal var providedLogCallback: ModuleLog.LogCallback? = null
     internal var explicitStorageModeEnabled: Boolean = false
+    internal var migrationFromOfficialSdkEnabled: Boolean = false
     internal var healthCheckEnabled: Boolean = true
 
     // Requests older than this value in hours would be dropped (0 means this feature is disabled)
@@ -754,6 +758,18 @@ public open class CountlyConfig() {
      */
     public fun enableExplicitStorageMode(): CountlyConfig {
         explicitStorageModeEnabled = true
+        return this
+    }
+
+    /**
+     * Takes over what the platform's official Countly SDK stored in the app, for an app that moves from it to this
+     * SDK: its device ID, the requests it had not sent and, on Android, the events it had not put in a request. The
+     * first init of the default instance does it, once.
+     *
+     * @return Returns the same config object for convenient linking
+     */
+    public fun enableMigrationFromOfficialSdk(): CountlyConfig {
+        migrationFromOfficialSdkEnabled = true
         return this
     }
 

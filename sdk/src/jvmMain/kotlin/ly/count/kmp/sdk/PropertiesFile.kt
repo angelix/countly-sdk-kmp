@@ -45,21 +45,23 @@ internal class PropertiesFile(private val file: File, private val L: ModuleLog) 
         }
     }
 
-    /** Writes [properties] to the file, unless it already holds every change. */
-    fun write() {
+    /** Writes [properties] to the file, unless it already holds every change. True when the file holds every change. */
+    fun write(): Boolean {
         synchronized(writeLock) {
             // Read before storing: the stored text then holds at least this many changes.
             val count = changeCount.value
-            if (count == writtenChangeCount) return
+            if (count == writtenChangeCount) return true
             try {
                 val text = StringWriter().also { properties.store(it, null) }.toString()
                 file.parentFile?.let { Files.createDirectories(it.toPath()) }
                 Files.write(tempFile.toPath(), text.toByteArray(Charsets.UTF_8))
                 Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                 writtenChangeCount = count
+                return true
             } catch (e: Exception) {
                 L.e("[PropertiesFile] Could not write the storage file [$file]", e)
                 L.trackLogCode("e501")
+                return false
             }
         }
     }

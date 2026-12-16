@@ -19,8 +19,11 @@ internal interface KeyValueStorage {
     /** Removes every value. */
     fun clear()
 
-    /** Returns once every change made so far is written to storage, where it outlives the process. */
-    fun flush()
+    /**
+     * Returns once every change made so far is written to storage, where it outlives the process. False when a
+     * write failed, so that storage does not hold them all.
+     */
+    fun flush(): Boolean
 
     /**
      * True while storage could not read the value stored under [key] yet: [getString] gives only what was put since,

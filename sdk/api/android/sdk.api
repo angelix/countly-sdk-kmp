@@ -126,6 +126,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun enableExplicitStorageMode ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControl ()Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableManualSessionControlHybridMode ()Lly/count/kmp/sdk/CountlyConfig;
+	public final fun enableMigrationFromOfficialSdk ()Lly/count/kmp/sdk/CountlyConfig;
 	public final synthetic fun enablePublicKeyPinning (Ljava/util/List;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enablePublicKeyPinning ([Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun enableRecommendedSecuritySettings ()Lly/count/kmp/sdk/CountlyConfig;

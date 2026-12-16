@@ -163,4 +163,5 @@ fatal native crash. Symbols on the server were not tried, nor was a phone.
   (`enableCertificatePinning`, `enablePublicKeyPinning`) check the server's certificate after the system's own checks.
 
 Next: [push notifications](push-notifications-android.md), [Kotlin additions](kotlin-additions.md),
+[moving from an official Countly SDK](moving-from-the-official-sdk.md),
 [differences from the Android SDK](differences-from-android-sdk.md).

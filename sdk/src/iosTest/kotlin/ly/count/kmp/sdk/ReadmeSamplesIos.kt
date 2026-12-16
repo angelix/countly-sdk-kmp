@@ -25,6 +25,13 @@ private object AutomaticViews {
     }
 }
 
+/** Shown in docs/moving-from-the-official-sdk.md. */
+private fun movingFromTheOfficialSdkSample() {
+    val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
+        .enableMigrationFromOfficialSdk()
+    Countly.sharedInstance().init(config)
+}
+
 /** Shown in docs/push-notifications-ios.md, where they are the top-level functions of an app's file. */
 private object PushForwarding {
     fun startCountlyPush() {

@@ -81,9 +81,10 @@ internal class StorageWithValueFiles(
         files.values.forEach { it.set(null) }
     }
 
-    override fun flush() {
-        others.flush()
-        files.values.forEach { it.write() }
+    override fun flush(): Boolean {
+        val othersWritten = others.flush()
+        //each file is written, also after one that could not be
+        return files.values.map { it.write() }.all { it } && othersWritten
     }
 
     override fun holdsUnreadValue(key: String): Boolean = files[key]?.notReadYet() ?: false

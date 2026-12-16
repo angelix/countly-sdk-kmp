@@ -737,6 +737,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun enableExplicitStorageMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableExplicitStorageMode|enableExplicitStorageMode(){}[0]
     final fun enableManualSessionControl(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControl|enableManualSessionControl(){}[0]
     final fun enableManualSessionControlHybridMode(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableManualSessionControlHybridMode|enableManualSessionControlHybridMode(){}[0]
+    final fun enableMigrationFromOfficialSdk(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableMigrationFromOfficialSdk|enableMigrationFromOfficialSdk(){}[0]
     final fun enablePublicKeyPinning(kotlin.collections/List<kotlin/String>): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enablePublicKeyPinning|enablePublicKeyPinning(kotlin.collections.List<kotlin.String>){}[0]
     final fun enablePublicKeyPinning(kotlin/Array<kotlin/String>?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enablePublicKeyPinning|enablePublicKeyPinning(kotlin.Array<kotlin.String>?){}[0]
     final fun enableRecommendedSecuritySettings(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.enableRecommendedSecuritySettings|enableRecommendedSecuritySettings(){}[0]

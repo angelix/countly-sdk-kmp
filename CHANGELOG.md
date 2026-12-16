@@ -40,6 +40,10 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
   Tor's, and a timestamp offset that hides the device's clock. Device metrics go with a remote config download under
   the consent for `metrics` as well as under the one for `sessions`. [Privacy options](docs/privacy.md) describes
   them.
+- Moving from an official Countly SDK: with `enableMigrationFromOfficialSdk()` on the config, the SDK takes over
+  what the Countly Android SDK or the Countly iOS SDK stored in the app, once: the device ID, the requests that were
+  not sent and, on Android, the events. [Moving from an official Countly SDK](docs/moving-from-the-official-sdk.md)
+  says what is taken and what happens to the official SDK's data.
 
 Not supported yet: widget and star-rating presentation, and content and journeys.
 See [differences from the Android SDK](docs/differences-from-android-sdk.md).

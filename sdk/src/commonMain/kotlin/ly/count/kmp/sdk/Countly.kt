@@ -470,6 +470,13 @@ public class Countly internal constructor() {
             storageProvider.setDataSchemaVersion(DATA_SCHEMA_VERSIONS)
         }
 
+        //before the modules read the device ID and the queues. The official SDK stored for the default instance
+        if (config.migrationFromOfficialSdkEnabled && storageNamespace.isEmpty()) {
+            (config.officialSdkStorageOverride ?: createOfficialSdkStorage(context!!, L))?.let { official ->
+                store.migrateFromOfficialSdk(official, config.deviceID != null, L)
+            }
+        }
+
         //initialise modules
         val healthCheckModule = ModuleHealthCheck(this, config)
         val healthTracker = config.healthTracker!!

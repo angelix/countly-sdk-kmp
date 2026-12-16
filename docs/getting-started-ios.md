@@ -189,4 +189,5 @@ controllers of the system may appear. Exclude one that shows up among your views
   first, then the pins.
 
 Next: [push notifications](push-notifications-ios.md), [Kotlin additions](kotlin-additions.md),
+[moving from an official Countly SDK](moving-from-the-official-sdk.md),
 [differences from the Android SDK](differences-from-android-sdk.md).

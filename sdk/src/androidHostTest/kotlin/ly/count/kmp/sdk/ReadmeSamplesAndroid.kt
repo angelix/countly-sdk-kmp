@@ -62,6 +62,13 @@ private fun nativeCrashesSample(applicationContext: Context) {
     CountlyNative.initNative(applicationContext)
 }
 
+/** Shown in docs/moving-from-the-official-sdk.md. */
+private fun movingFromTheOfficialSdkSample(application: Application) {
+    val config = CountlyConfig(application, "YOUR_APP_KEY", "https://your.countly.server")
+        .enableMigrationFromOfficialSdk()
+    Countly.sharedInstance().init(config)
+}
+
 /** Stands for an app's splash screen, which the automatic view tracking sample leaves out. */
 private class SplashActivity : Activity()
 

@@ -31,12 +31,13 @@ internal class InMemoryKeyValueStorage : KeyValueStorage {
         synchronized(lock) { values.clear() }
     }
 
-    override fun flush() {
+    override fun flush(): Boolean {
         synchronized(lock) {
             flushes++
             flushedValues.clear()
             flushedValues.putAll(values)
         }
+        return true
     }
 
     /** A storage holding the values of the last [flush]: what a process started after this one ended would read. */
