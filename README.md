@@ -359,6 +359,8 @@ this repository.
 - [Kotlin additions](docs/kotlin-additions.md): `suspend` functions and flows
 - [Privacy options](docs/privacy.md): a proxy, Tor and the onion URL, the timestamp offset
 - [The Swift API](docs/swift-api.md): calling the SDK from Swift, on iOS 18 and later
+- [Moving from an official Countly SDK](docs/moving-from-the-official-sdk.md): taking over its device ID and unsent
+  requests
 - [Differences from the Android SDK](docs/differences-from-android-sdk.md)
 - The API reference: `./gradlew :sdk:dokkaGenerate` writes it to `sdk/build/dokka/html`
 - [Changelog](CHANGELOG.md)

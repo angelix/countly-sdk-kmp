@@ -32,9 +32,12 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   null by default, which leaves that metric to the SDK, so a provider overrides only the metrics it replaces.
 - **SDK identity.** Requests carry `sdk_name` `kmp-native-android`, `kmp-native-ios` or `kmp-native-jvm`, and this
   SDK's own version, `0.1.0`, as `sdk_version`. The server tells this SDK's data from the official SDKs' by them.
-- **Storage.** The SDK keeps its data apart from the official SDKs' and does not read what they stored. An app moving
-  from the official SDK starts with a new device ID, unless it sets one, and without the requests the official SDK had
-  not sent.
+- **Storage.** The SDK keeps its data apart from the official SDKs' and does not read what they stored, unless the
+  config says so: with `enableMigrationFromOfficialSdk()` the SDK takes over the official SDK's device ID, the
+  requests it had not sent and, on Android, its events. See
+  [moving from an official Countly SDK](moving-from-the-official-sdk.md). Without the option an app moving from the
+  official SDK starts with a new device ID, unless it sets one, and without the requests the official SDK had not
+  sent.
 - **Android 7.0 (API 24)** is the oldest Android version, where the Android SDK runs from API 21, and an app turns on
   core library desugaring, which the Android SDK does not ask for: the SDK reads time zones through kotlinx-datetime,
   which needs `java.time`, and Android has that from 8.0 on. The
