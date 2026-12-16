@@ -18,6 +18,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Parcelable
@@ -490,7 +491,14 @@ public object CountlyPush {
             return PendingIntent.getActivity(context, msg.hashCode() + index, pushActivityIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
 
-        val builder = Notification.Builder(context.applicationContext, CHANNEL_ID)
+        // Android has notification channels from 8.0 on
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context.applicationContext, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context.applicationContext)
+        }
+        builder
             .setAutoCancel(true)
             .setSmallIcon(notificationSmallIcon)
             .setTicker(msg.message())

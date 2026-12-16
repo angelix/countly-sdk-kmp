@@ -21,6 +21,7 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.TrafficStats
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
@@ -76,7 +77,10 @@ class PushNotificationDisplayTests {
     @BeforeTest
     fun setUp() {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        manager.createNotificationChannel(NotificationChannel(CountlyPush.CHANNEL_ID, "Countly test", NotificationManager.IMPORTANCE_DEFAULT))
+        // Android has notification channels from 8.0 on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(CountlyPush.CHANNEL_ID, "Countly test", NotificationManager.IMPORTANCE_DEFAULT))
+        }
         server.start()
     }
 
@@ -981,6 +985,23 @@ class PushNotificationDisplayTests {
         assertEquals(CountlyPush.CHANNEL_ID, shown.channelId)
         assertTrue(shown.flags and Notification.FLAG_AUTO_CANCEL != 0)
         assertFalse(shown.extras.containsKey(Notification.EXTRA_PICTURE))
+    }
+
+    /** Android before 8.0 has no notification channels: the notification is posted without one. */
+    @Test
+    @Config(sdk = [24])
+    fun notificationBeforeAndroid8_isPostedWithoutAChannel() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        val data = message("id-1", "first")
+        data["c.b"] = """[{"t":"Button 1","l":"https://www.google111.com"}]"""
+
+        display(data)
+
+        val shown = waitForNotifications(1)[0].notification
+        assertEquals("first", shown.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("body of first", shown.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(listOf("Button 1"), shown.actions.map { it.title.toString() })
+        assertTrue(shown.flags and Notification.FLAG_AUTO_CANCEL != 0)
     }
 
     /** A notification without the things a message may leave out. */
