@@ -145,6 +145,41 @@ class UtilsTimeTests {
     }
 
     @Test
+    fun timezoneOffsetOfAZoneOffTheHour() {
+        val timestamp = 1_579_463_653_876L
+        assertEquals(330, UtilsTime.timezoneOffsetMinutes(timestamp, "Asia/Kolkata"))
+        assertEquals(345, UtilsTime.timezoneOffsetMinutes(timestamp, "Asia/Kathmandu"))
+        assertEquals(-210, UtilsTime.timezoneOffsetMinutes(timestamp, "America/St_Johns"))
+        assertEquals(-150, UtilsTime.timezoneOffsetMinutes(1_593_000_000_000L, "America/St_Johns"))
+    }
+
+    /** West of UTC the early hours of a day are the evening of the day before. */
+    @Test
+    fun instantInAZoneBehindUtc_isOnTheDayBefore() {
+        val sundayAtThree = 1_579_402_800_000L // 2020-01-19 03:00 UTC, a Sunday
+
+        val newYork = UtilsTime.Instant.get(sundayAtThree, "America/New_York")
+        assertEquals(6, newYork.dow)
+        assertEquals(22, newYork.hour)
+
+        val honolulu = UtilsTime.Instant.get(sundayAtThree, "Pacific/Honolulu")
+        assertEquals(6, honolulu.dow)
+        assertEquals(17, honolulu.hour)
+    }
+
+    /** In New York the clocks went from 01:59 to 03:00 at 2020-03-08 07:00 UTC. */
+    @Test
+    fun hourAndOffset_followAZonesChangeToSummerTime_toTheMillisecond() {
+        val change = 1_583_650_800_000L
+
+        assertEquals(1, UtilsTime.Instant.get(change - 1, "America/New_York").hour)
+        assertEquals(-300, UtilsTime.timezoneOffsetMinutes(change - 1, "America/New_York"))
+        assertEquals(3, UtilsTime.Instant.get(change, "America/New_York").hour)
+        assertEquals(-240, UtilsTime.timezoneOffsetMinutes(change, "America/New_York"))
+        assertEquals(0, UtilsTime.Instant.get(change, "America/New_York").dow)
+    }
+
+    @Test
     fun unknownZoneIsRejected() {
         assertFailsWith<IllegalArgumentException> { UtilsTime.Instant.get(0L, "Not/AZone") }
         assertFailsWith<IllegalArgumentException> { UtilsTime.timezoneOffsetMinutes(0L, "Not/AZone") }
