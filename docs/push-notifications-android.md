@@ -55,8 +55,11 @@ class PushExampleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        // Android has notification channels from 8.0 on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CountlyPush.CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
 
         val config = CountlyConfig(this, "YOUR_APP_KEY", "https://your.countly.server")
         Countly.sharedInstance().init(config)
@@ -72,9 +75,10 @@ class PushExampleApplication : Application() {
 }
 ```
 
-- **The channel.** The SDK posts its notifications in the channel `CountlyPush.CHANNEL_ID`, which your app creates:
-  its name, its importance and its sound are yours to choose. A notification's sound is the channel's; a sound named in
-  the message is not applied.
+- **The channel.** From Android 8.0 on the SDK posts its notifications in the channel `CountlyPush.CHANNEL_ID`, which
+  your app creates: its name, its importance and its sound are yours to choose. A notification's sound is the
+  channel's; a sound named in the message is not applied. Android 7 has no channels: there a notification has the
+  sound its message names. An app with a minSdk of 26 or more leaves the version check out.
 - **The two inits** can come in either order. A token that reaches the SDK before both are done is kept and sent then.
 - **The token at the start.** Firebase calls your service with a token only when the token is new. Asking for it at
   each start also covers an app that had its token before it had Countly. The SDK sends the same token for the same

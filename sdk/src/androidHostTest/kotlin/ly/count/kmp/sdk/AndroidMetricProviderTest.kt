@@ -254,6 +254,20 @@ class AndroidMetricProviderTest {
         assertEquals(DiskMetric("2048", "1536"), providerWith(noStorageManager).getDiskSpaces())
     }
 
+    /** Android before 8.0 does not tell the sizes of a storage volume: they are the data directory's. */
+    @Test
+    @Config(sdk = [24])
+    fun diskSpaces_beforeAndroid8_comeFromTheDataDirectory() {
+        val primary = StorageVolumeBuilder("primary", Files.createTempDirectory("volume").toFile(), "Internal", android.os.Process.myUserHandle(), "mounted")
+            .setIsPrimary(true)
+            .build()
+        shadowOf(context.getSystemService(StorageManager::class.java)).addStorageVolume(primary)
+        val blocksPerMb = 1_048_576 / ShadowStatFs.BLOCK_SIZE
+        ShadowStatFs.registerStats(Environment.getDataDirectory(), 2048 * blocksPerMb, 512 * blocksPerMb, 512 * blocksPerMb)
+
+        assertEquals(DiskMetric("2048", "1536"), provider.getDiskSpaces())
+    }
+
     @Test
     fun batteryLevel_isThePercentageOfTheLastBatteryBroadcast() {
         assertNull(provider.getBatteryLevel())
@@ -263,6 +277,14 @@ class AndroidMetricProviderTest {
 
         val noScale = Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 50)
         assertNull(providerWith(AlteredContext(context, stickyIntent = noScale)).getBatteryLevel())
+    }
+
+    /** Android before 8.0 registers a receiver without flags, so the last battery broadcast is asked for without them. */
+    @Test
+    @Config(sdk = [24])
+    fun batteryLevel_beforeAndroid8_isThePercentageOfTheLastBatteryBroadcast() {
+        val batteryChanged = Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 50).putExtra(BatteryManager.EXTRA_SCALE, 200)
+        assertEquals("25.0", providerWith(AlteredContext(context, stickyIntent = batteryChanged)).getBatteryLevel())
     }
 
     @Test
@@ -342,7 +364,9 @@ class AndroidMetricProviderTest {
         assertNull(provider.getRunningTime())
     }
 
+    /** On the oldest Android the SDK runs on, as on the newest. */
     @Test
+    @Config(sdk = [24, 35])
     fun everyMetricIsReadableOnTheDevice() {
         val metrics = DeviceInfo(null, provider).getCrashMetrics(false, null)
 

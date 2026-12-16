@@ -1,7 +1,29 @@
 # Getting started on Android
 
-The SDK runs on Android 8.0 (API 26) and later. Add it to your shared module as the [README](../README.md#installation)
+The SDK runs on Android 7.0 (API 24) and later. Add it to your shared module as the [README](../README.md#installation)
 shows; Android apps that do not share code with other platforms add the same dependency to their app module.
+
+## Core library desugaring
+
+The SDK reads time zones through `java.time`, which Android has from 8.0 (API 26) on. Your app module turns on
+[core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring), which brings
+`java.time` along for the versions before it:
+
+```kts
+android {
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+```
+
+The build asks for it whatever your app's minSdk is. Without these lines, or with a version of `desugar_jdk_libs`
+before 2.1.5, it fails at the `checkAarMetadata` task, which names the SDK as the dependency that requires core
+library desugaring.
 
 ## Permissions
 

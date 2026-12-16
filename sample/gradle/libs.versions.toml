@@ -6,7 +6,8 @@ kotlin = "2.5.0"
 android-gradle-plugin = "9.5.3"
 android-compileSdk = "37"
 android-targetSdk = "37"
-android-minSdk = "26"
+android-minSdk = "24"
+desugar-jdk-libs = "2.1.5"
 jvm-toolchain = "17"
 countly-sdk = "0.1.0-SNAPSHOT"
 countly-sdk-native = "26.1.6"
@@ -32,6 +33,7 @@ kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatform-settings" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar-jdk-libs" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 
 [plugins]

@@ -35,8 +35,10 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
 - **Storage.** The SDK keeps its data apart from the official SDKs' and does not read what they stored. An app moving
   from the official SDK starts with a new device ID, unless it sets one, and without the requests the official SDK had
   not sent.
-- **Android 8.0 (API 26)** is the oldest Android version, where the Android SDK runs from API 21: the SDK reads time
-  zones through kotlinx-datetime, which needs `java.time`.
+- **Android 7.0 (API 24)** is the oldest Android version, where the Android SDK runs from API 21, and an app turns on
+  core library desugaring, which the Android SDK does not ask for: the SDK reads time zones through kotlinx-datetime,
+  which needs `java.time`, and Android has that from 8.0 on. The
+  [Android guide](getting-started-android.md#core-library-desugaring) shows the lines.
 - **Sockets.** Android's `TrafficStats` socket tagging is not done, as the OkHttp engine opens its sockets on threads
   of its own. An app using StrictMode's `detectUntaggedSockets()` sees the SDK's sockets reported.
 - **The app's callbacks.** The remote config and feedback callbacks run on the main thread on Android and iOS; the
@@ -194,8 +196,8 @@ shows how an app uses it. These things differ:
   on EMUI 10.
 - **The minute in which the same token is not sent again** for the same user is measured by a clock that setting the
   device's time does not move.
-- **A notification's sound** is its channel's. A sound named in the message is not applied: from Android 8.0 on the
-  system ignores it.
+- **A notification's sound** is its channel's from Android 8.0 on. A sound named in the message is not applied
+  there: the system ignores it. Before 8.0 the notification has the sound its message names, as with the Android SDK.
 - **Pictures and large icons** are read from `http` and `https` addresses only.
 - **A redirect of a picture or a large icon** that leads to the SDK's own server is checked against that server's
   pins. The Android SDK leaves redirects to the system's HTTP client, which reads such a one without the pins. As
@@ -213,8 +215,8 @@ shows how an app uses it. These things differ:
   notification is. The Android SDK does not record it when the handler takes the link.
 - **A tap that fails** does not end the app: an intent whose extras can not be read, a URL handler that throws and a
   link no app opens are logged. A message without an ID records no action.
-- **The intent a tap starts** loses all four flags that grant access to a URI; the Android SDK removes the two for
-  reading and writing.
+- **The intent a tap starts** loses all four flags that grant access to a URI, on every Android version; the Android
+  SDK removes the two for reading and writing, and before Android 8.0 does not start an intent that has them.
 - **The dialog's OK button** hands the message and the index 0 on with the link only to an activity of the app
   itself, as every other tap does. The Android SDK puts the index on the intent for whichever app opens the link.
 - **An app without a launch activity** that passes no intent gets notifications whose tap does nothing: no action is
@@ -223,7 +225,7 @@ shows how an app uses it. These things differ:
   moment `CountlyPush.init` was given them, also when it found no push provider.
 - **Stored push data** is not counted when the SDK checks at init whether it ran before. The Android SDK counts it,
   to find installs from before its storage versions; this SDK has no such installs.
-- **Android versions before 8.0** are not supported, so their branches of the push code are not there.
+- **Android versions before 7.0** are not supported, so their branches of the push code are not there.
 
 On iOS, push follows the Countly iOS SDK's rules; the [iOS guide](push-notifications-ios.md) shows how an app uses
 it. Where it differs from that SDK:

@@ -21,6 +21,8 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.TrafficStats
+import android.net.Uri
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
@@ -76,7 +78,10 @@ class PushNotificationDisplayTests {
     @BeforeTest
     fun setUp() {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        manager.createNotificationChannel(NotificationChannel(CountlyPush.CHANNEL_ID, "Countly test", NotificationManager.IMPORTANCE_DEFAULT))
+        // Android has notification channels from 8.0 on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(CountlyPush.CHANNEL_ID, "Countly test", NotificationManager.IMPORTANCE_DEFAULT))
+        }
         server.start()
     }
 
@@ -981,6 +986,68 @@ class PushNotificationDisplayTests {
         assertEquals(CountlyPush.CHANNEL_ID, shown.channelId)
         assertTrue(shown.flags and Notification.FLAG_AUTO_CANCEL != 0)
         assertFalse(shown.extras.containsKey(Notification.EXTRA_PICTURE))
+    }
+
+    /** Android before 8.0 has no notification channels: the notification is posted without one. */
+    @Test
+    @Config(sdk = [24])
+    fun notificationBeforeAndroid8_isPostedWithoutAChannel() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        val data = message("id-1", "first")
+        data["c.b"] = """[{"t":"Button 1","l":"https://www.google111.com"}]"""
+
+        display(data)
+
+        val shown = waitForNotifications(1)[0].notification
+        assertEquals("first", shown.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("body of first", shown.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(listOf("Button 1"), shown.actions.map { it.title.toString() })
+        assertTrue(shown.flags and Notification.FLAG_AUTO_CANCEL != 0)
+    }
+
+    /** Before Android 8.0 no channel gives a notification its sound: it has the one its message names. */
+    @Test
+    @Config(sdk = [24])
+    fun notificationBeforeAndroid8_hasTheSoundItsMessageNames() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        val standard = message("id-1", "first")
+        standard["sound"] = "default"
+        val ofTheApp = message("id-2", "second")
+        ofTheApp["sound"] = "android.resource://ly.count.kmp.sdk.test/raw/chime"
+
+        display(standard)
+        display(ofTheApp)
+        display(message("id-3", "third"))
+
+        val shown = waitForNotifications(3).map { it.notification }.associateBy { it.extras.getString(Notification.EXTRA_TITLE) }
+        @Suppress("DEPRECATION")
+        run {
+            assertTrue(shown.getValue("first").defaults and Notification.DEFAULT_SOUND != 0)
+            assertNull(shown.getValue("first").sound)
+            assertEquals(0, shown.getValue("second").defaults and Notification.DEFAULT_SOUND)
+            assertEquals(Uri.parse("android.resource://ly.count.kmp.sdk.test/raw/chime"), shown.getValue("second").sound)
+            assertEquals(0, shown.getValue("third").defaults and Notification.DEFAULT_SOUND)
+            assertNull(shown.getValue("third").sound)
+        }
+    }
+
+    /** From Android 8.0 on a notification's sound is its channel's: the one its message names is left out. */
+    @Test
+    fun notification_doesNotHaveTheSoundItsMessageNames() = runCountlyTest {
+        Countly.sharedInstance().init(pushConfig())
+        val standard = message("id-1", "first")
+        standard["sound"] = "default"
+        val ofTheApp = message("id-2", "second")
+        ofTheApp["sound"] = "android.resource://ly.count.kmp.sdk.test/raw/chime"
+
+        display(standard)
+        display(ofTheApp)
+
+        @Suppress("DEPRECATION")
+        for (shown in waitForNotifications(2).map { it.notification }) {
+            assertEquals(0, shown.defaults and Notification.DEFAULT_SOUND)
+            assertNull(shown.sound)
+        }
     }
 
     /** A notification without the things a message may leave out. */

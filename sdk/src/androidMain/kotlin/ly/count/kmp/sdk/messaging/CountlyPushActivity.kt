@@ -213,8 +213,8 @@ public class CountlyPushActivity : Activity() {
 
             if (intent.flags and URI_GRANT_FLAGS != 0) {
                 L.w("[CountlyPush, CountlyPushActivity] Attempt to get URI permissions")
-                // Remove not trusted URI flags
-                intent.removeFlags(URI_GRANT_FLAGS)
+                // Remove not trusted URI flags; Intent.removeFlags is there from Android 8.0 on
+                intent.flags = intent.flags and URI_GRANT_FLAGS.inv()
                 L.d("[CountlyPush, CountlyPushActivity] Removed URI permissions")
             }
 

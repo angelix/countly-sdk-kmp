@@ -39,4 +39,12 @@ internal class AlteredContext(
         } else {
             super.registerReceiver(receiver, filter, broadcastPermission, scheduler, flags)
         }
+
+    /** The registration without flags, the only one Android has before 8.0. */
+    override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? =
+        if (stickyIntent != null && filter.hasAction(stickyIntent.action)) {
+            stickyIntent
+        } else {
+            super.registerReceiver(receiver, filter)
+        }
 }
