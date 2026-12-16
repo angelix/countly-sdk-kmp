@@ -411,6 +411,21 @@ internal class CountlyStore(
         storageWriteRequestQueue(Utils.joinCountlyStore(newConns, DELIMITER), false)
     }
 
+    /**
+     * Puts those of [requests] that the queue does not hold before the queued ones, in their order: requests made
+     * before every queued one, as those another SDK had queued. Leaving out the ones the queue holds makes a second
+     * call with the same requests change nothing.
+     */
+    internal fun addBeforeQueuedRequests(requests: List<String>) {
+        synchronized(lock) {
+            val queued = getRequests().asList()
+            val missing = requests.filter { it !in queued }
+            if (missing.isNotEmpty()) {
+                replaceRequestList(missing + queued)
+            }
+        }
+    }
+
     override fun updateRequests(update: (List<String>) -> List<String>?) = timed("CountlyStore_updateRequests") {
         synchronized(lock) {
             val requests = getRequests().asList()
@@ -504,6 +519,20 @@ internal class CountlyStore(
                     events.add(event)
                     writeEventDataToStorage(joinEvents(events))
                 }
+            }
+        }
+    }
+
+    /**
+     * Puts those of [events] that the event queue does not hold into it, as [addBeforeQueuedRequests] does with
+     * requests. The queue gives its events by their time, whatever their order in it.
+     */
+    internal fun addBeforeQueuedEvents(events: List<Event>) {
+        synchronized(lock) {
+            val queued = getEventList()
+            val missing = events.filter { it !in queued }
+            if (missing.isNotEmpty()) {
+                writeEventDataToStorage(joinEvents(missing + queued))
             }
         }
     }
