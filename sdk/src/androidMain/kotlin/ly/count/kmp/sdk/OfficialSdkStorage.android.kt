@@ -10,7 +10,7 @@ import ly.count.kmp.sdk.internal.json.JSONException
 import ly.count.kmp.sdk.internal.json.JSONObject
 
 internal actual fun createOfficialSdkStorage(context: PlatformContext, L: ModuleLog): OfficialSdkStorage? =
-    SharedPreferencesOfficialSdkStorage(context.context.getSharedPreferences(OFFICIAL_SDK_PREFERENCES_FILE, Context.MODE_PRIVATE), L)
+    CountlyAndroidSdkStorage(context.context.getSharedPreferences(OFFICIAL_SDK_PREFERENCES_FILE, Context.MODE_PRIVATE), L)
 
 /** The SharedPreferences file of the Countly Android SDK. */
 private const val OFFICIAL_SDK_PREFERENCES_FILE = "COUNTLY_STORE"
@@ -27,16 +27,13 @@ private const val KEY_DEVICE_ID_TYPE = "ly.count.android.api.DeviceId.type"
 private const val KEY_REQUESTS = "CONNECTIONS"
 private const val KEY_EVENTS = "EVENTS"
 
-/** The key under which this SDK notes in the official SDK's file that it migrated the file's data. */
-private const val KEY_MIGRATED = "ly.count.kmp.sdk.migrated"
-
 /** The device ID type of the official SDK's versions that used the advertising ID as the device ID. */
 private const val DEVICE_ID_TYPE_ADVERTISING_ID = "ADVERTISING_ID"
 
 /** What the Countly Android SDK stored in [preferences]. */
-private class SharedPreferencesOfficialSdkStorage(private val preferences: SharedPreferences, private val L: ModuleLog) : OfficialSdkStorage {
+private class CountlyAndroidSdkStorage(private val preferences: SharedPreferences, private val L: ModuleLog) : OfficialSdkStorage {
     override fun read(customDeviceIdProvided: Boolean): OfficialSdkData? {
-        if (valueOrNull { preferences.getBoolean(KEY_MIGRATED, false) } == true) {
+        if (valueOrNull { preferences.getBoolean(OFFICIAL_SDK_MIGRATED_KEY, false) } == true) {
             return null
         }
 
@@ -72,7 +69,7 @@ private class SharedPreferencesOfficialSdkStorage(private val preferences: Share
 
     override fun markMigrated() {
         //one commit, so the file never holds the queues with the mark or neither
-        preferences.edit().remove(KEY_REQUESTS).remove(KEY_EVENTS).putBoolean(KEY_MIGRATED, true).commit()
+        preferences.edit().remove(KEY_REQUESTS).remove(KEY_EVENTS).putBoolean(OFFICIAL_SDK_MIGRATED_KEY, true).commit()
     }
 
     /**

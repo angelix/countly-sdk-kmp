@@ -14,6 +14,9 @@ internal class OfficialSdkData(
     val events: List<Event>,
 )
 
+/** The key under which this SDK notes in an official SDK's storage that it migrated what the storage held. */
+internal const val OFFICIAL_SDK_MIGRATED_KEY = "ly.count.kmp.sdk.migrated"
+
 /** The storage of the platform's official Countly SDK. */
 internal interface OfficialSdkStorage {
     /**
