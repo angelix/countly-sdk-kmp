@@ -13,7 +13,8 @@ The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on A
 - `suspend` counterparts of the callback-based calls, and flows of the SDK's state: whether it is initialised, its log
   lines, the remote config values and downloads, the device ID, consent and whether a session is running.
 - Android: the activity lifecycle, automatic view tracking and orientation tracking, as the Android SDK. It runs on
-  Android 7.0 (API 24) and later, and asks no core library desugaring of an app.
+  Android 7.0 (API 24) and later, and asks no core library desugaring of an app. An app compiles against Android 17
+  (API 37) or later.
 - iOS: the app's lifecycle from the system's notifications, Kotlin and Objective-C crash reporting, orientation
   tracking and the iOS device metrics.
 - Automatic view tracking on iOS, by the iOS SDK's rules: a view for each view controller that appears, named by

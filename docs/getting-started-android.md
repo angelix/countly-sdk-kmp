@@ -5,6 +5,9 @@ The SDK runs on Android 7.0 (API 24) and later, in apps with or without
 shared module as the [README](../README.md#installation) shows; Android apps that do not share code with other
 platforms add the same dependency to their app module.
 
+An app compiles against Android 17 (API 37) or later, `compileSdk = 37`: OkHttp 5.5, which the SDK sends its requests
+with on Android, asks for it. The SDK's own code asks for API 33.
+
 ## Permissions
 
 The SDK sends its data over the network. Declare the permission in your app's manifest, as for the official SDK:

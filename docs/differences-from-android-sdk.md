@@ -40,6 +40,8 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   sent.
 - **Android 7.0 (API 24)** is the oldest Android version, where the Android SDK runs from API 21. As the Android SDK,
   it asks no core library desugaring of an app.
+- **The compile SDK** of an app is Android 17 (API 37) or later, which OkHttp 5.5 asks for; the SDK's own code asks for
+  API 33. The Android SDK asks for API 24.
 - **Sockets.** Android's `TrafficStats` socket tagging is not done, as the OkHttp engine opens its sockets on threads
   of its own. An app using StrictMode's `detectUntaggedSockets()` sees the SDK's sockets reported.
 - **The app's callbacks.** The remote config and feedback callbacks run on the main thread on Android and iOS; the
