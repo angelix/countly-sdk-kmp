@@ -41,6 +41,10 @@ The package holds the generated Swift sources and a static library with the SDK,
 runtime, once for devices and once for simulators on Apple silicon. The release package is 41 MB, 20 MB for each
 library, and the debug package 155 MB. The published package is the release one.
 
+Its second product, `CountlyNotificationService`, is for an app's notification service extension, which adds the buttons
+and the picture of a push notification: [Push notifications on iOS](push-notifications-ios.md) shows how. It does not
+link the SDK into the extension.
+
 The package brings the SDK's privacy manifest, which gives Apple the reasons for the system's APIs the SDK uses.
 [Getting started on iOS](getting-started-ios.md#privacy-manifest) says what it holds, and what an app adds to its own.
 
@@ -344,7 +348,8 @@ listener for the server. They are not part of `./gradlew check`. To run them, ru
 `swift-package/run-swift-tests.sh`: it builds the debug package with
 `./gradlew :swift-package:exportDebugSwiftPackage`, then runs `xcodebuild test -scheme CountlySwiftTests` in
 `swift-package/SwiftTests`, on the simulator whose identifier it is given or else on the first iPhone of the newest
-iOS the Mac has a simulator for. The Swift code of this guide is built with them, from
+iOS the Mac has a simulator for. With `SWIFT_PACKAGE_BUILD=Release` in its environment, the script does the same with
+the release package. The Swift code of this guide is built with the tests, from
 `swift-package/SwiftTests/Sources/GuideSamples`. The package was run on simulators only, not on a device.
 
 `./gradlew :swift-package:check` builds the debug package and compares its Swift API with the SDK's ABI dump,
@@ -352,4 +357,4 @@ iOS the Mac has a simulator for. The Swift code of this guide is built with them
 an `Array`, and when Swift export marked something as unavailable.
 
 On every commit to `main`, the workflow `.github/workflows/publish-swift-package.yml` runs that check and the Swift
-tests, and publishes the release package only when both pass.
+tests, on the debug package and on the release one, and publishes the release package only when all pass.

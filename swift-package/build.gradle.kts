@@ -2,7 +2,8 @@
 // written in Swift. The module has no API of its own. The SDK is exported through it, and not by itself, so that the
 // libraries in the SDK's API are exported only as far as that API uses them.
 // ./gradlew :swift-package:exportReleaseSwiftPackage writes the package to SwiftPackage/Release.
-// Both packages carry PrivacyInfo.xcprivacy, the SDK's privacy manifest, as a resource.
+// Both packages carry PrivacyInfo.xcprivacy, the SDK's privacy manifest, as a resource, and the Swift file of
+// notification-service-ios as a product of its own, which an app's notification service extension links without the SDK.
 // ./gradlew :swift-package:check exports the debug package and checks that its Swift API holds the SDK's functions, and
 // that the privacy manifest gives a reason for each of the system's APIs its library uses and Apple asks a reason for.
 // run-swift-tests.sh runs the Swift tests of SwiftTests against the debug package, on the simulator that
@@ -34,18 +35,25 @@ kotlin {
     }
 }
 
-// Swift export writes a package without resources, so the export puts the privacy manifest beside the sources of the
-// target Countly, and names it as that target's resource in Package.swift.
+// Swift export writes a package of the SDK alone, so the export puts the privacy manifest beside the sources of the target
+// Countly and the notification service file beside the other targets, and names both in Package.swift.
 tasks.withType<Sync>().matching { it.name == "exportDebugSwiftPackage" || it.name == "exportReleaseSwiftPackage" }.configureEach {
     from("PrivacyInfo.xcprivacy") { into("Sources/Countly") }
+    from(rootProject.file("notification-service-ios/Sources")) { into("Sources") }
     doLast {
         val packageManifest = destinationDir.resolve("Package.swift")
-        val countlyTarget = Regex("""(name: "Countly",\s*dependencies: \[[^]]*])""")
-        val content = packageManifest.readText()
-        require(countlyTarget.findAll(content).count() == 1) { "No single target Countly to give a resource in $packageManifest" }
-        packageManifest.writeText(
-            countlyTarget.replace(content) { "${it.value},\n            resources: [.copy(\"PrivacyInfo.xcprivacy\")]" },
-        )
+        var content = packageManifest.readText()
+        fun addAfter(place: Regex, addition: String) {
+            val match = requireNotNull(place.findAll(content).singleOrNull()) { "Not a single match of $place in $packageManifest" }
+            content = content.replaceRange(match.range, match.value + addition)
+        }
+        addAfter(Regex("""name: "Countly",\s*dependencies: \[[^]]*]"""), """,
+            resources: [.copy("PrivacyInfo.xcprivacy")]""")
+        addAfter(Regex("""(?m)^    products: \[$"""), """
+        .library(name: "CountlyNotificationService", targets: ["CountlyNotificationService"]),""")
+        addAfter(Regex("""(?m)^    targets: \[$"""), """
+        .target(name: "CountlyNotificationService"),""")
+        packageManifest.writeText(content)
     }
 }
 
