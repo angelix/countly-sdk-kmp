@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/angelix/countly-sdk-kmp/actions/workflows/publish-snapshot.yml"><img src="https://img.shields.io/github/actions/workflow/status/angelix/countly-sdk-kmp/publish-snapshot.yml?branch=main&amp;label=build" alt="Build"></a>
+  <a href="#installation"><img src="https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Frepo1.maven.org%2Fmaven2%2Fio%2Fgithub%2Fangelix%2Fcountly-sdk-kmp%2Fmaven-metadata.xml&amp;label=release" alt="Release"></a>
   <a href="#installation"><img src="https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fio%2Fgithub%2Fangelix%2Fcountly-sdk-kmp%2Fmaven-metadata.xml&amp;label=snapshot" alt="Snapshot"></a>
   <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF.svg?logo=kotlin&amp;logoColor=white" alt="Kotlin 2.5.0">
   <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20JVM-green.svg" alt="Platforms: Android, iOS, JVM">
@@ -57,7 +58,7 @@ The SDK is one artifact for every platform. Add it to your version catalog, `gra
 
 ```toml
 [versions]
-countly-sdk = "0.1.0-SNAPSHOT"
+countly-sdk = "0.1.0"
 
 [libraries]
 countly-sdk = { module = "io.github.angelix:countly-sdk-kmp", version.ref = "countly-sdk" }
@@ -75,10 +76,13 @@ kotlin {
 }
 ```
 
-Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.1.0-SNAPSHOT")`.
+Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.1.0")`.
 
-`0.1.0-SNAPSHOT` is a snapshot: every commit to `main` publishes one to Maven Central's snapshot repository. Add that
-repository to your project's `settings.gradle.kts`:
+A release is on Maven Central and needs no repository beside `mavenCentral()`.
+
+Every commit to `main` also publishes a snapshot to Maven Central's snapshot repository. A snapshot has the version on
+`main` with `-SNAPSHOT`; the badge at the top of this page shows it. To use one, add that repository to your project's
+`settings.gradle.kts`:
 
 ```kts
 dependencyResolutionManagement {
@@ -90,9 +94,6 @@ dependencyResolutionManagement {
 
 The repository keeps a snapshot for 90 days. Gradle looks for a newer snapshot once a day; run a build with
 `--refresh-dependencies` to make it look at once.
-
-A release goes to Maven Central itself, under the same coordinates without `-SNAPSHOT`, and needs no repository
-beside `mavenCentral()`.
 
 To use a build of your own instead, run `./gradlew :sdk:publishToMavenLocal` in a clone of this repository and add
 `mavenLocal()` to your project's repositories.

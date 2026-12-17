@@ -73,7 +73,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api("io.github.angelix:countly-sdk-kmp:0.1.0-SNAPSHOT")
+            api("io.github.angelix:countly-sdk-kmp:0.1.0")
         }
     }
 }
