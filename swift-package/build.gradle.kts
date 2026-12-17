@@ -7,8 +7,8 @@
 // ./gradlew :swift-package:check exports the debug package and checks that its Swift API holds the SDK's functions, and
 // that the privacy manifest gives a reason for each of the system's APIs its library uses and Apple asks a reason for.
 // run-swift-tests.sh runs the Swift tests of SwiftTests against the debug package, on the simulator that
-// test-simulator.sh prints when none is named, and publish-package-branch.sh publishes the release package as a branch
-// of a git repository.
+// test-simulator.sh prints when none is named, publish-package-branch.sh publishes the release package as a branch of a
+// git repository, and publish-package-version.sh as a version that apps name.
 
 import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 

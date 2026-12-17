@@ -1,9 +1,15 @@
-# Publishes a release of the SDK to Maven Central when a tag of the form v<version> is pushed, such as v0.1.0: checks
-# that the tagged commit is on main, runs the checks the snapshot workflow runs, then signs the artifacts of every
-# target, uploads them and releases them as io.github.angelix:countly-sdk-kmp. The build refuses a tag that names
-# another version than the SDK's own. A release on Maven Central can not be changed or removed.
+# Publishes a release of the SDK when a tag of the form v<version> is pushed, such as v0.1.0: to Maven Central, and then
+# as a version of the Swift package.
+# Maven Central: checks that the tagged commit is on main, runs the checks the snapshot workflow runs, then signs the
+# artifacts of every target, uploads them and releases them as io.github.angelix:countly-sdk-kmp. The build refuses a
+# tag that names another version than the SDK's own. A release on Maven Central can not be changed or removed.
+# The Swift package: runs the checks of the Swift API on the release package, then puts its library on this repository's
+# GitHub release and the rest of it in https://github.com/angelix/countly-sdk-kmp-swift, tagged with the version. When
+# this part fails, it is run again by itself with "Re-run failed jobs", which does not publish to Maven Central again.
 # The repository's secrets MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD hold a user token of the Central Portal;
 # SIGNING_KEY holds the armored private PGP key the files are signed with and SIGNING_KEY_PASSWORD its password.
+# SWIFT_PACKAGE_DEPLOY_KEY holds the private SSH key whose public part is a deploy key with write access of the Swift
+# package's repository.
 name: Publish release
 
 on:
@@ -50,3 +56,52 @@ jobs:
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+  publish-swift-package:
+    needs: publish
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      # To put the library on this repository's release.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The token that can write is handed to the last step only, and not kept in the clone for the steps between.
+          persist-credentials: false
+
+      # Booted before the build, so that it has settled when the tests start.
+      - name: Boot the simulator of the Swift tests
+        run: |
+          simulator="$(swift-package/test-simulator.sh)"
+          xcrun simctl boot "$simulator"
+          echo "SIMULATOR=$simulator" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Name the release for the build
+        run: echo "ORG_GRADLE_PROJECT_releaseVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Check that the Swift API holds the SDK's functions
+        run: ./gradlew :swift-package:check
+
+      - name: Export the release package and run the Swift tests on it
+        env:
+          SWIFT_PACKAGE_BUILD: Release
+        run: swift-package/run-swift-tests.sh "$SIMULATOR"
+
+      - name: Publish the package's version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SWIFT_PACKAGE_DEPLOY_KEY: ${{ secrets.SWIFT_PACKAGE_DEPLOY_KEY }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          (umask 077 && printf '%s\n' "$SWIFT_PACKAGE_DEPLOY_KEY" > "$RUNNER_TEMP/deploy-key")
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known-hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy-key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known-hosts"
+          swift-package/publish-package-version.sh "${GITHUB_REF_NAME#v}" "${GITHUB_SHA}" "${GITHUB_REPOSITORY}" "git@github.com:${GITHUB_REPOSITORY}-swift.git"

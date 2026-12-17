@@ -5,6 +5,8 @@
 - iOS: a privacy manifest, which gives the reasons for the system's APIs the SDK uses that Apple asks a reason for. The
   Swift package brings it; an app with a Kotlin module copies it into its own, as
   [Getting started on iOS](docs/getting-started-ios.md#privacy-manifest) describes.
+- An app written in Swift adds the SDK by version, as the Swift package in
+  [countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift).
 - The Swift package has a second product, `CountlyNotificationService`: the Swift file for an app's notification service
   extension, which an app had to copy.
 - iOS: a crash report has the device's disk space only when the app calls `enableDiskSpaceInCrashReports()`.

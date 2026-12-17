@@ -19,14 +19,18 @@ target: it would hold two Kotlin runtimes.
 
 ## An app without Kotlin code
 
-Every commit to `main` publishes the SDK as a Swift package, on the branch `swift-package` of this repository. In
-Xcode choose File > Add Package Dependencies, enter `https://github.com/angelix/countly-sdk-kmp`, choose the branch
-`swift-package` as the dependency rule, and add the product `CountlySDKLibrary` to the app's target. A package manifest
-names it as `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`.
+From version 0.2.0 on, each release of the SDK is a version of the Swift package in
+[countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift). In Xcode choose File > Add Package
+Dependencies, enter `https://github.com/angelix/countly-sdk-kmp-swift`, choose the version, and add the product
+`CountlySDKLibrary` to the app's target. A package manifest names it as
+`.package(url: "https://github.com/angelix/countly-sdk-kmp-swift", from: "0.2.0")`.
 
-The branch holds the package of the last commit only, as one commit that each publication replaces. Xcode keeps the
-commit an app was resolved to in `Package.resolved`. Once that package was replaced, a fresh checkout of the app may
-not find it: File > Packages > Update to Latest Package Versions moves the app to the package the branch holds.
+For what is not released yet, every commit to `main` publishes the package on the branch `swift-package` of the SDK's
+own repository: `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`, or in Xcode
+that address with the branch as the dependency rule. The branch holds the package of the last commit only, as one
+commit that each publication replaces. Xcode keeps the commit an app was resolved to in `Package.resolved`. Once that
+package was replaced, a fresh checkout of the app may not find it: File > Packages > Update to Latest Package Versions
+moves the app to the package the branch holds.
 
 To use a build of your own instead, run `./gradlew :swift-package:exportReleaseSwiftPackage` in a clone of this
 repository, on a Mac with Xcode. It writes the package to `swift-package/SwiftPackage/Release`. In Xcode choose File >
@@ -39,7 +43,8 @@ configuration.
 
 The package holds the generated Swift sources and a static library with the SDK, the libraries it uses and the Kotlin
 runtime, once for devices and once for simulators on Apple silicon. The release package is 41 MB, 20 MB for each
-library, and the debug package 155 MB. The published package is the release one.
+library, and the debug package 155 MB. The published package is the release one. A version's library is downloaded as a
+zip file of 11 MB from the SDK's release on GitHub.
 
 Its second product, `CountlyNotificationService`, is for an app's notification service extension, which adds the buttons
 and the picture of a push notification: [Push notifications on iOS](push-notifications-ios.md) shows how. It does not
@@ -358,3 +363,5 @@ an `Array`, and when Swift export marked something as unavailable.
 
 On every commit to `main`, the workflow `.github/workflows/publish-swift-package.yml` runs that check and the Swift
 tests, on the debug package and on the release one, and publishes the release package only when all pass.
+For a release, `.github/workflows/publish-release.yml` runs the check and the tests on the release package before it
+publishes the version.
