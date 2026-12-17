@@ -46,6 +46,10 @@ countly.onStart()
 countly.onStop()
 ```
 
+An app that runs its sessions itself also ends the session of a user who signs out, before
+`deviceId().changeWithoutMerge(...)`. The change leaves a manual session running, and while one runs the next
+`beginSession()` is ignored, so the next user would have no session.
+
 ## Device metrics
 
 The SDK reads the operating system and its version, the CPU architecture, the locale, the time zone, and the memory and
@@ -69,6 +73,8 @@ Countly.sharedInstance().init(config)
   `halt`. On its first init the SDK registers a shutdown hook. When the JVM exits, the hook writes what the SDK holds
   in memory to its files. It sends nothing: requests still queued are sent after the app's next init. The exit waits
   at most 3 seconds for the files, so an exit called from one of the SDK's callbacks still ends the JVM.
+- **Requests kept from an earlier run** are sent when the app begins a session, or else with the SDK's timer, a minute
+  after the init. `requestQueue().attemptToSendStoredRequests()` sends them at once.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports uncaught exceptions through the default
   uncaught exception handler and then hands them on to the handler that was in place before it. With no handler in
   place before it, the exception is printed as the JVM prints it. `enableRecordAllThreadsWithCrash()` adds every
