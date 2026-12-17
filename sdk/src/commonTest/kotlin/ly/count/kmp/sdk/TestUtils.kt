@@ -141,7 +141,7 @@ internal object TestUtils {
     /** Checks that a request names this SDK and its version. */
     fun validateSdkIdentityParams(params: Map<String, String>) {
         assertEquals(SDK_NAME, params["sdk_name"])
-        assertEquals("0.1.0", params["sdk_version"])
+        assertEquals("0.2.0", params["sdk_version"])
     }
 
     /** A map of the alternating keys and values in [pairs]. */
