@@ -26,7 +26,7 @@ class RecordedDataTest : EndToEndTest() {
 
         awaitRequest(app, "end_session")
         val begin = awaitRequest(app, "begin_session")
-        assertEquals("kmp-native-jvm", begin.parameters["sdk_name"])
+        assertEquals("kotlin-kmp-jvm", begin.parameters["sdk_name"])
         val user = await("user with a session", { app.users() }) { users -> users.any { "sc" in it } }.single()
         assertEquals("a device", user.text("did"))
         assertEquals("1", user.text("sc"))

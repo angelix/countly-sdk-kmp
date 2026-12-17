@@ -10,5 +10,5 @@ class SdkIdentityTest {
     fun sdkVersionIsOwnVersion() = assertEquals("0.2.0", SDK_VERSION)
 
     @Test
-    fun sdkNameIsKmpNative() = assertTrue(SDK_NAME.startsWith("kmp-native-"))
+    fun sdkNameNamesTheLanguageAndKmp() = assertTrue(SDK_NAME.startsWith("kotlin-kmp-"))
 }

@@ -2,7 +2,7 @@
 // platform its feedback and rating widgets name, as the Android SDK names it.
 package ly.count.kmp.sdk
 
-internal actual val SDK_NAME: String = "kmp-native-android"
+internal actual val SDK_NAME: String = "kotlin-kmp-android"
 
 internal actual val PLATFORM_NAME: String = "Android"
 

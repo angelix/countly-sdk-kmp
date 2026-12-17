@@ -2,7 +2,7 @@
 // platform, and the platform its feedback and rating widgets name, as the Java SDK names it.
 package ly.count.kmp.sdk
 
-internal actual val SDK_NAME: String = "kmp-native-jvm"
+internal actual val SDK_NAME: String = "kotlin-kmp-jvm"
 
 internal actual val PLATFORM_NAME: String = System.getProperty("os.name")
 

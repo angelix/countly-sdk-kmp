@@ -30,8 +30,8 @@ Android and Java types that common Kotlin does not have are replaced by their Ko
   value, comments and text after the end; this SDK logs that it can not read such text and leaves it out.
 - **`MetricProvider`**: none of its methods takes a `Context`, and it has no `getDisplayMetrics`. Every method returns
   null by default, which leaves that metric to the SDK, so a provider overrides only the metrics it replaces.
-- **SDK identity.** Requests carry `sdk_name` `kmp-native-android`, `kmp-native-ios` or `kmp-native-jvm`, and this
-  SDK's own version, `0.1.0`, as `sdk_version`. The server tells this SDK's data from the official SDKs' by them.
+- **SDK identity.** Requests carry `sdk_name` `kotlin-kmp-android`, `kotlin-kmp-ios` or `kotlin-kmp-jvm`, and this
+  SDK's own version as `sdk_version`. The server tells this SDK's data from the official SDKs' by them.
 - **Storage.** The SDK keeps its data apart from the official SDKs' and does not read what they stored, unless the
   config says so: with `enableMigrationFromOfficialSdk()` the SDK takes over the official SDK's device ID, the
   requests it had not sent and, on Android, its events. See

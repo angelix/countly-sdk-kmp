@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class SdkIdentityJvmTest {
     @Test
-    fun sdkNameNamesPlatform() = assertEquals("kmp-native-jvm", SDK_NAME)
+    fun sdkNameNamesPlatform() = assertEquals("kotlin-kmp-jvm", SDK_NAME)
 
     @Test
     fun platformNameIsTheViewSegment() = assertEquals(System.getProperty("os.name"), PLATFORM_NAME)

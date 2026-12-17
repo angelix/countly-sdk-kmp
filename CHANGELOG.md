@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- The SDK names itself `kotlin-kmp-android`, `kotlin-kmp-ios` or `kotlin-kmp-jvm` to the server, in the form the official
+  SDKs' names have. What version 0.1.0 sent stays under `kmp-native-android`, `kmp-native-ios` and `kmp-native-jvm`.
 - iOS: a privacy manifest, which gives the reasons for the system's APIs the SDK uses that Apple asks a reason for. The
   Swift package brings it; an app with a Kotlin module copies it into its own, as
   [Getting started on iOS](docs/getting-started-ios.md#privacy-manifest) describes.

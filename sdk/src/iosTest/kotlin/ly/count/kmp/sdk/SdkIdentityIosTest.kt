@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class SdkIdentityIosTest {
     @Test
-    fun sdkNameNamesPlatform() = assertEquals("kmp-native-ios", SDK_NAME)
+    fun sdkNameNamesPlatform() = assertEquals("kotlin-kmp-ios", SDK_NAME)
 
     @Test
     fun platformNameIsTheViewSegment() = assertEquals("iOS", PLATFORM_NAME)

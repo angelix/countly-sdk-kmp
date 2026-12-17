@@ -2,7 +2,7 @@
 // platform its feedback and rating widgets name, as the iOS SDK names it.
 package ly.count.kmp.sdk
 
-internal actual val SDK_NAME: String = "kmp-native-ios"
+internal actual val SDK_NAME: String = "kotlin-kmp-ios"
 
 internal actual val PLATFORM_NAME: String = "iOS"
 
