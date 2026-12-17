@@ -373,6 +373,7 @@ this repository.
 ```bash
 ./gradlew :sdk:check                # the tests on the JVM, on Android's host and on an iOS simulator, and the ABI check
 ./gradlew :swift-package:check      # exports the Swift package and checks its API against the SDK's
+./gradlew :end-to-end-tests:jvmTest # the SDK against a real Countly server, which it runs in Docker
 ./gradlew :sdk:publishToMavenLocal  # a build of your own, for mavenLocal()
 ./gradlew :sdk:dokkaGenerate        # the API reference, in sdk/build/dokka/html
 ```

@@ -25,3 +25,4 @@ rootProject.name = "countly-sdk-kmp"
 
 include(":sdk")
 include(":swift-package")
+include(":end-to-end-tests")
