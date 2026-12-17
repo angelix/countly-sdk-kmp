@@ -103,3 +103,7 @@ The SDK logs each of these, and none of them stops `init`.
   official SDK is not affected.
 - An `init` before the device's first unlock was tried on the simulator, with a file the app may not read, and not on
   a locked iPhone.
+- On iOS the data is that of the Countly iOS SDK, [countly-sdk-ios](https://github.com/Countly/countly-sdk-ios). The
+  Countly Swift SDK, [countly-sdk-swift](https://github.com/Countly/countly-sdk-swift), keeps its device ID in the same
+  place and its requests in a database of its own: from an app that used it, the device ID is taken and the requests
+  are not. This was read in the source of its version 26.8.0, and not tried with its data.
