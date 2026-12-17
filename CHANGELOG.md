@@ -7,6 +7,10 @@
   [Getting started on iOS](docs/getting-started-ios.md#privacy-manifest) describes.
 - An app written in Swift adds the SDK by version, as the Swift package in
   [countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift).
+- The Swift package adds calls written for Swift to the generated API: `Countly.start(config)`, `Countly.shared` and
+  `record(...)` for events and errors, with Swift's own values. A crash filter reads and changes `segmentation`,
+  `metrics` and `breadcrumbs`, and `variantValues` gives an experiment's variants, where the generated getters end the
+  app. [The Swift API](docs/swift-api.md#what-the-package-adds) lists them.
 - The Swift package has a second product, `CountlyNotificationService`: the Swift file for an app's notification service
   extension, which an app had to copy.
 - iOS: a crash report has the device's disk space only when the app calls `enableDiskSpaceInCrashReports()`.

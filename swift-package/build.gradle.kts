@@ -1,6 +1,7 @@
 // Builds the Swift package of the SDK with Kotlin's Swift export: the SDK's API as the Swift module Countly, for apps
-// written in Swift. The module has no API of its own. The SDK is exported through it, and not by itself, so that the
-// libraries in the SDK's API are exported only as far as that API uses them.
+// written in Swift. The SDK is exported through this module, and not by itself, so that the libraries in the SDK's API are
+// exported only as far as that API uses them. The module has no Kotlin API of its own. What it adds is in Sources: the
+// Swift file SwiftCalls.swift, which becomes part of the Swift module Countly.
 // ./gradlew :swift-package:exportReleaseSwiftPackage writes the package to SwiftPackage/Release.
 // Both packages carry PrivacyInfo.xcprivacy, the SDK's privacy manifest, as a resource, and the Swift file of
 // notification-service-ios as a product of its own, which an app's notification service extension links without the SDK.
@@ -35,9 +36,11 @@ kotlin {
     }
 }
 
-// Swift export writes a package of the SDK alone, so the export puts the privacy manifest beside the sources of the target
-// Countly and the notification service file beside the other targets, and names both in Package.swift.
+// Swift export writes a package of the SDK alone, so the export puts the Swift file of Sources and the privacy manifest
+// beside the sources of the target Countly and the notification service file beside the other targets. The manifest and
+// the notification service file it names in Package.swift.
 tasks.withType<Sync>().matching { it.name == "exportDebugSwiftPackage" || it.name == "exportReleaseSwiftPackage" }.configureEach {
+    from("Sources") { into("Sources") }
     from("PrivacyInfo.xcprivacy") { into("Sources/Countly") }
     from(rootProject.file("notification-service-ios/Sources")) { into("Sources") }
     doLast {
