@@ -15,6 +15,9 @@
   app. [The Swift API](docs/swift-api.md#what-the-package-adds) lists them.
 - The Swift package has a second product, `CountlyNotificationService`: the Swift file for an app's notification service
   extension, which an app had to copy.
+- iOS: an init before the first unlock after the device restarted goes on with the stored device ID, where it generated
+  another one. It reads a copy of the ID, which an app updated from 0.1.0 has from its first init after an unlock:
+  [Getting started on iOS](docs/getting-started-ios.md#what-the-sdk-does-on-ios) describes it.
 - iOS: a crash report has the device's disk space only when the app calls `enableDiskSpaceInCrashReports()`.
 
 ## 0.1.0

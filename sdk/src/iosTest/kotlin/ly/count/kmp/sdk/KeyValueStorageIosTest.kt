@@ -2,13 +2,15 @@
 // instance, and checks the suite names the default and named storages use, and that the request queue, which
 // NSUserDefaults refuses on devices from 4 MB, is kept in a file of its own in Application Support, shared by the
 // storages over one suite. A store in explicit storage mode keeps the requests of a queue file it could not read at
-// first.
+// first. The device ID and its type have copies in files of their own, which keep the ID when the suite gives nothing,
+// as before the first unlock after the device restarted.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSLibraryDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -39,11 +41,37 @@ class KeyValueStorageIosTest : KeyValueStorageContractTest() {
         namespaces.forEach {
             NSUserDefaults.standardUserDefaults.removePersistentDomainForName("ly.count.kmp.sdk.$it")
             NSFileManager.defaultManager.removeItemAtPath(applicationSupport() + "/ly.count.kmp.sdk.$it", null)
+            NSFileManager.defaultManager.removeItemAtPath(suiteFile(it.removePrefix(prefix + "_")), null)
         }
     }
 
     private fun applicationSupport(): String =
         NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String
+
+    private fun suiteName(namespace: String): String = "ly.count.kmp.sdk.${prefix}_$namespace"
+
+    /** The file the system keeps the suite of [namespace] in. */
+    private fun suiteFile(namespace: String): String =
+        (NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, true).first() as String) + "/Preferences/${suiteName(namespace)}.plist"
+
+    /** The file that keeps the copy of the device ID of the storage [create] gives for [namespace]. */
+    private fun deviceIdFile(namespace: String): String = applicationSupport() + "/${suiteName(namespace)}/device_id"
+
+    /** The device ID an init over the storage of [namespace] uses, with [providedId] from the app. */
+    private fun deviceIdAtInit(namespace: String, providedId: String? = null): DeviceId =
+        DeviceId(providedId, CountlyStore(create(namespace), ModuleLog()), ModuleLog(), OpenUDIDProvider.random)
+
+    /** Makes the suite of [namespace] give nothing, as every suite does before the first unlock after a restart. */
+    private fun emptySuite(namespace: String) {
+        NSUserDefaults.standardUserDefaults.removePersistentDomainForName(suiteName(namespace))
+        assertNull(NSUserDefaults(suiteName = suiteName(namespace)).stringForKey(CountlyStore.PREFERENCE_KEY_ID_ID))
+    }
+
+    /** Puts a file the app may not read where the system keeps the suite of [namespace]. */
+    private fun unreadableSuiteFile(namespace: String) {
+        assertTrue(NSString.create(string = "stored").writeToFile(suiteFile(namespace), true, NSUTF8StringEncoding, null))
+        assertEquals(0, chmod(suiteFile(namespace), 0.toUShort()))
+    }
 
     /** The file that keeps the request queue of the storage [create] gives for [namespace]. */
     private fun requestQueueFile(namespace: String): String = applicationSupport() + "/ly.count.kmp.sdk.${prefix}_$namespace/request_queue"
@@ -144,6 +172,102 @@ class KeyValueStorageIosTest : KeyValueStorageContractTest() {
         store.addRequest("added=2", false)
         store.esWriteCacheToStorage(null)
         assertEquals("stored=1:::added=1:::added=2", readFile(path))
+    }
+
+    /** An init while the suite gives nothing goes on with the ID the SDK generated before. */
+    @Test
+    fun suiteThatGivesNothing_keepsTheGeneratedDeviceId() {
+        val generated = deviceIdAtInit("generated").getCurrentId()
+
+        emptySuite("generated")
+
+        assertTrue(create("generated").contains(CountlyStore.PREFERENCE_KEY_ID_ID))
+        assertEquals(generated, deviceIdAtInit("generated").getCurrentId())
+    }
+
+    /** An init while the suite gives nothing goes on with the app's ID, and knows it is the app's. */
+    @Test
+    fun suiteThatGivesNothing_keepsTheAppsDeviceIdAndItsType() {
+        deviceIdAtInit("supplied", providedId = "user")
+
+        emptySuite("supplied")
+
+        val kept = deviceIdAtInit("supplied")
+        assertEquals("user", kept.getCurrentId())
+        assertEquals(DeviceIdType.DEVELOPER_SUPPLIED, kept.getType())
+    }
+
+    /**
+     * The copies are in their files as soon as the ID is set, without a flush. The simulator does not tell a file's
+     * protection, so that these have none is not checked.
+     */
+    @Test
+    fun deviceIdSet_itsCopiesAreInTheirFilesAtOnce() {
+        deviceIdAtInit("copied", providedId = "user")
+
+        assertEquals("user", readFile(deviceIdFile("copied")))
+        assertEquals(DeviceIdType.DEVELOPER_SUPPLIED.name, readFile(deviceIdFile("copied") + "_type"))
+    }
+
+    /** A device ID the suite holds without a copy gets one when it is read. */
+    @Test
+    fun deviceIdInTheSuiteOnly_getsItsCopy() {
+        create("suite-only")
+        NSUserDefaults(suiteName = suiteName("suite-only")).apply {
+            setObject("user", CountlyStore.PREFERENCE_KEY_ID_ID)
+            setObject(DeviceIdType.DEVELOPER_SUPPLIED.name, CountlyStore.PREFERENCE_KEY_ID_TYPE)
+        }
+
+        assertEquals("user", deviceIdAtInit("suite-only").getCurrentId())
+
+        assertEquals("user", readFile(deviceIdFile("suite-only")))
+    }
+
+    /**
+     * Without a copy and with a suite the app may not read yet, the stored ID is not known: the ID generated
+     * meanwhile gets no copy, which would take the stored one's place for good.
+     */
+    @Test
+    fun suiteNotReadableYetAndNoCopy_generatedDeviceIdGetsNoCopy() {
+        unreadableSuiteFile("unknown")
+
+        deviceIdAtInit("unknown")
+
+        assertFalse(NSFileManager.defaultManager.fileExistsAtPath(deviceIdFile("unknown")))
+    }
+
+    /** A change of the device ID while the suite can not be read reaches the copy, and the copy counts from then on. */
+    @Test
+    fun suiteNotReadableYet_changedDeviceIdIsKeptInTheCopy() {
+        val file = deviceIdFile("changed")
+        NSFileManager.defaultManager.createDirectoryAtPath(file.substringBeforeLast('/'), true, null, null)
+        NSString.create(string = "before").writeToFile(file, true, NSUTF8StringEncoding, null)
+        NSString.create(string = DeviceIdType.DEVELOPER_SUPPLIED.name).writeToFile(file + "_type", true, NSUTF8StringEncoding, null)
+        unreadableSuiteFile("changed")
+
+        deviceIdAtInit("changed").changeToCustomId("after")
+        NSUserDefaults(suiteName = suiteName("changed")).setObject("before", CountlyStore.PREFERENCE_KEY_ID_ID)
+
+        assertEquals("after", readFile(file))
+        assertEquals("after", deviceIdAtInit("changed").getCurrentId())
+    }
+
+    /** Forgetting the device ID, alone or with everything stored, leaves no copy of it. */
+    @Test
+    fun deviceIdRemovedOrCleared_leavesNoCopy() {
+        val storage = create("forgotten")
+        val store = CountlyStore(storage, ModuleLog())
+        store.setDeviceID("user")
+        assertTrue(NSFileManager.defaultManager.fileExistsAtPath(deviceIdFile("forgotten")))
+        store.setDeviceID(null)
+        assertNull(store.getDeviceID())
+        assertFalse(NSFileManager.defaultManager.fileExistsAtPath(deviceIdFile("forgotten")))
+
+        store.setDeviceID("user")
+        storage.clear()
+        storage.flush()
+        assertNull(store.getDeviceID())
+        assertFalse(NSFileManager.defaultManager.fileExistsAtPath(deviceIdFile("forgotten")))
     }
 
     @Test

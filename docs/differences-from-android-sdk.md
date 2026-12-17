@@ -309,7 +309,7 @@ the Android SDK.
 | What a crash report carries to symbolicate its stack trace | Nothing: the trace names its frames | The binary images of the trace and the app's executable, as the iOS SDK sends them | Nothing: the trace names its frames |
 | Native crashes | The dumps that Countly's `sdk-native` writes, reported at the next init | The signals that end the app, recorded as they arrive, as the iOS SDK records them | Not applicable |
 | App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |
-| Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and a file in Application Support for its request queue | A properties file per instance in the storage directory |
+| Storage | A `SharedPreferences` file per instance | A `NSUserDefaults` suite per instance, and files in Application Support for its request queue and a copy of its device ID | A properties file per instance in the storage directory |
 | HTTP engine | Ktor with OkHttp | Ktor with Darwin | Ktor with OkHttp |
 | Push notifications | FCM or HMS; the app's messaging service hands the token and the messages to the SDK | APNs; the app's delegates forward to the SDK | Not applicable |
 

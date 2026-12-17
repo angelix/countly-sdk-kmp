@@ -176,7 +176,12 @@ this has to meet that condition.
   iOS SDK does. The suites are not the official iOS SDK's, so an app moving from it starts with a new device ID unless
   it sets one. When the app runs before the device was first unlocked after a restart, the queue's file can not be read
   yet: its requests are kept, and the ones recorded meanwhile join them once it can be. Until then the ones recorded
-  meanwhile are held in memory only, and are lost if the app ends first.
+  meanwhile are held in memory only, and are lost if the app ends first. The suite gives no values then either, so the
+  SDK keeps a copy of the device ID and its type in files without
+  [file protection](https://developer.apple.com/documentation/foundation/nsfileprotectionnone), and goes on with the
+  same device ID. Someone who can read the files of a phone that was not unlocked since its restart can read that ID:
+  leave names and email addresses out of an ID the app sets. This was tried on the simulator, with files the app may
+  not read, and not on a locked iPhone.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports Kotlin exceptions nothing caught and
   Objective-C exceptions nothing caught, then hands them on to the handlers that were in place before it. A crash
   report carries the crashing thread's stack trace only, so `enableRecordAllThreadsWithCrash()` adds nothing on iOS.

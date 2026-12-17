@@ -1,9 +1,10 @@
 // One stored value kept in a file of its own, for the iOS storage's request queue, which NSUserDefaults refuses on
-// devices from 4 MB. The value is read once; after a change it is written back on a background thread, several
-// changes in quick succession in a single write, or at once on request. Foundation writes it to a temporary file that
-// then replaces the real one, so the file always holds a complete earlier or later value. A file the app may not read
-// yet, as before the first unlock after the device restarted, keeps its value: nothing is written over it, and once a
-// read finds that it can be read, its value is joined with the one set meanwhile.
+// devices from 4 MB, and for the copies of the device ID and its type. The value is read once; after a change it is
+// written back on a background thread, several changes in quick succession in a single write, or at once on request.
+// Foundation writes it to a temporary file that then replaces the real one, so the file always holds a complete earlier
+// or later value. A file the app may not read yet, as before the first unlock after the device restarted, keeps its
+// value: nothing is written over it, and once a read finds that it can be read, its value is joined with the one set
+// meanwhile.
 package ly.count.kmp.sdk
 
 import kotlinx.atomicfu.atomic
@@ -21,25 +22,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import platform.Foundation.NSDataWritingAtomic
+import platform.Foundation.NSDataWritingFileProtectionNone
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileReadNoPermissionError
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
+import platform.Foundation.dataUsingEncoding
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.writeToFile
 
 /**
  * Keeps one value in the file at [path]. [joined] gives the value of a file that could not be read at first, from
- * what the file held and what was set meanwhile.
+ * what the file held and what was set meanwhile. With [readableBeforeFirstUnlock] the file has no file protection, so
+ * the app may read and write it before the first unlock after the device restarted.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class ValueFile(
     private val path: String,
     private val L: ModuleLog,
+    readableBeforeFirstUnlock: Boolean = false,
     private val joined: (stored: String, setMeanwhile: String) -> String,
 ) {
+    private val writingOptions =
+        if (readableBeforeFirstUnlock) NSDataWritingAtomic or NSDataWritingFileProtectionNone else NSDataWritingAtomic
+
     private val valueLock = SynchronizedObject()
 
     /** Whether the file holds a value the app may not read yet. Guarded by [valueLock]. */
@@ -125,7 +134,7 @@ internal class ValueFile(
                 !fileManager.fileExistsAtPath(path) || fileManager.removeItemAtPath(path, null)
             } else {
                 fileManager.createDirectoryAtPath(path.substringBeforeLast('/'), true, null, null) &&
-                    NSString.create(string = current).writeToFile(path, true, NSUTF8StringEncoding, null)
+                    NSString.create(string = current).dataUsingEncoding(NSUTF8StringEncoding)?.writeToFile(path, writingOptions, null) == true
             }
             if (written) {
                 writtenChangeCount = count
