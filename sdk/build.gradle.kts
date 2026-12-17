@@ -65,6 +65,12 @@ kotlin {
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
+        // The lowest compileSdk the SDK asks of an app: the API level of the newest platform class the SDK's code
+        // names, which R8 looks up in the platform an app compiles against. Left unset, it is the SDK's own compileSdk.
+        aarMetadata {
+            minCompileSdk = libs.versions.android.minCompileSdk.get().toInt()
+        }
+
         // Common tests also run as Android host tests, where android.jar methods such as
         // android.util.Log are stubs; returning default values lets them run without a device.
         withHostTest {

@@ -5,6 +5,7 @@
 kotlin = "2.5.0"
 android-gradle-plugin = "9.5.3"
 android-compileSdk = "37"
+android-minCompileSdk = "33"
 android-minSdk = "24"
 jvm-toolchain = "17"
 dokka = "2.3.0"
