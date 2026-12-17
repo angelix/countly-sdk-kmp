@@ -61,6 +61,8 @@ The product \`CountlySDKLibrary\` is the SDK, which the app's code imports as \`
 \`CountlyNotificationService\` is for an app's notification service extension. The guide is
 [The Swift API](https://github.com/$sdk_repository/blob/$release/docs/swift-api.md).
 
+The SDK is unofficial: Countly does not make or support it.
+
 Kotlin's Swift export generated the package from the commit
 [\`$commit\`](https://github.com/$sdk_repository/commit/$commit) of the SDK's repository, and each release replaces the
 files here: changes and issues belong [there](https://github.com/$sdk_repository).

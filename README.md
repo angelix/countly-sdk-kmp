@@ -28,6 +28,10 @@ same behavior, written once in common code, so an app records sessions, events, 
 remote config and performance traces with one API on Android, iOS and the JVM desktop. On top of the Android SDK's API
 it adds `suspend` functions and flows for Kotlin callers.
 
+> [!NOTE]
+> This SDK is unofficial: Countly does not make or support it. Questions and bug reports about it belong in
+> [this repository's issues](https://github.com/angelix/countly-sdk-kmp/issues), not with Countly.
+
 ## Features
 
 - **One API on Android, iOS and the JVM**: the SDK is written once in common code, so one set of calls serves every
