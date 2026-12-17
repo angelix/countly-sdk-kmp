@@ -797,4 +797,5 @@ final object ly.count.kmp.sdk/AttributionIndirectKey { // ly.count.kmp.sdk/Attri
         final fun <get-AdvertisingID>(): kotlin/String // ly.count.kmp.sdk/AttributionIndirectKey.AdvertisingID.<get-AdvertisingID>|<get-AdvertisingID>(){}[0]
 }
 
+final fun (ly.count.kmp.sdk/CountlyConfig).ly.count.kmp.sdk/enableDiskSpaceInCrashReports(): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/enableDiskSpaceInCrashReports|enableDiskSpaceInCrashReports@ly.count.kmp.sdk.CountlyConfig(){}[0]
 final fun (ly.count.kmp.sdk/CountlyConfig).ly.count.kmp.sdk/setAutomaticViewTrackingExclusions(kotlin.collections/List<kotlin/String>): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/setAutomaticViewTrackingExclusions|setAutomaticViewTrackingExclusions@ly.count.kmp.sdk.CountlyConfig(kotlin.collections.List<kotlin.String>){}[0]

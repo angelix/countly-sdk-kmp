@@ -1,7 +1,8 @@
 // Measures the device metrics on iOS as the Countly iOS SDK does: the device model and CPU from
 // sysctl, the OS, battery, orientation and idiom from UIDevice, the screen from UIScreen, memory
-// from Mach and NSProcessInfo, disk space from the home directory's file system, and whether the
-// device is online from its network interfaces. Metrics the iOS SDK does not send are left out.
+// from Mach and NSProcessInfo, disk space from the home directory's file system when the app asks
+// for it, and whether the device is online from its network interfaces. Metrics the iOS SDK does
+// not send are left out.
 package ly.count.kmp.sdk
 
 import kotlinx.cinterop.ByteVar
@@ -51,8 +52,8 @@ import platform.posix.fopen
 import platform.posix.size_tVar
 import kotlin.math.abs
 
-/** Measures the device metrics of the iOS device the app runs on. */
-internal class IosMetricProvider : MetricProvider {
+/** Measures the device metrics of the iOS device the app runs on, its disk space only when [readsDiskSpace]. */
+internal class IosMetricProvider(private val readsDiskSpace: Boolean) : MetricProvider {
     private val networkInfo by lazy { CTTelephonyNetworkInfo() }
 
     override fun getOS(): String = "iOS"
@@ -117,6 +118,9 @@ internal class IosMetricProvider : MetricProvider {
     override fun isOnline(): String = onlineStatus(ipv4InterfaceNames())
 
     override fun getDiskSpaces(): DiskMetric? {
+        if (!readsDiskSpace) {
+            return null
+        }
         val attributes = NSFileManager.defaultManager.attributesOfFileSystemForPath(NSHomeDirectory(), null) ?: return null
         val total = (attributes[NSFileSystemSize] as? NSNumber)?.unsignedLongLongValue ?: return null
         val free = (attributes[NSFileSystemFreeSize] as? NSNumber)?.unsignedLongLongValue ?: return null

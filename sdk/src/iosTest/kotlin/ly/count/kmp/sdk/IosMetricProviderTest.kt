@@ -20,7 +20,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosMetricProviderTest {
-    private val provider = IosMetricProvider()
+    private val provider = IosMetricProvider(readsDiskSpace = false)
 
     @Test
     fun osIsIos() {
@@ -89,8 +89,13 @@ class IosMetricProviderTest {
     }
 
     @Test
+    fun diskSpaces_areLeftOutUnlessTheyAreToBeRead() {
+        assertNull(provider.getDiskSpaces())
+    }
+
+    @Test
     fun diskSpacesPositive() {
-        val disk = assertNotNull(provider.getDiskSpaces())
+        val disk = assertNotNull(IosMetricProvider(readsDiskSpace = true).getDiskSpaces())
         val total = disk.totalMb.toLong()
         val used = disk.usedMb.toLong()
         assertTrue(total > 0, "total: $total")
