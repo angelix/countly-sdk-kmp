@@ -1,5 +1,6 @@
 # Publishes the SDK's Swift package on every commit to main: checks that the Swift API holds the SDK's functions, runs
-# the Swift tests on a simulator, and replaces the only commit of the branch swift-package with the release package.
+# the Swift tests on a simulator, on the debug package and on the release one, and replaces the only commit of the branch
+# swift-package with the release package.
 # Apps add https://github.com/angelix/countly-sdk-kmp as a package dependency, with the branch swift-package.
 name: Publish Swift package
 
@@ -47,8 +48,10 @@ jobs:
       - name: Run the Swift tests
         run: swift-package/run-swift-tests.sh "$SIMULATOR"
 
-      - name: Export the release package
-        run: ./gradlew :swift-package:exportReleaseSwiftPackage
+      - name: Export the release package and run the Swift tests on it
+        env:
+          SWIFT_PACKAGE_BUILD: Release
+        run: swift-package/run-swift-tests.sh "$SIMULATOR"
 
       - name: Publish the package to its branch
         env:

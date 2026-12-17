@@ -134,6 +134,33 @@ build that starts the SDK three seconds into the tour: the first view was that o
 tried: an iPhone, an iPad app with more than one window, and the keyboard on other iOS versions, where other
 controllers of the system may appear. Exclude one that shows up among your views by its name.
 
+## Privacy manifest
+
+App Store Connect does not accept an app that uses one of Apple's
+[required reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)
+without giving the reason in a privacy manifest. The SDK uses three kinds of them:
+
+| In the manifest, after `NSPrivacyAccessedAPICategory` | Reason | What the SDK does |
+|---|---|---|
+| `UserDefaults` | `CA92.1` | Keeps its data in `NSUserDefaults` suites of its own |
+| `FileTimestamp` | `C617.1` | Looks up whether the path of a user's picture names a file, through the library okio |
+| `DiskSpace` | `7D9E.1` | Reads the disk space for crash reports, when the app asks for it |
+
+The SDK reaches your app inside your shared module's framework, which brings no manifest of the SDK's. Copy what
+[`PrivacyInfo.xcprivacy`](../swift-package/PrivacyInfo.xcprivacy) holds into the privacy manifest of your app, or into
+the one of the framework when it is a dynamic one: Kotlin's guide to
+[privacy manifests](https://kotlinlang.org/docs/multiplatform/multiplatform-privacy-manifest.html) shows how a framework
+gets one. The disk space needs its entry also in an app that does not ask for it, as the SDK's code for it is in the
+app. An app that adds the SDK as a [Swift package](swift-api.md) gets the manifest with it.
+
+The file also lists the data the SDK collects by itself: the device ID, sessions and views, crashes, performance and
+diagnostics. Add what your app gives the SDK beside that, such as a user's name, email or location. The manifest was
+checked against the SDK's library, and not with an upload to App Store Connect.
+
+A crash report has the device's disk space only after `config.enableDiskSpaceInCrashReports()`. Reason `7D9E.1` is for a
+bug report that the person using the device chooses to submit, and that shows them the disk space, so an app that calls
+this has to meet that condition.
+
 ## What the SDK does on iOS
 
 - **Lifecycle**: from the first init on, the SDK follows the system's notifications. A session begins when the app

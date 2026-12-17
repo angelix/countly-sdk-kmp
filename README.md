@@ -135,8 +135,9 @@ fun startCountly() {
 }
 ```
 
-On iOS 18 and later, an app written in Swift can call the SDK itself, without Kotlin code of its own. It adds this
-repository as a Swift package, with the branch `swift-package`: [The Swift API](docs/swift-api.md) shows how.
+On iOS 18 and later, an app written in Swift can call the SDK itself, without Kotlin code of its own. It adds the
+SDK's Swift package, [countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift), which has a version for
+each release from 0.2.0 on: [The Swift API](docs/swift-api.md) shows how.
 
 ### JVM
 

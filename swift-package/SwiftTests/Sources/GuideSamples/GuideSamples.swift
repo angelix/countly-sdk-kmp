@@ -1,6 +1,5 @@
 // The Swift code of the Swift API's guide, docs/swift-api.md. Each Swift block of the guide is in this file, which the
 // tests' package builds, so the guide shows only code that compiles against the generated API.
-import KotlinStdlib
 import UIKit
 import UserNotifications
 import Countly
@@ -8,23 +7,22 @@ import Countly
 func startCountly() {
     let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
     _ = config.setLoggingEnabled(enabled: true)
-    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+    Countly.start(config)
 }
 
 func recordPurchase(items: Int) {
-    let events = Countly.Companion.shared.sharedInstance().events()
-    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "items": Int32(items)], count: 1)
+    Countly.shared.record("purchase", segmentation: ["plan": "yearly", "items": items], sum: 49.9)
 }
 
 func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: Int, comment: String) {
-    let feedback = Countly.Companion.shared.sharedInstance().feedback()
+    let feedback = Countly.shared.feedback()
     feedback.reportFeedbackWidgetManually(
         widgetInfo: widget, widgetData: nil, widgetResult: ["rating": Int32(rating), "comment": comment]
     )
 }
 
 func giveAnalyticsConsent() {
-    let consent = Countly.Companion.shared.sharedInstance().consent()
+    let consent = Countly.shared.consent()
     consent.giveConsent(featureNames: ["sessions", "events", "views"])
 }
 
@@ -34,13 +32,20 @@ func leaveOutCrashesOfThePlayer(config: CountlyConfig) {
     })
 }
 
+func leaveCardNumbersOutOfCrashes(config: CountlyConfig) {
+    _ = config.crashes.setGlobalCrashFilterCallback(callback: globalCrashFilterCallback { crash in
+        crash.segmentation["card"] = nil
+        crash.breadcrumbs.removeAll { $0.contains("card") }
+        return false
+    })
+}
+
 func report(_ error: Error) {
-    let exception = ExportedKotlinPackages.kotlin.Throwable(message: String(describing: error))
-    _ = Countly.Companion.shared.sharedInstance().crashes().recordHandledException(exception: exception)
+    Countly.shared.record(error, segmentation: ["screen": "checkout"])
 }
 
 func refreshRemoteConfig() async throws {
-    let remoteConfig = Countly.Companion.shared.sharedInstance().remoteConfig()
+    let remoteConfig = Countly.shared.remoteConfig()
     let result = try await remoteConfig.downloadAllKeys()
     if result.requestResult == .Success, let color = remoteConfig.getValue(key: "button_color").value as? String {
         print("button color: \(color)")
@@ -48,18 +53,18 @@ func refreshRemoteConfig() async throws {
 }
 
 func refreshRemoteConfig(completion: @escaping (Bool) -> Void) {
-    let remoteConfig = Countly.Companion.shared.sharedInstance().remoteConfig()
+    let remoteConfig = Countly.shared.remoteConfig()
     remoteConfig.downloadAllKeys(callback: rcDownloadCallback { result, error, fullValueUpdate, downloadedValues in
         completion(result == .Success)
     })
 }
 
 func isCountlyStarted() -> Bool {
-    Countly.Companion.shared.sharedInstance().initialized.value
+    Countly.shared.initialized.value
 }
 
 func followRemoteConfig() -> Task<Void, Error> {
-    let cachedValues = Countly.Companion.shared.sharedInstance().remoteConfig().cachedValues
+    let cachedValues = Countly.shared.remoteConfig().cachedValues
     return Task {
         for try await values in cachedValues.asAsyncSequence() {
             print("remote config keys: \(values.keys.sorted())")
@@ -71,7 +76,7 @@ func startCountlyWithAutomaticViews() {
     let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
     _ = config.enableAutomaticViewTracking()
         .setAutomaticViewTrackingExclusions(names: ["Debug menu", "MyApp.OnboardingViewController"])
-    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+    Countly.start(config)
 }
 
 class CheckoutViewController: UIViewController {

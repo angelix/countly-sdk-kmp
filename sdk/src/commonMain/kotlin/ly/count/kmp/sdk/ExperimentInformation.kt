@@ -10,7 +10,8 @@ package ly.count.kmp.sdk
  * @property currentVariant the variant the user is in, empty when the server named none
  * @property variants the values of each variant's keys, by the variant's name; objects and arrays are kotlinx
  * `JsonObject` and `JsonArray`. In the Swift API that Kotlin's Swift export generates, reading it ends the app when a
- * variant holds a string: Swift export can not turn such a map into a Swift dictionary
+ * variant holds a string: Swift export can not turn such a map into a Swift dictionary. An app written in Swift reads the
+ * Swift package's `variantValues`, or `variantNames` and the `variantKeys` and `variantValue` of each
  */
 public class ExperimentInformation(
     public var experimentID: String,

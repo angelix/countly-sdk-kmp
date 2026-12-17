@@ -214,8 +214,11 @@ does not link your shared framework: it uses one Swift file of this repository,
 which needs Foundation and UserNotifications only.
 
 1. Add a Notification Service Extension target to your app in Xcode.
-2. Add `CountlyNotificationService.swift` to that target.
-3. Call it from the extension's class:
+2. Add `CountlyNotificationService.swift` to that target. An app that uses [the Swift package](swift-api.md) adds the
+   package's product `CountlyNotificationService` to the target instead, which is this file and does not bring the SDK
+   into the extension. The extension's deployment target is then iOS 18.0 or later, as the package's is.
+3. Call it from the extension's class. With the package's product, the class also needs
+   `import CountlyNotificationService`:
 
 ```swift
 import UserNotifications

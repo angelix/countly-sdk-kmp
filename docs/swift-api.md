@@ -19,14 +19,18 @@ target: it would hold two Kotlin runtimes.
 
 ## An app without Kotlin code
 
-Every commit to `main` publishes the SDK as a Swift package, on the branch `swift-package` of this repository. In
-Xcode choose File > Add Package Dependencies, enter `https://github.com/angelix/countly-sdk-kmp`, choose the branch
-`swift-package` as the dependency rule, and add the product `CountlySDKLibrary` to the app's target. A package manifest
-names it as `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`.
+From version 0.2.0 on, each release of the SDK is a version of the Swift package in
+[countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift). In Xcode choose File > Add Package
+Dependencies, enter `https://github.com/angelix/countly-sdk-kmp-swift`, choose the version, and add the product
+`CountlySDKLibrary` to the app's target. A package manifest names it as
+`.package(url: "https://github.com/angelix/countly-sdk-kmp-swift", from: "0.2.0")`.
 
-The branch holds the package of the last commit only, as one commit that each publication replaces. Xcode keeps the
-commit an app was resolved to in `Package.resolved`. Once that package was replaced, a fresh checkout of the app may
-not find it: File > Packages > Update to Latest Package Versions moves the app to the package the branch holds.
+For what is not released yet, every commit to `main` publishes the package on the branch `swift-package` of the SDK's
+own repository: `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`, or in Xcode
+that address with the branch as the dependency rule. The branch holds the package of the last commit only, as one
+commit that each publication replaces. Xcode keeps the commit an app was resolved to in `Package.resolved`. Once that
+package was replaced, a fresh checkout of the app may not find it: File > Packages > Update to Latest Package Versions
+moves the app to the package the branch holds.
 
 To use a build of your own instead, run `./gradlew :swift-package:exportReleaseSwiftPackage` in a clone of this
 repository, on a Mac with Xcode. It writes the package to `swift-package/SwiftPackage/Release`. In Xcode choose File >
@@ -39,9 +43,17 @@ configuration.
 
 The package holds the generated Swift sources and a static library with the SDK, the libraries it uses and the Kotlin
 runtime, once for devices and once for simulators on Apple silicon. The release package is 41 MB, 20 MB for each
-library, and the debug package 155 MB. The published package is the release one.
+library, and the debug package 155 MB. The published package is the release one. A version's library is downloaded as a
+zip file of 11 MB from the SDK's release on GitHub.
 
-The app starts the SDK when it launches:
+Its second product, `CountlyNotificationService`, is for an app's notification service extension, which adds the buttons
+and the picture of a push notification: [Push notifications on iOS](push-notifications-ios.md) shows how. It does not
+link the SDK into the extension.
+
+The package brings the SDK's privacy manifest, which gives Apple the reasons for the system's APIs the SDK uses.
+[Getting started on iOS](getting-started-ios.md#privacy-manifest) says what it holds, and what an app adds to its own.
+
+The app starts the SDK when it launches. `Countly.shared` is then the instance it calls:
 
 ```swift
 import Countly
@@ -49,7 +61,7 @@ import Countly
 func startCountly() {
     let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
     _ = config.setLoggingEnabled(enabled: true)
-    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+    Countly.start(config)
 }
 ```
 
@@ -87,9 +99,29 @@ package as above. `xcodeIntegration`, which builds the Kotlin code in a build ph
 [Kotlin's setup guide](https://kotlinlang.org/docs/native-swift-export-setup.html) describes both, and what is known
 not to work yet.
 
+Such an app gets the generated API alone, without [what the package adds](#what-the-package-adds) to it. In the code of
+this guide it writes `Countly.Companion.shared.sharedInstance()` for `Countly.shared`.
+
+## What the package adds
+
+Most of the Swift API is generated. The package adds a few calls written for Swift, in
+[`SwiftCalls.swift`](../swift-package/Sources/Countly/SwiftCalls.swift), which an app gets with `import Countly` too:
+
+| Call | What it does |
+|---|---|
+| `Countly.start(config)` | Starts the shared instance |
+| `Countly.shared` | The shared instance |
+| `record("purchase", segmentation: …, count: …, sum: …)` | Records an event. All but the name can be left out |
+| `record(error, segmentation: …)` | Reports a Swift error as a crash that did not end the app |
+| `crash.segmentation`, `crash.metrics`, `crash.breadcrumbs` | What a crash filter reads and changes |
+| `experiment.variantValues` | The values of an experiment's variants |
+
+Their dictionaries are `[String: Any]` and take Swift's own values: a text, a number, an `Int` too, a flag, or a list of
+them. Any other value, such as a `Date`, is left out. A whole number they give is an `Int`.
+
 ## How the API reads in Swift
 
-The Swift API is the Kotlin API under the names Kotlin gave it. Kotlin's
+The generated API is the Kotlin API under the names Kotlin gave it. Kotlin's
 [mapping of Kotlin to Swift](https://kotlinlang.org/docs/native-swift-export-mappings.html) has the rules; these are
 the ones an app meets first.
 
@@ -118,19 +150,18 @@ the ones an app meets first.
 
 ```swift
 func recordPurchase(items: Int) {
-    let events = Countly.Companion.shared.sharedInstance().events()
-    events.recordEvent(key: "purchase", segmentation: ["plan": "yearly", "items": Int32(items)], count: 1)
+    Countly.shared.record("purchase", segmentation: ["plan": "yearly", "items": items], sum: 49.9)
 }
 ```
 
-A number in a dictionary is written with its type. A number written out, as `["items": 3]`, is a `Double` there. An
-event's segmentation takes it all the same, and so does the result of an NPS or rating widget, whose `rating` may be
-a whole number of any type: the SDK reports `["rating": 9]` as the integer 9. A Swift `Int` does not compile in the
-dictionary, so it is converted:
+In a dictionary for the generated API a number is written with its type. A number written out, as `["items": 3]`, is a
+`Double` there. An event's segmentation takes it all the same, and so does the result of an NPS or rating widget, whose
+`rating` may be a whole number of any type: the SDK reports `["rating": 9]` as the integer 9. A Swift `Int` does not
+compile in the dictionary, so it is converted:
 
 ```swift
 func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: Int, comment: String) {
-    let feedback = Countly.Companion.shared.sharedInstance().feedback()
+    let feedback = Countly.shared.feedback()
     feedback.reportFeedbackWidgetManually(
         widgetInfo: widget, widgetData: nil, widgetResult: ["rating": Int32(rating), "comment": comment]
     )
@@ -139,7 +170,7 @@ func reportNpsRating(of widget: ModuleFeedback.CountlyFeedbackWidget, rating: In
 
 ```swift
 func giveAnalyticsConsent() {
-    let consent = Countly.Companion.shared.sharedInstance().consent()
+    let consent = Countly.shared.consent()
     consent.giveConsent(featureNames: ["sessions", "events", "views"])
 }
 ```
@@ -156,17 +187,23 @@ func leaveOutCrashesOfThePlayer(config: CountlyConfig) {
 }
 ```
 
-A filter written in Swift can read a crash's stack trace and whether it is fatal, and can replace each of its fields
-with the setters. It can not read the crash's segmentation, metrics or breadcrumbs: see
-[What is different or missing](#what-is-different-or-missing).
+A filter also reads and changes the crash's segmentation, metrics and breadcrumbs:
 
-A Swift error is reported as a Kotlin `Throwable` made from it. `Throwable` is in the module `KotlinStdlib`, which
-comes with the package; the file imports it with `import KotlinStdlib`:
+```swift
+func leaveCardNumbersOutOfCrashes(config: CountlyConfig) {
+    _ = config.crashes.setGlobalCrashFilterCallback(callback: globalCrashFilterCallback { crash in
+        crash.segmentation["card"] = nil
+        crash.breadcrumbs.removeAll { $0.contains("card") }
+        return false
+    })
+}
+```
+
+A Swift error is reported with its description and the stack of the call that reports it:
 
 ```swift
 func report(_ error: Error) {
-    let exception = ExportedKotlinPackages.kotlin.Throwable(message: String(describing: error))
-    _ = Countly.Companion.shared.sharedInstance().crashes().recordHandledException(exception: exception)
+    Countly.shared.record(error, segmentation: ["screen": "checkout"])
 }
 ```
 
@@ -174,7 +211,7 @@ func report(_ error: Error) {
 
 ```swift
 func refreshRemoteConfig() async throws {
-    let remoteConfig = Countly.Companion.shared.sharedInstance().remoteConfig()
+    let remoteConfig = Countly.shared.remoteConfig()
     let result = try await remoteConfig.downloadAllKeys()
     if result.requestResult == .Success, let color = remoteConfig.getValue(key: "button_color").value as? String {
         print("button color: \(color)")
@@ -187,7 +224,7 @@ A download that fails does not throw: its result says so, as in Kotlin. What an 
 
 ```swift
 func refreshRemoteConfig(completion: @escaping (Bool) -> Void) {
-    let remoteConfig = Countly.Companion.shared.sharedInstance().remoteConfig()
+    let remoteConfig = Countly.shared.remoteConfig()
     remoteConfig.downloadAllKeys(callback: rcDownloadCallback { result, error, fullValueUpdate, downloadedValues in
         completion(result == .Success)
     })
@@ -200,7 +237,7 @@ A flow that holds a state gives it at once:
 
 ```swift
 func isCountlyStarted() -> Bool {
-    Countly.Companion.shared.sharedInstance().initialized.value
+    Countly.shared.initialized.value
 }
 ```
 
@@ -208,7 +245,7 @@ Every flow is followed as an asynchronous sequence. Cancelling the task ends it:
 
 ```swift
 func followRemoteConfig() -> Task<Void, Error> {
-    let cachedValues = Countly.Companion.shared.sharedInstance().remoteConfig().cachedValues
+    let cachedValues = Countly.shared.remoteConfig().cachedValues
     return Task {
         for try await values in cachedValues.asAsyncSequence() {
             print("remote config keys: \(values.keys.sorted())")
@@ -230,7 +267,7 @@ func startCountlyWithAutomaticViews() {
     let config = CountlyConfig(appKey: "YOUR_APP_KEY", serverURL: "https://your.countly.server")
     _ = config.enableAutomaticViewTracking()
         .setAutomaticViewTrackingExclusions(names: ["Debug menu", "MyApp.OnboardingViewController"])
-    _ = Countly.Companion.shared.sharedInstance().`init`(config: config)
+    Countly.start(config)
 }
 ```
 
@@ -319,12 +356,14 @@ the one that asks for the permission.
   - `ratings().recordRatingWidgetWithID`, for a widget ID that is nil or empty.
 - **Three getters of a crash end the app**: `getCrashSegmentation()`, `getCrashMetrics()` and `getBreadcrumbs()` of the
   `CrashData` that a crash filter sees. They return Kotlin's changeable collections, which Swift export does not
-  support: the generated call fails when it is made. A filter written in Swift does not call them. It replaces a
-  collection with `setCrashSegmentation`, `setCrashMetrics` or `setBreadcrumbs`, without having read it.
+  support: the generated call fails when it is made. A filter written in Swift uses the package's `segmentation`,
+  `metrics` and `breadcrumbs` instead. Without the package it reads `crashSegmentationKeys()` and the
+  `crashSegmentationValue(key:)` of each, `crashMetricsKeys()` and `crashMetricsValue(key:)`, and `breadcrumbList()`.
 - **A map of mixed values that the SDK returns ends the app** when a value in it is a string: the generated code can
   not turn it into a Swift dictionary. In the SDK's API that is `ExperimentInformation.variants`, of the experiments
-  that `testingGetAllExperimentInfo()` returns. Maps of the SDK's own types, such as the remote config values, and
-  maps the app gives to the SDK are not affected.
+  that `testingGetAllExperimentInfo()` returns: the package's `variantValues` gives them, or else `variantNames()`,
+  `variantKeys(variantName:)` and `variantValue(variantName:key:)`. Maps of the SDK's own types, such as the remote
+  config values, and maps the app gives to the SDK are not affected.
 - **The functions that take an `Array<String>`** are not in the Swift API. Each has a form that takes a list, which
   is.
 - **No default arguments**: every argument of a call is written out.
@@ -341,7 +380,8 @@ listener for the server. They are not part of `./gradlew check`. To run them, ru
 `swift-package/run-swift-tests.sh`: it builds the debug package with
 `./gradlew :swift-package:exportDebugSwiftPackage`, then runs `xcodebuild test -scheme CountlySwiftTests` in
 `swift-package/SwiftTests`, on the simulator whose identifier it is given or else on the first iPhone of the newest
-iOS the Mac has a simulator for. The Swift code of this guide is built with them, from
+iOS the Mac has a simulator for. With `SWIFT_PACKAGE_BUILD=Release` in its environment, the script does the same with
+the release package. The Swift code of this guide is built with the tests, from
 `swift-package/SwiftTests/Sources/GuideSamples`. The package was run on simulators only, not on a device.
 
 `./gradlew :swift-package:check` builds the debug package and compares its Swift API with the SDK's ABI dump,
@@ -349,4 +389,6 @@ iOS the Mac has a simulator for. The Swift code of this guide is built with them
 an `Array`, and when Swift export marked something as unavailable.
 
 On every commit to `main`, the workflow `.github/workflows/publish-swift-package.yml` runs that check and the Swift
-tests, and publishes the release package only when both pass.
+tests, on the debug package and on the release one, and publishes the release package only when all pass.
+For a release, `.github/workflows/publish-release.yml` runs the check and the tests on the release package before it
+publishes the version.

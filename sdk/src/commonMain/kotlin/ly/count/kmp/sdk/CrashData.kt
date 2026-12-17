@@ -45,7 +45,8 @@ public class CrashData internal constructor(
      * Get metrics of a crash
      *
      * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
-     * map that can be changed to Swift. A crash filter written in Swift replaces the metrics with [setCrashMetrics].
+     * map that can be changed to Swift. A crash filter written in Swift reads the Swift package's `metrics`, or
+     * `crashMetricsKeys` and the `crashMetricsValue` of each.
      *
      * @return the metrics of the crash, which can be changed in place
      */
@@ -97,7 +98,8 @@ public class CrashData internal constructor(
      * Get the segmentation of the crash.
      *
      * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
-     * map that can be changed to Swift. A crash filter written in Swift replaces the segmentation with [setCrashSegmentation].
+     * map that can be changed to Swift. A crash filter written in Swift reads the Swift package's `segmentation`, or
+     * `crashSegmentationKeys` and the `crashSegmentationValue` of each.
      *
      * @return the segmentation of the crash, which can be changed in place
      */
@@ -118,7 +120,8 @@ public class CrashData internal constructor(
      * Get the breadcrumbs of the crash.
      *
      * In the Swift API that Kotlin's Swift export generates, calling this ends the app: Swift export can not hand a
-     * list that can be changed to Swift. A crash filter written in Swift replaces the breadcrumbs with [setBreadcrumbs].
+     * list that can be changed to Swift. A crash filter written in Swift reads the Swift package's `breadcrumbs`, or
+     * `breadcrumbList`.
      *
      * @return the breadcrumbs of the crash, oldest first, which can be changed in place
      */
