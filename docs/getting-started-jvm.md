@@ -2,7 +2,7 @@
 
 On the JVM the SDK runs on Java 17 and later, in desktop apps and in other long-running JVM processes. Add it to your
 shared module's `commonMain` as the [README](../README.md#installation) shows, or to a JVM-only project as
-`io.github.angelix:countly-sdk-kmp-jvm:0.1.0-SNAPSHOT`.
+`io.github.angelix:countly-sdk-kmp-jvm:0.1.0`.
 
 ## Initialising
 
