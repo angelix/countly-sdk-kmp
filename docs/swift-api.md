@@ -41,6 +41,9 @@ The package holds the generated Swift sources and a static library with the SDK,
 runtime, once for devices and once for simulators on Apple silicon. The release package is 41 MB, 20 MB for each
 library, and the debug package 155 MB. The published package is the release one.
 
+The package brings the SDK's privacy manifest, which gives Apple the reasons for the system's APIs the SDK uses.
+[Getting started on iOS](getting-started-ios.md#privacy-manifest) says what it holds, and what an app adds to its own.
+
 The app starts the SDK when it launches:
 
 ```swift

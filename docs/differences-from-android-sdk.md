@@ -305,6 +305,7 @@ the Android SDK.
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions, and the signals that end the app | The default uncaught exception handler |
 | All threads in a crash report (`enableRecordAllThreadsWithCrash`) | Yes | No: the crashing thread only | Yes |
 | Crash stack trace lines | Cut to 200 characters, or to `setMaxStackTraceLineLength` | Whole, as the iOS SDK sends them, or cut to `setMaxStackTraceLineLength` | Cut to 200 characters, or to `setMaxStackTraceLineLength` |
+| Disk space in a crash report | Yes | Only with `enableDiskSpaceInCrashReports()`, as Apple accepts few reasons for sending it | Yes |
 | What a crash report carries to symbolicate its stack trace | Nothing: the trace names its frames | The binary images of the trace and the app's executable, as the iOS SDK sends them | Nothing: the trace names its frames |
 | Native crashes | The dumps that Countly's `sdk-native` writes, reported at the next init | The signals that end the app, recorded as they arrive, as the iOS SDK records them | Not applicable |
 | App start time | From the process's start; none when the first screen comes over a minute later | From the process's start; none for a prewarmed launch, or when the first screen comes over a minute later | From the JVM's start; none when the first screen comes over a minute later |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- iOS: a privacy manifest, which gives the reasons for the system's APIs the SDK uses that Apple asks a reason for. The
+  Swift package brings it; an app with a Kotlin module copies it into its own, as
+  [Getting started on iOS](docs/getting-started-ios.md#privacy-manifest) describes.
+- iOS: a crash report has the device's disk space only when the app calls `enableDiskSpaceInCrashReports()`.
+
 ## 0.1.0
 
 The first version: the Countly Android SDK 26.8.1 for Kotlin Multiplatform, on Android, iOS and the JVM.
