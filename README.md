@@ -82,7 +82,9 @@ kotlin {
 
 Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.3.0")`.
 
-A release is on Maven Central and needs no repository beside `mavenCentral()`.
+A release is on [Maven Central](https://central.sonatype.com/artifact/io.github.angelix/countly-sdk-kmp) and needs no
+repository beside `mavenCentral()`. Until version 1.0.0 a release can change the API or what a call does; the
+[changelog](CHANGELOG.md) names every such change.
 
 Every commit to `main` also publishes a snapshot to Maven Central's snapshot repository. A snapshot has the version on
 `main` with `-SNAPSHOT`; the badge at the top of this page shows it. To use one, add that repository to your project's
