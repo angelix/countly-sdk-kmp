@@ -176,7 +176,10 @@ public open class CountlyConfig() {
     // The proxy the instance sends through, as the app gave it (null means none)
     internal var proxy: String? = null
 
-    // The URL of the server as an onion service, which requests go to while the proxy is a SOCKS proxy (null means none)
+    // Whether requests go to the onion URL, as the app chose with the proxy
+    internal var useOnionUrl: Boolean = false
+
+    // The URL of the server as an onion service, which requests go to while the app chose it with the proxy (null means none)
     internal var serverURLOnion: String? = null
     internal var sdkBehaviorSettings: String? = null
     internal var backOffMechanismEnabled: Boolean = true
@@ -359,8 +362,8 @@ public open class CountlyConfig() {
     /**
      * Sends every request of the SDK through a proxy: `host:port` or `http://host:port` names an HTTP proxy,
      * `socks5://host:port` a SOCKS5 proxy, which is handed the server's host name to resolve. Null or a blank text
-     * means no proxy. Through a SOCKS5 proxy the requests go to the onion URL, when one is set, see
-     * [setServerURLOnion].
+     * means no proxy. The requests go to the server URL, whatever kind the proxy is; an app sends them to the onion
+     * URL ([setServerURLOnion]) by saying so with the second parameter.
      *
      * While the text is none of these, nothing is sent: the requests stay stored and go out once a proxy that can
      * be read, or none, is set, and so do the fetch of the behavior settings, the automatic download of the remote
@@ -371,18 +374,39 @@ public open class CountlyConfig() {
      * @param proxy the proxy as a text, or null for none
      * @return Returns the same config object for convenient linking
      */
-    public fun setProxy(proxy: String?): CountlyConfig {
+    public fun setProxy(proxy: String?): CountlyConfig = setProxy(proxy, false)
+
+    /**
+     * Sends every request of the SDK through [proxy], as [setProxy] with the proxy alone does, and says which URL of
+     * the server the requests go to: with [useOnionUrl] the onion URL, when one is set ([setServerURLOnion]), and
+     * without it the server URL, whatever kind the proxy is. With an onion URL set the SDK logs which of the two it
+     * is; with none set, it logs a warning when the onion URL is chosen.
+     *
+     * An app whose users run Tor or name a SOCKS5 proxy of their own tells the two apart that way: only the one of
+     * Tor reaches an onion service. So does an app that reaches Tor through an HTTP proxy, or on a device whose whole
+     * network is Tor's.
+     *
+     * The proxy and the choice can be changed while the SDK runs, with
+     * `Countly.sharedInstance().requestQueue().setProxy(...)`.
+     *
+     * @param proxy the proxy as a text, or null for none
+     * @param useOnionUrl true to send to the onion URL, false to send to the server URL
+     * @return Returns the same config object for convenient linking
+     */
+    public fun setProxy(proxy: String?, useOnionUrl: Boolean): CountlyConfig {
         this.proxy = proxy
+        this.useOnionUrl = useOnionUrl
         return this
     }
 
     /**
-     * The URL of the Countly server as an onion service. While the proxy ([setProxy]) is a SOCKS proxy, as the one
-     * of Tor is, every request goes to this URL in place of the server URL, so that it does not leave the Tor
-     * network. With an HTTP proxy or without a proxy, requests go to the server URL.
+     * The URL of the Countly server as an onion service. While the app chose it with its proxy,
+     * `setProxy(proxy, useOnionUrl = true)`, every request goes to this URL in place of the server URL, so that it
+     * does not leave the Tor network. The SDK does not take a SOCKS proxy for the one of Tor: without that choice,
+     * requests go to the server URL.
      *
      * It must be an http or https URL, or init throws; with certificate or public key pinning it must be https.
-     * Null or a blank text means none: a SOCKS proxy then sends to the server URL.
+     * Null or a blank text means none: every request then goes to the server URL.
      *
      * @param serverURLOnion the onion URL of the server, or null for none
      * @return Returns the same config object for convenient linking

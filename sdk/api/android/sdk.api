@@ -160,6 +160,7 @@ public class ly/count/kmp/sdk/CountlyConfig {
 	public final fun setMetricProvider (Lly/count/kmp/sdk/MetricProvider;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setParameterTamperingProtectionSalt (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setProxy (Ljava/lang/String;)Lly/count/kmp/sdk/CountlyConfig;
+	public final fun setProxy (Ljava/lang/String;Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setPushIntentAddMetadata (Z)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestDropAgeHours (I)Lly/count/kmp/sdk/CountlyConfig;
 	public final fun setRequestTimeoutDuration (I)Lly/count/kmp/sdk/CountlyConfig;
@@ -575,6 +576,7 @@ public final class ly/count/kmp/sdk/ModuleRequestQueue$RequestQueue {
 	public final fun overwriteAppKeys ()V
 	public final fun recordMetrics (Ljava/util/Map;)V
 	public final fun setProxy (Ljava/lang/String;)V
+	public final fun setProxy (Ljava/lang/String;Z)V
 }
 
 public final class ly/count/kmp/sdk/ModuleSessions : ly/count/kmp/sdk/ModuleBase {

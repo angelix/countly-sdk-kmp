@@ -1,7 +1,8 @@
 // Tests of the route an SDK instance sends on: the proxy text in force, what it asks for, and the HTTP client built
 // for it. A change of the text builds a client on an engine of its own and closes the previous one, a text that
 // cannot be read leaves the route without a client, and an engine that was handed in is never closed. A route also
-// tells whether its requests go to the onion URL of the server.
+// tells whether its requests go to the onion URL of the server, which is the app's choice and never follows from
+// the kind of the proxy. A change of the choice alone keeps the client.
 package ly.count.kmp.sdk
 
 import io.ktor.client.engine.HttpClientEngine
@@ -27,7 +28,7 @@ class RoutesTests {
     private val engines = mutableListOf<MockEngine>()
 
     /** Routes that build an engine of their own for each proxy setting and close it. */
-    private fun routes(proxyText: String?): Routes = Routes(
+    private fun routes(proxyText: String?, useOnionUrl: Boolean = false): Routes = Routes(
         HttpClientSettings(12_000, pins),
         { settings ->
             askedFor += settings
@@ -35,6 +36,7 @@ class RoutesTests {
         },
         closesEngines = true,
         proxyText,
+        useOnionUrl,
         logger,
     )
 
@@ -44,6 +46,9 @@ class RoutesTests {
 
     private val socks = ProxyAddress(ProxyAddress.Kind.SOCKS, "127.0.0.1", 9050)
     private val http = ProxyAddress(ProxyAddress.Kind.HTTP, "127.0.0.1", 8118)
+
+    private val serverUrl = "https://server.example"
+    private val onionUrl = "http://serveronionaddress.onion"
 
     @Test
     fun start_buildsOneClientForTheText() {
@@ -154,7 +159,7 @@ class RoutesTests {
     @Test
     fun engineHandedIn_isNeverClosed() {
         val handedIn = MockEngine { respondOk() }
-        val routes = Routes(HttpClientSettings(12_000), { handedIn }, closesEngines = false, null, logger)
+        val routes = Routes(HttpClientSettings(12_000), { handedIn }, closesEngines = false, null, false, logger)
         val first = routes.current
 
         assertTrue(routes.setProxy("socks5://127.0.0.1:9050"))
@@ -180,26 +185,74 @@ class RoutesTests {
         assertFalse(routes.current.client!!.coroutineContext.job.isActive)
     }
 
-    /** Only a SOCKS proxy reaches an onion service, so only its route sends to the onion URL, and only when there is one. */
+    /** A SOCKS proxy is not taken for the one of Tor: while the app did not choose the onion URL, every route sends to the server URL. */
     @Test
-    fun urlToSendTo_isTheOnionUrlOnlyThroughSocks() {
-        val serverUrl = "https://server.example"
-        val onionUrl = "http://serveronionaddress.onion"
-        val cases = listOf(
-            "socks5://127.0.0.1:9050" to onionUrl,
-            "SOCKS5://tor.example:9050" to onionUrl,
-            "http://127.0.0.1:8118" to serverUrl,
-            "127.0.0.1:8118" to serverUrl,
-            null to serverUrl,
-            "" to serverUrl,
-            "not a proxy" to serverUrl,
-        )
-        for ((proxyText, expected) in cases) {
+    fun urlToSendTo_isTheServerUrl_whileTheAppDidNotChooseTheOnionUrl() {
+        for (proxyText in listOf("socks5://127.0.0.1:9050", "SOCKS5://tor.example:9050", "http://127.0.0.1:8118", "127.0.0.1:8118", null, "", "not a proxy")) {
             val route = routes(proxyText).current
 
-            assertEquals(expected, route.urlToSendTo(serverUrl, onionUrl), "the proxy text [$proxyText]")
+            assertEquals(serverUrl, route.urlToSendTo(serverUrl, onionUrl), "the proxy text [$proxyText]")
             assertEquals(serverUrl, route.urlToSendTo(serverUrl, null), "the proxy text [$proxyText] without an onion URL")
         }
+    }
+
+    /** The app's choice decides where a route sends, whatever its proxy is; to the onion URL only when there is one. */
+    @Test
+    fun urlToSendTo_followsTheChoiceOfTheApp() {
+        for (proxyText in listOf("socks5://127.0.0.1:9050", "http://127.0.0.1:8118", "127.0.0.1:8118", null, "", "not a proxy")) {
+            val toOnionUrl = routes(proxyText, useOnionUrl = true).current
+            val toServerUrl = routes(proxyText, useOnionUrl = false).current
+
+            assertEquals(onionUrl, toOnionUrl.urlToSendTo(serverUrl, onionUrl), "the proxy text [$proxyText] chosen for the onion URL")
+            assertEquals(serverUrl, toOnionUrl.urlToSendTo(serverUrl, null), "the proxy text [$proxyText] chosen for the onion URL, without one")
+            assertEquals(serverUrl, toServerUrl.urlToSendTo(serverUrl, onionUrl), "the proxy text [$proxyText] chosen for the server URL")
+        }
+    }
+
+    @Test
+    fun sameTextAndChoice_keepsTheRoute() {
+        val routes = routes("socks5://127.0.0.1:9050", useOnionUrl = false)
+        val before = routes.current
+
+        assertFalse(routes.setProxy("socks5://127.0.0.1:9050", useOnionUrl = false))
+
+        assertSame(before, routes.current)
+        assertEquals(1, engines.size)
+    }
+
+    /** The proxy is the same, so its client and engine stay: a request on its way is not ended. */
+    @Test
+    fun sameTextWithAnotherChoice_changesTheRouteAndKeepsItsClient() {
+        val routes = routes("socks5://127.0.0.1:9050", useOnionUrl = true)
+        val client = routes.current.client
+
+        assertTrue(routes.setProxy("socks5://127.0.0.1:9050", useOnionUrl = false))
+        val toServerUrl = routes.current
+        assertTrue(routes.setProxy("socks5://127.0.0.1:9050", useOnionUrl = true))
+        val toOnionUrl = routes.current
+
+        assertEquals(serverUrl, toServerUrl.urlToSendTo(serverUrl, onionUrl))
+        assertEquals(onionUrl, toOnionUrl.urlToSendTo(serverUrl, onionUrl))
+        assertEquals("socks5://127.0.0.1:9050", toServerUrl.proxyText)
+        assertEquals(ProxySetting.Through(socks), toServerUrl.setting)
+        assertSame(client, toServerUrl.client)
+        assertSame(client, toOnionUrl.client)
+        assertEquals(1, engines.size)
+        assertTrue(engines.single().isOpen)
+        assertTrue(client!!.coroutineContext.job.isActive)
+    }
+
+    @Test
+    fun otherTextWithAChoice_buildsAClientAndSendsWhereTheChoiceSays() {
+        val routes = routes("socks5://127.0.0.1:9050", useOnionUrl = true)
+
+        assertTrue(routes.setProxy("socks5://127.0.0.1:1080", useOnionUrl = false))
+
+        val route = routes.current
+        assertEquals(ProxySetting.Through(ProxyAddress(ProxyAddress.Kind.SOCKS, "127.0.0.1", 1080)), route.setting)
+        assertEquals(serverUrl, route.urlToSendTo(serverUrl, onionUrl))
+        assertSame(engines[1], route.client!!.engine)
+        assertFalse(engines[0].isOpen)
     }
 
     @Test

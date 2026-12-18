@@ -83,8 +83,8 @@ Android host and on the iOS simulator. Not tried: a phone, and Tor itself.
 
 ## Tor and the onion URL
 
-A server that is also an onion service has two addresses. `setServerURLOnion` gives the SDK the onion one, which it
-sends to while the proxy is a SOCKS5 proxy, as the one Tor offers is:
+A server that is also an onion service has two addresses. `setServerURLOnion` gives the SDK the onion one, and the
+app says with its proxy when requests go to it, as it does for the proxy Tor offers:
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
@@ -93,12 +93,25 @@ val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
 Countly.sharedInstance().init(config)
 
 // once Tor listens for SOCKS connections
-Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPort")
+Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPort", useOnionUrl = true)
 ```
 
-- With a SOCKS5 proxy, every request goes to the onion URL. With an HTTP proxy or without a proxy, every request
-  goes to the server URL. A proxy change moves the stored requests with it.
-- Without an onion URL, a SOCKS5 proxy sends to the server URL.
+- `setProxy(proxy, useOnionUrl = true)` sends every request to the onion URL. `setProxy(proxy)`, as
+  `useOnionUrl = false`, sends every request to the server URL. The SDK does not take a SOCKS5 proxy for the one of
+  Tor: only the app knows where its proxy leads.
+- The proxy and the choice change in one call: no request goes through one proxy to the URL chosen for another. A
+  stored request goes where the choice in force says when it is sent.
+- The config takes the same two: `setProxy(proxy, useOnionUrl)`.
+- The choice is taken as it is, whatever kind the proxy is. `useOnionUrl = true` sends to the onion URL through an
+  HTTP proxy and without a proxy too, for an app that reaches Tor through an HTTP proxy, or on a device whose whole
+  network is Tor's.
+- Without an onion URL, every request goes to the server URL. `useOnionUrl = true` then logs a warning, as the
+  choice is not followed.
+- A text that names no proxy holds the requests whatever the choice.
+- With an onion URL set, the log says where requests go, at init and after each `setProxy` call, as an info line:
+  `Requests go to the onion URL` or `Requests go to the server URL`. A proxy set without the choice sends to the
+  server URL, also after the onion URL was chosen, and this line shows it. While the requests are held, the log has
+  neither the line nor the warning.
 - The onion URL names the same server as the server URL: a proxy change sends the server nothing and downloads
   nothing again, apart from what waited while nothing could be sent, see [Holding requests](#holding-requests).
   `changeServerUrl` changes the server URL and leaves the onion URL.
@@ -108,6 +121,19 @@ Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPo
   throws for one that is not.
 - A plain `http` onion URL needs what any plain `http` address needs: on Android a network security configuration
   that permits cleartext traffic to its host, on iOS an App Transport Security exception for it.
+
+### A SOCKS5 proxy that is not Tor's
+
+Only the proxy of Tor reaches an onion service. An app whose users run Tor or name a SOCKS5 proxy of their own sets
+each with its choice:
+
+```kotlin
+val requestQueue = Countly.sharedInstance().requestQueue()
+// Tor: to the onion URL
+requestQueue.setProxy("socks5://127.0.0.1:$torSocksPort", useOnionUrl = true)
+// a proxy the user named: to the server URL
+requestQueue.setProxy(userProxy, useOnionUrl = false)
+```
 
 ## The timestamp offset
 

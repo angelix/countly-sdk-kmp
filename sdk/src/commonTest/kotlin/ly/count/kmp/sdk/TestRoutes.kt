@@ -6,4 +6,4 @@ import io.ktor.client.engine.HttpClientEngine
 
 /** Routes without a proxy whose requests reach [engine]. Closing them leaves the engine open, for its owner to close. */
 internal fun routesTo(engine: HttpClientEngine, log: ModuleLog = ModuleLog()): Routes =
-    Routes(HttpClientSettings(30_000), { engine }, closesEngines = false, null, log)
+    Routes(HttpClientSettings(30_000), { engine }, closesEngines = false, null, false, log)

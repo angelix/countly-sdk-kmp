@@ -722,9 +722,9 @@ public class Countly internal constructor() {
         val engineOverride = config.httpEngineOverride
         //an engine the config gave serves every route and belongs to the config
         val routes = if (engineOverride != null) {
-            Routes(settings, { engineOverride }, closesEngines = false, config.proxy, L)
+            Routes(settings, { engineOverride }, closesEngines = false, config.proxy, config.useOnionUrl, L)
         } else {
-            Routes(settings, ::createPlatformHttpEngine, closesEngines = true, config.proxy, L)
+            Routes(settings, ::createPlatformHttpEngine, closesEngines = true, config.proxy, config.useOnionUrl, L)
         }
 
         val queue = ConnectionQueue(queueScope, routes)

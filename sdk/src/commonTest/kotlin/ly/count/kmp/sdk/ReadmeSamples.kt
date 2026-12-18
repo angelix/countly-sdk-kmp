@@ -192,7 +192,16 @@ private fun onionUrlSample(torSocksPort: Int) {
     Countly.sharedInstance().init(config)
 
     // once Tor listens for SOCKS connections
-    Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPort")
+    Countly.sharedInstance().requestQueue().setProxy("socks5://127.0.0.1:$torSocksPort", useOnionUrl = true)
+}
+
+/** Shown in docs/privacy.md. */
+private fun onionUrlChoiceSample(torSocksPort: Int, userProxy: String?) {
+    val requestQueue = Countly.sharedInstance().requestQueue()
+    // Tor: to the onion URL
+    requestQueue.setProxy("socks5://127.0.0.1:$torSocksPort", useOnionUrl = true)
+    // a proxy the user named: to the server URL
+    requestQueue.setProxy(userProxy, useOnionUrl = false)
 }
 
 /** Shown in docs/privacy.md. */

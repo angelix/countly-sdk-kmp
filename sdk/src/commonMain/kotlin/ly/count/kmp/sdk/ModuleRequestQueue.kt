@@ -43,6 +43,7 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
             override fun getServerURLOnion(): String? = serverURLOnion
         }
         config.baseInfoProvider = baseInfoProvider
+        logWhereRequestsGo(config.useOnionUrl)
 
         //app crawler check
         if (config.shouldIgnoreAppCrawlers) {
@@ -417,14 +418,15 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
     }
 
     /**
-     * Makes [proxy] the proxy in force. When that ends a time in which the proxy could not be used, what waited for
-     * it outside the queue goes out, as when temporary device ID mode ends: the behavior settings are fetched, the
-     * remote config values are downloaded when automatic downloads are on, and the health check is sent unless it
-     * was sent before.
+     * Makes [proxy] the proxy in force, with the app's choice [useOnionUrl] of whether its requests go to the onion
+     * URL. When that ends a time in which the proxy could not be used, what waited for it outside the queue goes out,
+     * as when temporary device ID mode ends: the behavior settings are fetched, the remote config values are
+     * downloaded when automatic downloads are on, and the health check is sent unless it was sent before.
      */
-    internal fun setProxyInternal(proxy: String?) {
+    internal fun setProxyInternal(proxy: String?, useOnionUrl: Boolean) {
         val couldBeUsed = requestQueueProvider.proxyCanBeUsed()
-        requestQueueProvider.setProxy(proxy)
+        requestQueueProvider.setProxy(proxy, useOnionUrl)
+        logWhereRequestsGo(useOnionUrl)
         if (couldBeUsed || !requestQueueProvider.proxyCanBeUsed()) {
             return
         }
@@ -433,6 +435,23 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
         _cly.config?.let { _cly.moduleConfiguration?.fetchConfigFromServer(it) }
         _cly.moduleRemoteConfig?.RCAutomaticDownloadTrigger(false)
         _cly.moduleHealthCheck?.sendHealthCheck()
+    }
+
+    /**
+     * Logs which URL of the server requests go to with the app's choice [useOnionUrl], so that the choice in force
+     * shows in the log: the proxy set without the choice sends to the server URL. An onion URL that was chosen and
+     * is not set is a warning, as the requests then go to the server URL. Nothing is logged while the proxy cannot
+     * be used, when nothing is sent, nor for a server without an onion URL that none was chosen for.
+     */
+    private fun logWhereRequestsGo(useOnionUrl: Boolean) {
+        if (!requestQueueProvider.proxyCanBeUsed()) {
+            return
+        }
+        when {
+            serverURLOnion != null && useOnionUrl -> L.i("[ModuleRequestQueue] Requests go to the onion URL")
+            serverURLOnion != null -> L.i("[ModuleRequestQueue] Requests go to the server URL")
+            useOnionUrl -> L.w("[ModuleRequestQueue] The onion URL was chosen for the requests and none is set, requests go to the server URL")
+        }
     }
 
     internal fun esWriteCachesToPersistenceInternal(callback: ExplicitStorageCallback?) {
@@ -598,14 +617,34 @@ public class ModuleRequestQueue internal constructor(cly: Countly, config: Count
          * health check unless it was sent. A request on its way when the proxy changes ends as it would have. The
          * change is not stored: the next init uses the proxy of its config.
          *
-         * Through a SOCKS5 proxy the requests go to the onion URL of the config, when it has one, see
-         * [CountlyConfig.setServerURLOnion].
+         * The requests go to the server URL, whatever kind the proxy is. An app sends them to the onion URL of the
+         * config ([CountlyConfig.setServerURLOnion]) by saying so with the second parameter.
          */
         public fun setProxy(proxy: String?) {
             synchronized(_cly.lock) {
                 L.i("[RequestQueue] setProxy, Calling setProxy")
                 if (isLiveHandle("[RequestQueue] setProxy")) {
-                    setProxyInternal(proxy)
+                    setProxyInternal(proxy, false)
+                }
+            }
+        }
+
+        /**
+         * Sends the stored requests and every later request through [proxy], as [setProxy] with the proxy alone does,
+         * and to the URL of the server the app chooses: with [useOnionUrl] the onion URL of the config, when it has
+         * one ([CountlyConfig.setServerURLOnion]), and without it the server URL, whatever kind the proxy is. For a
+         * config with an onion URL the SDK logs which of the two it is; for one without, it logs a warning when the
+         * onion URL is chosen.
+         *
+         * The proxy and the choice change together: no request goes through one proxy to the URL chosen for
+         * another. With the proxy in force and another choice, only where the requests go changes. The choice is
+         * not stored either: the next init uses the one of its config.
+         */
+        public fun setProxy(proxy: String?, useOnionUrl: Boolean) {
+            synchronized(_cly.lock) {
+                L.i("[RequestQueue] setProxy, Calling setProxy with a choice of the URL")
+                if (isLiveHandle("[RequestQueue] setProxy")) {
+                    setProxyInternal(proxy, useOnionUrl)
                 }
             }
         }

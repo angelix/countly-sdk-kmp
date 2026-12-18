@@ -2,6 +2,12 @@
 
 ## 0.3.0
 
+- Requests go to the onion URL only when the app says so with its proxy: `setProxy(proxy, useOnionUrl = true)`, on the
+  config and on the request queue, in one call with the proxy. `setProxy(proxy)` sends to the server URL through any
+  proxy. This changes what versions 0.1.0 and 0.2.0 did, which sent to the onion URL through every SOCKS5 proxy, also
+  one that is not the one of Tor and reaches no onion service: an app that sends through Tor adds
+  `useOnionUrl = true`. The log says which of the two URLs requests go to, and warns of an onion URL that is chosen
+  and not set. [Privacy options](docs/privacy.md#tor-and-the-onion-url) describes it.
 - JVM: on a Java runtime without the module `jdk.management`, which an app packaged with jlink or jpackage has unless
   it names the module, a crash report leaves the memory out. Versions 0.1.0 and 0.2.0 threw `NoClassDefFoundError`
   there when an error was recorded.

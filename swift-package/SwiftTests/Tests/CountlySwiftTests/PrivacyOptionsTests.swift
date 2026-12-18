@@ -1,5 +1,6 @@
-// The privacy options from Swift: the proxy of the config and of the running instance, the onion URL of the server,
-// and the timestamp offset of the config and of a device ID change.
+// The privacy options from Swift: the proxy of the config and of the running instance, alone and with the app's
+// choice of the URL its requests go to, the onion URL of the server, and the timestamp offset of the config and of a
+// device ID change.
 import XCTest
 import Countly
 
@@ -15,7 +16,7 @@ final class PrivacyOptionsTests: SdkTestCase {
     }
 
     /// A proxy text that cannot be read holds every request. Once the instance is told to use no proxy, what was
-    /// held goes to the server URL: the onion URL is for a SOCKS proxy alone.
+    /// held goes to the server URL: the onion URL is for a proxy the app chose it for.
     func testProxy_holdsRequestsWhileItCannotBeUsed_andIsChangedWhileRunning() async {
         startSdk { config in
             _ = config.setProxy(proxy: "not ready").setServerURLOnion(serverURLOnion: "http://swifttestsonionaddress.onion")
@@ -28,6 +29,28 @@ final class PrivacyOptionsTests: SdkTestCase {
         XCTAssertEqual(held, [])
 
         countly.requestQueue().setProxy(proxy: nil)
+
+        XCTAssertNil(countly.requestQueue().getProxy())
+        let sent = await listener.requests(containing: "held_event", timeout: 10)
+        XCTAssertEqual(sent.count, 1)
+    }
+
+    /// The proxy is set together with the app's choice of the URL its requests go to, on the config and on the
+    /// running instance. A text that cannot be read holds every request whatever the choice, and without a proxy
+    /// and chosen for the server URL, what was held arrives there.
+    func testProxy_isSetWithTheChoiceOfTheUrl() async {
+        startSdk { config in
+            _ = config.setServerURLOnion(serverURLOnion: "http://swifttestsonionaddress.onion")
+                .setProxy(proxy: "not ready", useOnionUrl: true)
+        }
+        XCTAssertEqual(countly.requestQueue().getProxy(), "not ready")
+
+        countly.events().recordEvent(key: "held_event")
+        countly.requestQueue().attemptToSendStoredRequests()
+        let held = await listener.requests(containing: "held_event", timeout: 1)
+        XCTAssertEqual(held, [])
+
+        countly.requestQueue().setProxy(proxy: nil, useOnionUrl: false)
 
         XCTAssertNil(countly.requestQueue().getProxy())
         let sent = await listener.requests(containing: "held_event", timeout: 10)

@@ -895,10 +895,11 @@ internal class ConnectionQueue(private val scope: CoroutineScope, internal val r
 
     /**
      * Sends every request from now on through the proxy [proxyText] names, or through none when it is null or blank,
-     * and starts sending what is stored. While the text cannot be read as a proxy, nothing is sent.
+     * and to the onion URL when [useOnionUrl] says so, and starts sending what is stored. While the text cannot be
+     * read as a proxy, nothing is sent.
      */
-    override fun setProxy(proxyText: String?) {
-        if (routes.setProxy(proxyText)) {
+    override fun setProxy(proxyText: String?, useOnionUrl: Boolean) {
+        if (routes.setProxy(proxyText, useOnionUrl)) {
             tick()
         }
     }

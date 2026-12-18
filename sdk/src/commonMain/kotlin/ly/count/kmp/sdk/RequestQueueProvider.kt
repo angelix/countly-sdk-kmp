@@ -96,8 +96,11 @@ internal interface RequestQueueProvider {
 
     fun tick()
 
-    /** Sets the proxy the instance sends through, as the text an app gives; a change starts sending what is stored. */
-    fun setProxy(proxyText: String?)
+    /**
+     * Sets the proxy the instance sends through, as the text an app gives, and the app's choice [useOnionUrl] of
+     * whether requests go to the onion URL; a change starts sending what is stored.
+     */
+    fun setProxy(proxyText: String?, useOnionUrl: Boolean)
 
     /** The proxy text in force, as it was set. */
     fun getProxy(): String?

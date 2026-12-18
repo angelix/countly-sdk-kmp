@@ -30,8 +30,8 @@ class ProxyEndToEndTests {
 
     /**
      * An instance for the server http://[host] on the platform's engine, with the proxy [proxyText] and the onion URL
-     * [onionUrl], that fetches no server configuration and sends no health check, so that the requests of a test are
-     * the only ones.
+     * [onionUrl], which its requests go to when there is one, that fetches no server configuration and sends no health
+     * check, so that the requests of a test are the only ones.
      */
     private fun TestScope.initCountly(proxyText: String, onionUrl: String? = null): Countly {
         val config = TestUtils.createBaseConfig(testScheduler)
@@ -39,7 +39,7 @@ class ProxyEndToEndTests {
             .enableManualSessionControl()
             .disableSDKBehaviorSettingsUpdates()
             .disableHealthCheck()
-            .setProxy(proxyText)
+            .setProxy(proxyText, useOnionUrl = onionUrl != null)
             .setServerURLOnion(onionUrl)
         config.httpEngineOverride = null
         val countly = Countly().init(config)

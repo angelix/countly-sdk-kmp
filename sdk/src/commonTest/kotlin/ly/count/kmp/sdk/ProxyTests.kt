@@ -291,11 +291,16 @@ class ProxyTests {
     }
 
     /**
-     * Routes, starting with the one for [proxyText], on which every proxy setting has a server of its own, kept in
-     * [servers] by the proxy of the setting. The engine of a server is closed with its route, so a test sets each
-     * setting once.
+     * Routes, starting with the one for [proxyText] and the choice [useOnionUrl], on which every proxy setting has a
+     * server of its own, kept in [servers] by the proxy of the setting. The engine of a server is closed with its
+     * route, so a test sets each setting once.
      */
-    private fun routesWithAServerEach(env: QueueTestEnvironment, servers: MutableMap<ProxyAddress?, TestServer>, proxyText: String? = null): Routes = Routes(
+    private fun routesWithAServerEach(
+        env: QueueTestEnvironment,
+        servers: MutableMap<ProxyAddress?, TestServer>,
+        proxyText: String? = null,
+        useOnionUrl: Boolean = false,
+    ): Routes = Routes(
         HttpClientSettings(30_000),
         { settings ->
             check(settings.proxy !in servers) { "the engine for [${settings.proxy}] was closed with its route" }
@@ -303,6 +308,7 @@ class ProxyTests {
         },
         closesEngines = true,
         proxyText,
+        useOnionUrl,
         env.log,
     )
 
@@ -327,7 +333,7 @@ class ProxyTests {
             runCurrent()
             assertEquals(listOf<String?>("first"), withoutProxy.received.map { it.params["k"] })
 
-            queue.setProxy("socks5://127.0.0.1:9050")
+            queue.setProxy("socks5://127.0.0.1:9050", false)
             runCurrent()
             assertEquals(2, env.store.getRequests().size)
 
@@ -364,7 +370,7 @@ class ProxyTests {
             queue.tick()
             runCurrent()
 
-            queue.setProxy(unusable)
+            queue.setProxy(unusable, false)
             answerTheFirst.complete(Unit)
             runCurrent()
 
@@ -377,22 +383,22 @@ class ProxyTests {
 
     /**
      * A probe is sent on the route its URL was made for. When the proxy changed since, the client of that route is
-     * closed: the probe reaches the server of neither route, so an onion URL made for a SOCKS proxy never leaves
-     * on another way.
+     * closed: the probe reaches the server of neither route, so an onion URL made for the proxy it was chosen
+     * with never leaves on another way.
      */
     @Test
     fun probeMadeBeforeAProxyChange_isSentOnNoOtherRoute() {
         val env = QueueTestEnvironment()
         runTest(env.dispatcher) {
             val servers = LinkedHashMap<ProxyAddress?, TestServer>()
-            val routes = routesWithAServerEach(env, servers, "socks5://127.0.0.1:9050")
+            val routes = routesWithAServerEach(env, servers, "socks5://127.0.0.1:9050", useOnionUrl = true)
             val queue = env.queue(routes)
             val processor = queue.createConnectionProcessor()
             val route = processor.routeInForce()
             val url = route.urlToSendTo(QueueTestEnvironment.SERVER_URL, "http://serveronionaddress.onion") + "/o/ping"
             assertEquals("http://serveronionaddress.onion/o/ping", url)
 
-            queue.setProxy(null)
+            queue.setProxy(null, false)
             val failure = runCatching { processor.probe(url, 1_000, withCustomHeaders = true, route) {} }.exceptionOrNull()
 
             assertEquals(emptyList(), servers.getValue(null).received)
@@ -419,7 +425,7 @@ class ProxyTests {
             val processor = queue.createConnectionProcessor()
             val request = processor.buildServerRequest("k=first", null)
 
-            queue.setProxy("socks5://127.0.0.1:9050")
+            queue.setProxy("socks5://127.0.0.1:9050", false)
             val failure = runCatching { processor.send(request) }.exceptionOrNull()
 
             assertEquals(emptyList(), servers.getValue(null).received)

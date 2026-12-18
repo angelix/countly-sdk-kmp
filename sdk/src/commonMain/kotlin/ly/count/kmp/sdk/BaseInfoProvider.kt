@@ -8,6 +8,6 @@ internal interface BaseInfoProvider {
 
     fun getServerURL(): String
 
-    /** The URL of the server as an onion service, which requests go to while the proxy is a SOCKS proxy; null when there is none. */
+    /** The URL of the server as an onion service, which requests go to while the app chose it with its proxy; null when there is none. */
     fun getServerURLOnion(): String?
 }

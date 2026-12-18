@@ -268,7 +268,7 @@ class StaleHandleTests {
             requestQueue = it.requestQueue()
         }
 
-        assertIgnored(countly, 17) {
+        assertIgnored(countly, 18) {
             deviceId.changeWithoutMerge("other")
             deviceId.changeWithoutMerge("other", 5L)
             deviceId.changeWithMerge("other")
@@ -286,6 +286,7 @@ class StaleHandleTests {
             requestQueue.changeServerUrl("https://other.count.ly")
             requestQueue.changeAppKey("other_app_key")
             requestQueue.setProxy("socks5://127.0.0.1:9050")
+            requestQueue.setProxy("socks5://127.0.0.1:9050", useOnionUrl = true)
             assertNull(countly.requestQueue().getProxy())
             assertEquals(TestUtils.commonDeviceId, countly.deviceId().getID())
             assertEquals(0L, countly.reportedTime.offsetMs)

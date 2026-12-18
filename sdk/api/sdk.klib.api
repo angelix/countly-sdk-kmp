@@ -603,6 +603,7 @@ final class ly.count.kmp.sdk/ModuleRequestQueue : ly.count.kmp.sdk/ModuleBase { 
         final fun overwriteAppKeys() // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.overwriteAppKeys|overwriteAppKeys(){}[0]
         final fun recordMetrics(kotlin.collections/Map<kotlin/String, kotlin/String>?) // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.recordMetrics|recordMetrics(kotlin.collections.Map<kotlin.String,kotlin.String>?){}[0]
         final fun setProxy(kotlin/String?) // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.setProxy|setProxy(kotlin.String?){}[0]
+        final fun setProxy(kotlin/String?, kotlin/Boolean) // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.setProxy|setProxy(kotlin.String?;kotlin.Boolean){}[0]
         final suspend fun esWriteCachesToPersistenceAndWait(): kotlin/Boolean // ly.count.kmp.sdk/ModuleRequestQueue.RequestQueue.esWriteCachesToPersistenceAndWait|esWriteCachesToPersistenceAndWait(){}[0]
     }
 }
@@ -767,6 +768,7 @@ open class ly.count.kmp.sdk/CountlyConfig { // ly.count.kmp.sdk/CountlyConfig|nu
     final fun setMetricProvider(ly.count.kmp.sdk/MetricProvider?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setMetricProvider|setMetricProvider(ly.count.kmp.sdk.MetricProvider?){}[0]
     final fun setParameterTamperingProtectionSalt(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setParameterTamperingProtectionSalt|setParameterTamperingProtectionSalt(kotlin.String?){}[0]
     final fun setProxy(kotlin/String?): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setProxy|setProxy(kotlin.String?){}[0]
+    final fun setProxy(kotlin/String?, kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setProxy|setProxy(kotlin.String?;kotlin.Boolean){}[0]
     final fun setPushIntentAddMetadata(kotlin/Boolean): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setPushIntentAddMetadata|setPushIntentAddMetadata(kotlin.Boolean){}[0]
     final fun setRequestDropAgeHours(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestDropAgeHours|setRequestDropAgeHours(kotlin.Int){}[0]
     final fun setRequestTimeoutDuration(kotlin/Int): ly.count.kmp.sdk/CountlyConfig // ly.count.kmp.sdk/CountlyConfig.setRequestTimeoutDuration|setRequestTimeoutDuration(kotlin.Int){}[0]

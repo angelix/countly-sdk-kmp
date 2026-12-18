@@ -194,7 +194,7 @@ class ProxyEngineTests {
      */
     @Test
     fun routeChange_letsTheRequestOnItsWayEnd() = runWithProxy { port ->
-        val routes = Routes(HttpClientSettings(5_000), ::createPlatformHttpEngine, closesEngines = true, null, ModuleLog())
+        val routes = Routes(HttpClientSettings(5_000), ::createPlatformHttpEngine, closesEngines = true, null, false, ModuleLog())
         val answer = CompletableDeferred<Unit>()
         proxy.beforeAnswer = { answer.await() }
         try {

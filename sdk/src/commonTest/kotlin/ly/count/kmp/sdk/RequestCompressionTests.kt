@@ -275,7 +275,7 @@ class RequestCompressionTests {
         runCurrent()
         assertTrue(countly.moduleConfiguration!!.getRequestCompressionEnabled())
 
-        countly.requestQueue().setProxy("socks5://127.0.0.1:9050")
+        countly.requestQueue().setProxy("socks5://127.0.0.1:9050", useOnionUrl = true)
         runCurrent()
         addDirectRequest(countly, "big_through_socks", BIG_VALUE)
 
