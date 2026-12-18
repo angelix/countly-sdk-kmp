@@ -16,7 +16,7 @@ plugins {
 
 // The SDK's version, which SdkIdentity.kt reports to the server. A build is a snapshot of it, unless the release
 // workflow names it as the release with -PreleaseVersion, which has to be this version.
-val sdkVersion = "0.2.0"
+val sdkVersion = "0.3.0"
 val releaseVersion = providers.gradleProperty("releaseVersion").orNull
 require(releaseVersion == null || releaseVersion == sdkVersion) {
     "The release is named $releaseVersion and the SDK's version is $sdkVersion"

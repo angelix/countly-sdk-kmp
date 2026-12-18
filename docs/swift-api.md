@@ -23,7 +23,7 @@ From version 0.2.0 on, each release of the SDK is a version of the Swift package
 [countly-sdk-kmp-swift](https://github.com/angelix/countly-sdk-kmp-swift). In Xcode choose File > Add Package
 Dependencies, enter `https://github.com/angelix/countly-sdk-kmp-swift`, choose the version, and add the product
 `CountlySDKLibrary` to the app's target. A package manifest names it as
-`.package(url: "https://github.com/angelix/countly-sdk-kmp-swift", from: "0.2.0")`.
+`.package(url: "https://github.com/angelix/countly-sdk-kmp-swift", from: "0.3.0")`.
 
 For what is not released yet, every commit to `main` publishes the package on the branch `swift-package` of the SDK's
 own repository: `.package(url: "https://github.com/angelix/countly-sdk-kmp", branch: "swift-package")`, or in Xcode
@@ -85,7 +85,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api("io.github.angelix:countly-sdk-kmp:0.2.0")
+            api("io.github.angelix:countly-sdk-kmp:0.3.0")
         }
     }
 }

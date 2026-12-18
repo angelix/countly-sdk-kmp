@@ -62,7 +62,7 @@ The SDK is one artifact for every platform. Add it to your version catalog, `gra
 
 ```toml
 [versions]
-countly-sdk = "0.2.0"
+countly-sdk = "0.3.0"
 
 [libraries]
 countly-sdk = { module = "io.github.angelix:countly-sdk-kmp", version.ref = "countly-sdk" }
@@ -80,7 +80,7 @@ kotlin {
 }
 ```
 
-Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.2.0")`.
+Without a version catalog the dependency is `implementation("io.github.angelix:countly-sdk-kmp:0.3.0")`.
 
 A release is on Maven Central and needs no repository beside `mavenCentral()`.
 
