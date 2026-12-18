@@ -5,12 +5,10 @@ package ly.count.kmp.sdk
 
 import java.io.File
 import java.nio.file.Files
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 class JvmLifecycleTest {
     private val directory = Files.createTempDirectory("countly-kmp-lifecycle-test").toFile()
@@ -154,19 +152,8 @@ class JvmLifecycleTest {
     }
 
     /** Runs [scenario] of [ShutdownScenarios] in a JVM of its own and returns what it printed; fails when it does not exit. */
-    private fun runInOwnJvm(scenario: String): String {
-        val output = File(directory, "$scenario.out")
-        val java = File(System.getProperty("java.home"), "bin/java").path
-        val process = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), ShutdownScenarios::class.java.name, scenario, directory.path)
-            .redirectErrorStream(true)
-            .redirectOutput(output)
-            .start()
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly().waitFor()
-            fail("the JVM of [$scenario] did not exit, it printed [${output.readText()}]")
-        }
-        return output.readText()
-    }
+    private fun runInOwnJvm(scenario: String): String =
+        runInOwnJvm(ShutdownScenarios::class.java, listOf(scenario, directory.path), File(directory, "$scenario.out"))
 
     /** The requests stored in [file], read through a storage of its own. */
     private fun storedRequests(file: java.io.File): List<String> =

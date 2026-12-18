@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- JVM: on a Java runtime without the module `jdk.management`, which an app packaged with jlink or jpackage has unless
+  it names the module, a crash report leaves the memory out. Versions 0.1.0 and 0.2.0 threw `NoClassDefFoundError`
+  there when an error was recorded.
+
 ## 0.2.0
 
 - The SDK names itself `kotlin-kmp-android`, `kotlin-kmp-ios` or `kotlin-kmp-jvm` to the server, in the form the official

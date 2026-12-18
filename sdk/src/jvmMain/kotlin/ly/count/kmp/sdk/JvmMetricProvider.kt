@@ -38,9 +38,17 @@ internal class JvmMetricProvider(private val appVersion: String?) : MetricProvid
         return DiskMetric((total / BYTES_IN_MB).toString(), ((total - free) / BYTES_IN_MB).toString())
     }
 
-    /** The operating system's MXBean, or null on a JVM that does not report physical memory. */
+    /**
+     * The operating system's MXBean, or null on a JVM that does not report physical memory. A Java runtime that holds
+     * only some of the JDK's modules is one when it lacks jdk.management, whose class this bean is.
+     */
     private fun osBean(): com.sun.management.OperatingSystemMXBean? =
-        ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean
+        try {
+            ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean
+        } catch (e: LinkageError) {
+            //the runtime has no class of this name: it holds no jdk.management, or no java.management either
+            null
+        }
 
     companion object {
         private const val BYTES_IN_MB = 1024L * 1024

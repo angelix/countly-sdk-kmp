@@ -66,6 +66,10 @@ val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")
 Countly.sharedInstance().init(config)
 ```
 
+The memory, which a crash report carries, is told by the JDK's module `jdk.management`. An app packaged with jlink or
+jpackage has a Java runtime that holds only the modules it names: it names `jdk.management` to have the memory in its
+crash reports. Without that module the SDK leaves the memory out.
+
 ## What the SDK does on the JVM
 
 - **Storage**: each SDK instance keeps its data in a properties file of its own in the storage directory.
