@@ -14,17 +14,24 @@ plugins {
     alias(libs.plugins.mavenPublish)
 }
 
-// The SDK's version, which SdkIdentity.kt reports to the server. A build is a snapshot of it, unless the release
-// workflow names it as the release with -PreleaseVersion, which has to be this version.
+// The SDK's version, which SdkIdentity.kt reports to the server. A build is the release of it when the release
+// workflow names it with -PreleaseVersion, which has to be this version.
 val sdkVersion = "0.3.0"
 val releaseVersion = providers.gradleProperty("releaseVersion").orNull
 require(releaseVersion == null || releaseVersion == sdkVersion) {
     "The release is named $releaseVersion and the SDK's version is $sdkVersion"
 }
 
+// What any other build is: a snapshot of the patch version that follows the SDK's version, 0.3.1-SNAPSHOT for 0.3.0.
+// The release that follows has no version before its tag, and it is that patch version or a later one.
+val (major, minor, patch) = requireNotNull(Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(sdkVersion)) {
+    "The SDK's version $sdkVersion is not of the form major.minor.patch"
+}.destructured
+val snapshotVersion = "$major.$minor.${patch.toInt() + 1}-SNAPSHOT"
+
 // The coordinates the library is published under: io.github.angelix:countly-sdk-kmp, with a variant per target.
 group = "io.github.angelix"
-version = if (releaseVersion == null) "$sdkVersion-SNAPSHOT" else sdkVersion
+version = if (releaseVersion == null) snapshotVersion else sdkVersion
 
 // Maven Central takes the release, with every file signed, and its snapshot repository takes the snapshots.
 mavenPublishing {
@@ -177,8 +184,9 @@ kotlin {
 }
 
 tasks.named<Test>("jvmTest") {
-    // PublishedVersionTest holds the version the SDK reports against this one.
+    // PublishedVersionTest holds the version the SDK reports against this one, and names the snapshot that follows it.
     systemProperty("countly.sdkVersion", sdkVersion)
+    systemProperty("countly.snapshotVersion", snapshotVersion)
     // DocumentationSnippetsTest reads the documentation and the sample files of every test source set, so a change to
     // them runs the JVM tests again instead of reusing their last result.
     inputs.files(

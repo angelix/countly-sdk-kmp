@@ -7,7 +7,7 @@ maintainers of the SDK; apps find the dependency in the [README](README.md#insta
 
 | What | Where | When |
 |---|---|---|
-| A snapshot, `io.github.angelix:countly-sdk-kmp:<version>-SNAPSHOT` | Maven Central's snapshot repository, `https://central.sonatype.com/repository/maven-snapshots/` | Every commit to `main`, by the workflow `Publish snapshot` |
+| A snapshot, `io.github.angelix:countly-sdk-kmp:<next patch version>-SNAPSHOT` | Maven Central's snapshot repository, `https://central.sonatype.com/repository/maven-snapshots/` | Every commit to `main`, by the workflow `Publish snapshot` |
 | A release, `io.github.angelix:countly-sdk-kmp:<version>` | Maven Central | A pushed tag `v<version>`, by the workflow `Publish release` |
 | The Swift package | The branch `swift-package` of this repository | Every commit to `main`, by the workflow `Publish Swift package` |
 
@@ -15,9 +15,11 @@ Each publication has a module per target beside the common one: `countly-sdk-kmp
 `countly-sdk-kmp-iosarm64` and `countly-sdk-kmp-iossimulatorarm64`. Every module carries its sources and the API
 reference.
 
-The version is `sdkVersion` in `sdk/build.gradle.kts`. A build publishes it with `-SNAPSHOT`, and the release workflow
-publishes it as it is. It is also the version the SDK reports to the server, `SDK_VERSION` in `SdkIdentity.kt`: a test
-fails when the two differ.
+The version is `sdkVersion` in `sdk/build.gradle.kts`: the release workflow publishes it as it is. Every other build
+publishes a snapshot of the patch version that follows it, `0.3.1-SNAPSHOT` for `0.3.0`, which the build works out: the
+version of the release that follows is not known before its tag, and it is that patch version or a later one.
+`sdkVersion` is also the version the SDK reports to the server, `SDK_VERSION` in `SdkIdentity.kt`, in a release and in
+a snapshot: a test fails when the two differ.
 
 ## What the repository needs
 
@@ -52,10 +54,9 @@ a file.
 
 ## Releasing a version
 
-1. Set the version, if the release is not the one `main` already names: `sdkVersion` in `sdk/build.gradle.kts`,
-   `SDK_VERSION` in `SdkIdentity.kt` with the tests that name it, the version in the [README](README.md) and the
-   guides, `countly-sdk` in `sample/gradle/libs.versions.toml`, and the version's section in the
-   [changelog](CHANGELOG.md).
+1. Set the version: `sdkVersion` in `sdk/build.gradle.kts`, `SDK_VERSION` in `SdkIdentity.kt` with the tests that name
+   it or its snapshot, the version in the [README](README.md) and the guides, its snapshot as `countly-sdk` in
+   `sample/gradle/libs.versions.toml`, and the version's section in the [changelog](CHANGELOG.md).
 2. Bring the commit to `main` and wait for its workflows to pass.
 3. Tag that commit `v<version>`, such as `v0.1.0`, and push the tag.
 
@@ -64,7 +65,8 @@ The workflow refuses a tag whose commit is not on `main`, and the build refuses 
 removed, so a mistake is corrected by the next version. The workflow waits until Maven Central has validated the
 upload, not until it lists the release, which follows some time later.
 
-After a release, `main` moves to the next version, so that its snapshots are snapshots of that one.
+After a release, `main` keeps its version until the next release sets its own: the snapshots of `main` are of the
+patch version that follows the release.
 
 ## Trying a publication out
 

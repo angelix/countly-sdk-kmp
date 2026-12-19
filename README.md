@@ -86,9 +86,9 @@ A release is on [Maven Central](https://central.sonatype.com/artifact/io.github.
 repository beside `mavenCentral()`. Until version 1.0.0 a release can change the API or what a call does; the
 [changelog](CHANGELOG.md) names every such change.
 
-Every commit to `main` also publishes a snapshot to Maven Central's snapshot repository. A snapshot has the version on
-`main` with `-SNAPSHOT`; the badge at the top of this page shows it. To use one, add that repository to your project's
-`settings.gradle.kts`:
+Every commit to `main` also publishes a snapshot to Maven Central's snapshot repository. A snapshot has the patch
+version that follows the latest release, with `-SNAPSHOT`; the badge at the top of this page shows it. To use one, add
+that repository to your project's `settings.gradle.kts`:
 
 ```kts
 dependencyResolutionManagement {
