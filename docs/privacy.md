@@ -79,7 +79,8 @@ emulator and on an iOS simulator: every request arrived through the HTTP proxy a
 was handed the server's name, and nothing arrived while the proxy text named no proxy. On the iOS simulator the
 system's resolver was asked for no name while requests went through either kind of proxy. The tests of the SDK
 cover a proxy that is not there, one whose host is not found and one that refuses to connect, on the JVM, on the
-Android host and on the iOS simulator. Not tried: a phone, and Tor itself.
+Android host and on the iOS simulator. Not tried: a phone. [What was tried with Tor](#what-was-tried-with-tor) is
+below.
 
 ## Tor and the onion URL
 
@@ -134,6 +135,23 @@ requestQueue.setProxy("socks5://127.0.0.1:$torSocksPort", useOnionUrl = true)
 // a proxy the user named: to the server URL
 requestQueue.setProxy(userProxy, useOnionUrl = false)
 ```
+
+### What was tried with Tor
+
+With Tor 0.4.9 as a private Tor network on the same machine, its onion service in front of a Countly server, on the
+JVM and on an iOS simulator:
+
+- With the onion URL chosen, every request arrived through the onion service, and Tor was asked to connect nowhere
+  else.
+- With Tor's proxy and no choice, every request arrived at the server URL through an exit, which Tor was handed the
+  server's name for.
+- While the proxy text named no proxy, Tor was asked for no connection and nothing arrived. Once Tor's proxy was set
+  with the choice, what had been recorded arrived through the onion service.
+
+On the JVM, sessions, events, views, crashes, user profiles, performance traces, consent, device ID changes and a
+remote config download also went through the onion service. Not tried: the public Tor network, Android on an
+emulator or a phone, an iPhone, and an app on iOS: the test program that ran on the simulator has no App Transport
+Security settings.
 
 ## The timestamp offset
 
