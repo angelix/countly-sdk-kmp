@@ -18,8 +18,8 @@ reference.
 The version is `sdkVersion` in `sdk/build.gradle.kts`: the release workflow publishes it as it is. Every other build
 publishes a snapshot of the patch version that follows it, `0.3.1-SNAPSHOT` for `0.3.0`, which the build works out: the
 version of the release that follows is not known before its tag, and it is that patch version or a later one.
-`sdkVersion` is also the version the SDK reports to the server, `SDK_VERSION` in `SdkIdentity.kt`, in a release and in
-a snapshot: a test fails when the two differ.
+The SDK reports to the server the version it is published as, `0.3.0` in the release and `0.3.1-SNAPSHOT` in a
+snapshot: the build writes it as `SDK_VERSION` into a generated `SdkVersion.kt`, and a test fails when the two differ.
 
 ## What the repository needs
 
@@ -54,9 +54,9 @@ a file.
 
 ## Releasing a version
 
-1. Set the version: `sdkVersion` in `sdk/build.gradle.kts`, `SDK_VERSION` in `SdkIdentity.kt` with the tests that name
-   it or its snapshot, the version in the [README](README.md) and the guides, its snapshot as `countly-sdk` in
-   `sample/gradle/libs.versions.toml`, and the version's section in the [changelog](CHANGELOG.md).
+1. Set the version: `sdkVersion` in `sdk/build.gradle.kts` with the tests that name its snapshot, the version in the
+   [README](README.md) and the guides, its snapshot as `countly-sdk` in `sample/gradle/libs.versions.toml`, and the
+   version's section in the [changelog](CHANGELOG.md).
 2. Bring the commit to `main` and wait for its workflows to pass.
 3. Tag that commit `v<version>`, such as `v0.1.0`, and push the tag.
 

@@ -14,8 +14,8 @@ plugins {
     alias(libs.plugins.mavenPublish)
 }
 
-// The SDK's version, which SdkIdentity.kt reports to the server. A build is the release of it when the release
-// workflow names it with -PreleaseVersion, which has to be this version.
+// The SDK's version. A build is the release of it when the release workflow names it with -PreleaseVersion, which has
+// to be this version.
 val sdkVersion = "0.3.0"
 val releaseVersion = providers.gradleProperty("releaseVersion").orNull
 require(releaseVersion == null || releaseVersion == sdkVersion) {
@@ -32,6 +32,28 @@ val snapshotVersion = "$major.$minor.${patch.toInt() + 1}-SNAPSHOT"
 // The coordinates the library is published under: io.github.angelix:countly-sdk-kmp, with a variant per target.
 group = "io.github.angelix"
 version = if (releaseVersion == null) snapshotVersion else sdkVersion
+
+// Writes SdkVersion.kt, with the version the SDK reports to the server: the version this build publishes it as, the
+// release or the snapshot.
+val generateSdkVersion = tasks.register("generateSdkVersion") {
+    val publishedVersion = project.version.toString()
+    val outputDirectory = layout.buildDirectory.dir("generated/sdkVersion/kotlin")
+    inputs.property("version", publishedVersion)
+    outputs.dir(outputDirectory)
+    doLast {
+        val file = outputDirectory.get().file("ly/count/kmp/sdk/SdkVersion.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |// The version this SDK reports to the Countly server, which the build writes from the version it publishes.
+            |package ly.count.kmp.sdk
+            |
+            |/** The version of this SDK, sent as `sdk_version`. */
+            |internal const val SDK_VERSION: String = "$publishedVersion"
+            |""".trimMargin()
+        )
+    }
+}
 
 // Maven Central takes the release, with every file signed, and its snapshot repository takes the snapshots.
 mavenPublishing {
@@ -132,6 +154,9 @@ kotlin {
             languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
         }
 
+        // The version the SDK reports, which the build writes.
+        commonMain { generatedKotlin.srcDir(generateSdkVersion) }
+
         // Code shared by the Android and JVM targets. Kotlin has no source set shared between
         // a JVM and an Android target, so the directory is compiled into both of them.
         androidMain { kotlin.srcDir("src/jvmAndAndroidMain/kotlin") }
@@ -184,8 +209,9 @@ kotlin {
 }
 
 tasks.named<Test>("jvmTest") {
-    // PublishedVersionTest holds the version the SDK reports against this one, and names the snapshot that follows it.
-    systemProperty("countly.sdkVersion", sdkVersion)
+    // PublishedVersionTest holds the version the SDK reports against the one it is published as, and names the snapshot
+    // that follows the SDK's version.
+    systemProperty("countly.publishedVersion", version.toString())
     systemProperty("countly.snapshotVersion", snapshotVersion)
     // DocumentationSnippetsTest reads the documentation and the sample files of every test source set, so a change to
     // them runs the JVM tests again instead of reusing their last result.
