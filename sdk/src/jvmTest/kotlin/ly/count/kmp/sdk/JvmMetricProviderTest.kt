@@ -1,6 +1,6 @@
 // Tests the device metrics measured on the JVM: the OS, CPU, memory and disk the JVM reports, the
-// app version the app gives, the screen resolution it never reads, and the metrics that have no
-// meaning on a desktop or server.
+// machine's model and manufacturer, the app version the app gives, the screen resolution it never
+// reads, and the metrics that have no meaning on a desktop or server.
 package ly.count.kmp.sdk
 
 import java.io.File
@@ -55,11 +55,17 @@ class JvmMetricProviderTest {
         assertNull(provider.getDensity())
     }
 
+    /** The device is the machine's model, made by its manufacturer, as the operating system tells them. */
+    @Test
+    fun deviceAndManufacturerAreTheMachines() {
+        val machine = readMachineIdentity()
+        assertEquals(machine.model, provider.getDevice())
+        assertEquals(machine.manufacturer, provider.getManufacturer())
+    }
+
     /** The JVM does not tell these; time zone and running time come from DeviceInfo. */
     @Test
     fun metricsTheJvmDoesNotTell_areNull() {
-        assertNull(provider.getDevice())
-        assertNull(provider.getManufacturer())
         assertNull(provider.getDeviceType())
         assertNull(provider.isRooted())
         assertNull(provider.isOnline())

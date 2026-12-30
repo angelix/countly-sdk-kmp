@@ -53,9 +53,13 @@ An app that runs its sessions itself also ends the session of a user who signs o
 ## Device metrics
 
 The SDK reads the operating system and its version, the CPU architecture, the locale, the time zone, and the memory and
-disk space. It does not read the screen resolution, as that would load the desktop's graphics, which on macOS gives the
-process a Dock icon. A JVM can not tell the device's model or manufacturer; give them, the resolution, or replace any
-other metric, with a metric provider:
+disk space. It reports the machine's model as the device, and its manufacturer: on macOS the model `sysctl` gives, such
+as `Mac16,5`, made by Apple; on Linux the `product_name` and `sys_vendor` of the firmware's tables in
+`/sys/devices/virtual/dmi/id`; on Windows the `SystemProductName` and `SystemManufacturer` of the BIOS in the registry.
+It reads them once, at the first request that carries them, and leaves out what the operating system does not tell. It
+does not read the screen resolution, as that would load the desktop's graphics, which on macOS gives the process a Dock
+icon. Give the resolution, or replace any other metric, with a metric provider, which leaves out a metric it gives as
+an empty text:
 
 ```kotlin
 val config = CountlyConfig("YOUR_APP_KEY", "https://your.countly.server")

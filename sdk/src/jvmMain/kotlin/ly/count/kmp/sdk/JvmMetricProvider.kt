@@ -1,7 +1,9 @@
 // Measures the device metrics on the JVM as the Countly Java SDK does: the OS, its version and the
 // CPU architecture from system properties, memory from the operating system's MXBean, disk space
-// from the file-system roots and the locale from the JVM's default. The screen resolution is not
-// read, as reading it loads the desktop's graphics. Metrics with no desktop meaning are left out.
+// from the file-system roots and the locale from the JVM's default. Unlike the Java SDK, it also
+// reports the machine's model and manufacturer, which MachineIdentity.kt reads from the operating
+// system. The screen resolution is not read, as reading it loads the desktop's graphics. Metrics
+// with no desktop meaning are left out.
 package ly.count.kmp.sdk
 
 import java.io.File
@@ -10,7 +12,16 @@ import java.util.Locale
 
 /** Measures the device metrics of the machine the JVM runs on, with [appVersion] as the app's version. */
 internal class JvmMetricProvider(private val appVersion: String?) : MetricProvider {
+    /** The machine's model and manufacturer, read once, when a metric first asks for them. */
+    private val machine by lazy { readMachineIdentity() }
+
     override fun getOS(): String? = System.getProperty("os.name")
+
+    /** Returns the machine's model, such as Mac16,10, or null when the operating system does not tell it. */
+    override fun getDevice(): String? = machine.model
+
+    /** Returns the machine's manufacturer, or null when the operating system does not tell it. */
+    override fun getManufacturer(): String? = machine.manufacturer
 
     override fun getOSVersion(): String? = System.getProperty("os.version")
 

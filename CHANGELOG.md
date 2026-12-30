@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- JVM: the device metrics carry the machine's model as the device, and its manufacturer: on macOS the model `sysctl`
+  gives, made by Apple; on Linux the firmware's `product_name` and `sys_vendor`; on Windows the BIOS's
+  `SystemProductName` and `SystemManufacturer` in the registry. Versions 0.1.0 to 0.3.0 sent neither, as the Countly
+  Java SDK does. [Getting started on the JVM](docs/getting-started-jvm.md#device-metrics) describes it.
+
 ## 0.3.0
 
 - Requests go to the onion URL only when the app says so with its proxy: `setProxy(proxy, useOnionUrl = true)`, on the

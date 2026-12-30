@@ -300,6 +300,7 @@ the Android SDK.
 | Lifecycle | The activities, heard by the SDK, or the app's `onStart(activity)`/`onStop()` | The system's notifications | The app's `onStart()`/`onStop()` |
 | Sessions | Automatic, or manual | Automatic, or manual | Manual, or from `onStart()`/`onStop()` with `disableManualSessionControl()` |
 | Automatic view tracking | Yes: a view for each activity, named by its class | Yes: a view for each view controller that appears, named by the Countly iOS SDK's rules; exclusions are names, with `setAutomaticViewTrackingExclusions(List<String>)`, and `enableAutomaticViewShortNames()` changes nothing | No: `enableAutomaticViewTracking()` logs a warning |
+| Device and manufacturer | `Build.MODEL` and `Build.MANUFACTURER` | The model `hw.machine` gives, and no manufacturer | The machine's model and manufacturer, as the operating system tells them; the Countly Java SDK sends neither |
 | Orientation | Yes | Yes, the interface's | Not applicable |
 | Remote config and feedback callbacks | On the main thread | On the main thread | Where the SDK calls them: on its background thread, or on the calling thread for a refusal |
 | Unhandled crashes | The default uncaught exception handler | Kotlin and Objective-C exceptions, and the signals that end the app | The default uncaught exception handler |
