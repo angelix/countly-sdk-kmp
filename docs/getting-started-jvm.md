@@ -86,7 +86,10 @@ crash reports. Without that module the SDK leaves the memory out.
 - **Crashes**: with `config.crashes.enableCrashReporting()`, the SDK reports uncaught exceptions through the default
   uncaught exception handler and then hands them on to the handler that was in place before it. With no handler in
   place before it, the exception is printed as the JVM prints it. `enableRecordAllThreadsWithCrash()` adds every
-  thread's stack trace to a crash report.
+  thread's stack trace to a crash report. A UI framework that catches the exceptions of its own thread and ends the
+  app itself keeps them from that handler, and so from the SDK: Nucleus does so on its main thread, unless
+  `nucleusApplication(exitProcessOnExit = false)` lets the exception reach the app's `main()`. Such an app records the
+  exception with `crashes().recordUnhandledException(exception)` before it exits.
 - **App start time**: with `config.apm.enableAppStartTimeTracking()`, the time from the JVM's start until the app is
   loaded. A first screen more than a minute after the JVM started records none; `setAppStartTimestampOverride` gives
   the start for it.
