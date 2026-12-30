@@ -13,5 +13,5 @@ class PublishedVersionTest {
 
     @Test
     fun aSnapshotIsOfThePatchVersionThatFollows() =
-        assertEquals("0.3.1-SNAPSHOT", System.getProperty("countly.snapshotVersion"))
+        assertEquals("0.3.2-SNAPSHOT", System.getProperty("countly.snapshotVersion"))
 }
