@@ -7,9 +7,13 @@ import java.io.File
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -61,6 +65,36 @@ class JvmMetricProviderTest {
         val machine = readMachineIdentity()
         assertEquals(machine.model, provider.getDevice())
         assertEquals(machine.manufacturer, provider.getManufacturer())
+    }
+
+    /**
+     * The machine is read on another thread as soon as the provider is made, before any metric asks for it, so that the
+     * first request, which can be made on the app's UI thread, does not wait for the operating system's command.
+     */
+    @Test
+    fun machineIsReadInTheBackgroundFromTheStart() {
+        val read = CountDownLatch(1)
+        var readingThread: Thread? = null
+        val provider = JvmMetricProvider(null) {
+            readingThread = Thread.currentThread()
+            read.countDown()
+            MachineIdentity("Model", "Maker")
+        }
+        assertTrue(read.await(5, TimeUnit.SECONDS), "the machine was read before any metric asked for it")
+        assertNotEquals(Thread.currentThread(), readingThread)
+        assertEquals("Model", provider.getDevice())
+        assertEquals("Maker", provider.getManufacturer())
+    }
+
+    @Test
+    fun machineIsReadOnce() {
+        val reads = AtomicInteger()
+        val provider = JvmMetricProvider(null) { reads.incrementAndGet(); MachineIdentity("Model", "Maker") }
+        repeat(2) {
+            provider.getDevice()
+            provider.getManufacturer()
+        }
+        assertEquals(1, reads.get())
     }
 
     /** The JVM does not tell these; time zone and running time come from DeviceInfo. */

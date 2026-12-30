@@ -9,19 +9,27 @@ package ly.count.kmp.sdk
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
+import java.util.concurrent.CompletableFuture
 
 /** Measures the device metrics of the machine the JVM runs on, with [appVersion] as the app's version. */
-internal class JvmMetricProvider(private val appVersion: String?) : MetricProvider {
-    /** The machine's model and manufacturer, read once, when a metric first asks for them. */
-    private val machine by lazy { readMachineIdentity() }
+internal class JvmMetricProvider(
+    private val appVersion: String?,
+    readMachine: () -> MachineIdentity = ::readMachineIdentity,
+) : MetricProvider {
+    /**
+     * The machine's model and manufacturer, read once on a background thread from the provider's creation on, so that
+     * the first request that carries them, which the app can make on its UI thread, does not wait for the operating
+     * system's command. A metric asked for before the read ends waits for the rest of it.
+     */
+    private val machine: CompletableFuture<MachineIdentity> = CompletableFuture.supplyAsync { readMachine() }
 
     override fun getOS(): String? = System.getProperty("os.name")
 
     /** Returns the machine's model, such as Mac16,10, or null when the operating system does not tell it. */
-    override fun getDevice(): String? = machine.model
+    override fun getDevice(): String? = machine.join().model
 
     /** Returns the machine's manufacturer, or null when the operating system does not tell it. */
-    override fun getManufacturer(): String? = machine.manufacturer
+    override fun getManufacturer(): String? = machine.join().manufacturer
 
     override fun getOSVersion(): String? = System.getProperty("os.version")
 
